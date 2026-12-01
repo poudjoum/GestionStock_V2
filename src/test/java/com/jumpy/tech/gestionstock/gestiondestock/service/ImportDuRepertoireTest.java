@@ -149,9 +149,10 @@ class ImportDuRepertoireTest extends AbstractIntegrationTest {
     void le_modele_porte_les_colonnes_attendues() throws IOException {
         byte[] modele = service.modele(Repertoire.CLIENTS);
         try (Workbook classeur = WorkbookFactory.create(new ByteArrayInputStream(modele))) {
-            Row entete = classeur.getSheetAt(0).getRow(0);
-            assertThat(entete.getCell(0).getStringCellValue()).isEqualTo("nom");
-            assertThat(entete.getCell(2).getStringCellValue()).isEqualTo("telephone");
+            Row entete = classeur.getSheetAt(0).getRow(
+                    com.jumpy.tech.gestionstock.gestiondestock.importation.ModeleClasseur.LIGNE_ENTETE);
+            assertThat(entete.getCell(0).getStringCellValue()).isEqualTo("Nom *");
+            assertThat(entete.getCell(2).getStringCellValue()).isEqualTo("Téléphone *");
         }
         // Et il s'importe tel quel : ses exemples sont valides.
         RapportImportDto rapport = service.importer(Repertoire.CLIENTS, new MockMultipartFile(

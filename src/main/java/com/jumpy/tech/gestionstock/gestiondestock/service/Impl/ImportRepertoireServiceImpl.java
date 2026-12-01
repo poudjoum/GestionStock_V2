@@ -8,6 +8,11 @@ import com.jumpy.tech.gestionstock.gestiondestock.entities.Client;
 import com.jumpy.tech.gestionstock.gestiondestock.entities.Fournisseur;
 import com.jumpy.tech.gestionstock.gestiondestock.exception.ErrorCodes;
 import com.jumpy.tech.gestionstock.gestiondestock.exception.InvalidEntityException;
+import com.jumpy.tech.gestionstock.gestiondestock.importation.EnTeteDeClasseur;
+import com.jumpy.tech.gestionstock.gestiondestock.importation.ModeleClasseur;
+import com.jumpy.tech.gestionstock.gestiondestock.importation.ModeleClasseur.Colonne;
+import com.jumpy.tech.gestionstock.gestiondestock.importation.ModeleClasseur.Controle;
+import com.jumpy.tech.gestionstock.gestiondestock.importation.ModeleClasseur.Format;
 import com.jumpy.tech.gestionstock.gestiondestock.repository.ClientRepository;
 import com.jumpy.tech.gestionstock.gestiondestock.repository.FournisseurRepository;
 import com.jumpy.tech.gestionstock.gestiondestock.service.ImportRepertoireService;
@@ -19,20 +24,16 @@ import org.apache.poi.ss.usermodel.Row;
 import org.apache.poi.ss.usermodel.Sheet;
 import org.apache.poi.ss.usermodel.Workbook;
 import org.apache.poi.ss.usermodel.WorkbookFactory;
-import org.apache.poi.xssf.usermodel.XSSFWorkbook;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
 
-import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.math.BigDecimal;
-import java.text.Normalizer;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 import java.util.regex.Pattern;
 
@@ -94,8 +95,8 @@ public class ImportRepertoireServiceImpl implements ImportRepertoireService {
 
             Sheet feuille = classeur.getSheetAt(0);
             FormulaEvaluator calcul = classeur.getCreationHelper().createFormulaEvaluator();
-            verifierEntete(feuille, calcul);
-            return parcourir(repertoire, feuille, calcul, entreprise, simulation);
+            Row entete = verifierEntete(feuille, calcul);
+            return parcourir(repertoire, feuille, entete.getRowNum() + 1, calcul, entreprise, simulation);
 
         } catch (IOException | RuntimeException echec) {
             if (echec instanceof InvalidEntityException connue) {
@@ -108,14 +109,15 @@ public class ImportRepertoireServiceImpl implements ImportRepertoireService {
         }
     }
 
-    private void verifierEntete(Sheet feuille, FormulaEvaluator calcul) {
-        Row entete = feuille == null ? null : feuille.getRow(feuille.getFirstRowNum());
+    /** L'en-tete, sous le bandeau du modele ou en premiere ligne d'un fichier brut. */
+    private Row verifierEntete(Sheet feuille, FormulaEvaluator calcul) {
+        Row entete = EnTeteDeClasseur.trouver(feuille, cellule -> texte(cellule, calcul), COLONNES.get(0));
         if (entete == null) {
             throw new InvalidEntityException("Le fichier est vide", ErrorCodes.IMPORT_NOT_VALID);
         }
         List<String> lues = new ArrayList<>();
         for (int colonne = 0; colonne < COLONNES.size(); colonne++) {
-            lues.add(sansAccentNiCasse(texte(entete.getCell(colonne), calcul)));
+            lues.add(EnTeteDeClasseur.cle(texte(entete.getCell(colonne), calcul)));
         }
         if (!lues.equals(COLONNES)) {
             throw new InvalidEntityException(
@@ -123,9 +125,10 @@ public class ImportRepertoireServiceImpl implements ImportRepertoireService {
                             + String.join(", ", COLONNES) + ". Lu : " + String.join(", ", lues),
                     ErrorCodes.IMPORT_NOT_VALID);
         }
+        return entete;
     }
 
-    private RapportImportDto parcourir(Repertoire repertoire, Sheet feuille, FormulaEvaluator calcul,
+    private RapportImportDto parcourir(Repertoire repertoire, Sheet feuille, int premiere, FormulaEvaluator calcul,
                                        Long entreprise, boolean simulation) {
         // Les fiches deja en base, par telephone : une seule lecture, plutot qu'une requete par
         // ligne d'un fichier qui peut en compter des milliers.
@@ -146,7 +149,7 @@ public class ImportRepertoireServiceImpl implements ImportRepertoireService {
         int creees = 0;
         int modifiees = 0;
 
-        for (int index = feuille.getFirstRowNum() + 1; index <= feuille.getLastRowNum(); index++) {
+        for (int index = premiere; index <= feuille.getLastRowNum(); index++) {
             Row ligne = feuille.getRow(index);
             if (vide(ligne, calcul)) {
                 continue;
@@ -298,44 +301,74 @@ public class ImportRepertoireServiceImpl implements ImportRepertoireService {
         return true;
     }
 
-    private String sansAccentNiCasse(String valeur) {
-        String sansAccent = Normalizer.normalize(valeur, Normalizer.Form.NFD).replaceAll("\\p{M}", "");
-        return sansAccent.toLowerCase(Locale.ROOT).trim().replace(' ', '_');
-    }
-
     // --- le modele ----------------------------------------------------------------------------
 
     @Override
     public byte[] modele(Repertoire repertoire) {
-        try (Workbook classeur = new XSSFWorkbook();
-             ByteArrayOutputStream sortie = new ByteArrayOutputStream()) {
+        boolean clients = repertoire == Repertoire.CLIENTS;
+        String singulier = clients ? "client" : "fournisseur";
+        String feuille = clients ? "Clients" : "Fournisseurs";
 
-            Sheet feuille = classeur.createSheet(repertoire == Repertoire.CLIENTS ? "Clients" : "Fournisseurs");
-            Row entete = feuille.createRow(0);
-            for (int colonne = 0; colonne < COLONNES.size(); colonne++) {
-                entete.createCell(colonne).setCellValue(COLONNES.get(colonne));
-            }
+        try (ModeleClasseur modele = new ModeleClasseur("Modèle d'import des " + repertoire.pluriel)) {
 
             // Deux exemples : une personne, et une entreprise — dont le prenom reste vide.
-            String[][] exemples = repertoire == Repertoire.CLIENTS
-                    ? new String[][]{
-                        {"Ngo Bassa", "Aline", "677 11 22 33", "aline.ngobassa@exemple.cm", "Rue Joss", "Douala", "Cameroun"},
-                        {"BTP Wouri SARL", "", "233 40 10 20", "achats@btpwouri.cm", "Zone industrielle Bassa", "Douala", "Cameroun"}}
-                    : new String[][]{
-                        {"Cimencam", "", "233 50 50 50", "commandes@cimencam.cm", "Bonabéri", "Douala", "Cameroun"},
-                        {"Tchoupo", "Martin", "699 88 77 66", "martin.tchoupo@exemple.cm", "Marché Mboppi", "Douala", "Cameroun"}};
-            for (int i = 0; i < exemples.length; i++) {
-                Row ligne = feuille.createRow(i + 1);
-                for (int colonne = 0; colonne < COLONNES.size(); colonne++) {
-                    ligne.createCell(colonne).setCellValue(exemples[i][colonne]);
-                }
-            }
-            for (int colonne = 0; colonne < COLONNES.size(); colonne++) {
-                feuille.autoSizeColumn(colonne);
-            }
+            List<List<Object>> exemples = clients
+                    ? List.of(
+                        List.of("Ngo Bassa", "Aline", "677 11 22 33", "aline.ngobassa@exemple.cm", "Rue Joss", "Douala", "Cameroun"),
+                        List.of("BTP Wouri SARL", "", "233 40 10 20", "achats@btpwouri.cm", "Zone industrielle Bassa", "Douala", "Cameroun"))
+                    : List.of(
+                        List.of("Cimencam", "", "233 50 50 50", "commandes@cimencam.cm", "Bonabéri", "Douala", "Cameroun"),
+                        List.of("Tchoupo", "Martin", "699 88 77 66", "martin.tchoupo@exemple.cm", "Marché Mboppi", "Douala", "Cameroun"));
 
-            classeur.write(sortie);
-            return sortie.toByteArray();
+            // L'ordre est celui que le lecteur exige : COLONNES.
+            modele.feuille(feuille, "Répertoire des " + repertoire.pluriel,
+                    "Une ligne par " + singulier + ", à partir de la ligne 5. Les colonnes marquées * sont obligatoires ; "
+                            + "survolez un en-tête pour son aide. Les lignes sur fond jaune sont des exemples : "
+                            + "remplacez-les ou supprimez-les, sinon elles seront importées. "
+                            + "Ne modifiez ni l'ordre ni les en-têtes des colonnes.",
+                    List.of(
+                            new Colonne("Nom", true, Format.TEXTE, 26, "Texte",
+                                    clients ? "Ngo Bassa" : "Cimencam",
+                                    "Le nom de famille d'une personne, ou la raison sociale d'une entreprise.",
+                                    new Controle.Libre(255)),
+                            new Colonne("Prénom", false, Format.TEXTE, 18, "Texte",
+                                    clients ? "Aline" : "Martin",
+                                    "Laissez vide pour une entreprise : la colonne Nom porte alors sa raison sociale.",
+                                    new Controle.Libre(255)),
+                            new Colonne("Téléphone", true, Format.TEXTE, 18, "Au moins 8 chiffres",
+                                    "677 11 22 33",
+                                    "Identifie la fiche : réimporter le même numéro la met à jour. Espaces, tirets et "
+                                            + "indicatif +237 sont acceptés.",
+                                    new Controle.Libre(30)),
+                            new Colonne("Courriel", true, Format.TEXTE, 30, "Adresse de courriel",
+                                    clients ? "aline.ngobassa@exemple.cm" : "commandes@cimencam.cm",
+                                    "Une adresse de la forme nom@domaine.cm.",
+                                    new Controle.Courriel()),
+                            new Colonne("Adresse", false, Format.TEXTE, 28, "Texte",
+                                    clients ? "Rue Joss" : "Bonabéri",
+                                    "Rue, quartier ou repère. Une adresse vide ne remplace pas celle déjà enregistrée.",
+                                    new Controle.Libre(255)),
+                            new Colonne("Ville", false, Format.TEXTE, 16, "Texte", "Douala",
+                                    "La ville.", new Controle.Libre(100)),
+                            new Colonne("Pays", false, Format.TEXTE, 16, "Texte", "Cameroun",
+                                    "Le pays.", new Controle.Libre(100))),
+                    exemples);
+
+            modele.modeDEmploi("Importer vos " + repertoire.pluriel + " — mode d'emploi",
+                    List.of(
+                            "Remplissez la feuille « " + feuille + " » : une ligne par " + singulier
+                                    + ", à partir de la ligne 5, sous les en-têtes verts.",
+                            "Supprimez ou remplacez les lignes d'exemple sur fond jaune.",
+                            "Enregistrez le fichier au format Excel (.xlsx), puis déposez-le dans l'écran d'import.",
+                            "Vérifiez le compte rendu affiché : rien n'est enregistré tant que vous n'avez pas cliqué sur « Importer »."),
+                    List.of(
+                            "Un " + singulier + " déjà présent est reconnu par son téléphone : le réimporter met sa fiche "
+                                    + "à jour au lieu d'en créer une seconde.",
+                            "Deux lignes portant le même téléphone sont refusées : une seule fiche par numéro.",
+                            "Une ligne en erreur est signalée avec son numéro et la raison ; les autres sont importées normalement.",
+                            "Le fichier peut compter jusqu'à " + LIGNES_MAX + " lignes."));
+
+            return modele.octets();
         } catch (IOException echec) {
             throw new InvalidEntityException("Le modèle n'a pas pu être produit", ErrorCodes.IMPORT_NOT_VALID);
         }
