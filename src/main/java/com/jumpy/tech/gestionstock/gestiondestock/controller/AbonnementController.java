@@ -16,7 +16,6 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
-import org.springframework.util.StringUtils;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -52,7 +51,8 @@ public class AbonnementController {
             produces = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<InscriptionFaiteDto> inscrire(@RequestBody InscriptionLibreDto inscription,
                                                         HttpServletRequest requete) {
-        return ResponseEntity.ok(inscriptionLibre.inscrire(inscription, adresse(requete)));
+        return ResponseEntity.ok(inscriptionLibre.inscrire(inscription,
+                com.jumpy.tech.gestionstock.gestiondestock.config.security.AdresseDuClient.de(requete)));
     }
 
     @Operation(summary = "L'année offerte et les tarifs, pour qui s'inscrit")
@@ -102,21 +102,5 @@ public class AbonnementController {
             produces = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<ReglagesDto> modifierReglages(@RequestBody ReglagesDto reglages) {
         return ResponseEntity.ok(abonnements.modifierReglages(reglages));
-    }
-
-    /**
-     * L'adresse de qui s'inscrit, pour limiter la cadence. Derriere le tunnel Cloudflare, la vraie
-     * est dans CF-Connecting-IP ; l'adresse de la requete serait celle du tunnel, la meme pour tous.
-     */
-    private static String adresse(HttpServletRequest requete) {
-        String cloudflare = requete.getHeader("CF-Connecting-IP");
-        if (StringUtils.hasText(cloudflare)) {
-            return cloudflare.trim();
-        }
-        String relais = requete.getHeader("X-Forwarded-For");
-        if (StringUtils.hasText(relais)) {
-            return relais.split(",")[0].trim();
-        }
-        return requete.getRemoteAddr();
     }
 }

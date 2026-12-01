@@ -61,7 +61,9 @@ public enum ErrorCodes {
     ACCES_FERME(22200),
     INSCRIPTION_NOT_VALID(22300),
     /** Trop d'inscriptions depuis la meme adresse : un robot plutot qu'un commercant. */
-    INSCRIPTIONS_TROP_NOMBREUSES(22400)
+    INSCRIPTIONS_TROP_NOMBREUSES(22400),
+    /** Trop d'echecs de connexion : le compte ou le poste est freine un quart d'heure. */
+    TROP_DE_TENTATIVES(22500)
 
     ;
 

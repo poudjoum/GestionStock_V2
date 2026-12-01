@@ -137,18 +137,18 @@ public class FideliteClientServiceImpl implements FideliteClientService {
         }
 
         String telephone = telephone(dto.getTelephone());
-        CompteClientFidelite client = clientRepository.findByTelephone(telephone)
-                .orElseThrow(() -> new EntityNotFoundException("Identifiant ou mot de passe incorrect.",
-                        ErrorCodes.FIDELITE_NOT_FOUND));
+        // Une seule reponse pour un numero inconnu et un mauvais mot de passe : deux reponses
+        // differentes diraient a qui essaie des numeros lesquels ont un compte. Le compte desactive
+        // ne se dit qu'a qui a donne le bon mot de passe.
+        CompteClientFidelite client = clientRepository.findByTelephone(telephone).orElse(null);
+        if (client == null || !passwordEncoder.matches(dto.getMotDePasse(), client.getMotDePasse())) {
+            throw new InvalidEntityException("Identifiant ou mot de passe incorrect.",
+                    ErrorCodes.FIDELITE_NOT_VALID);
+        }
 
         if (!client.isActif()) {
             throw new InvalidEntityException("Ce compte fidélité a été désactivé.",
                     ErrorCodes.FIDELITE_NOT_VALID, List.of("Compte inactif"));
-        }
-
-        if (!passwordEncoder.matches(dto.getMotDePasse(), client.getMotDePasse())) {
-            throw new InvalidEntityException("Identifiant ou mot de passe incorrect.",
-                    ErrorCodes.FIDELITE_NOT_VALID, List.of("Mot de passe invalide"));
         }
 
         int totalPoints = soldeRepository.totalPointsDuClient(client.getId());

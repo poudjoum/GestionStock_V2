@@ -66,7 +66,8 @@ function messageDe(echec: unknown): string {
     if (echec.status === 0) {
       return "Le serveur ne répond pas. Vérifiez votre connexion.";
     }
-    if (echec.status === 403) {
+    // 429 : trop d'echecs, le serveur dit combien de minutes attendre.
+    if (echec.status === 403 || echec.status === 429) {
       // Le mot de passe etait juste, mais la porte est fermee : compte desactive, commerce
       // suspendu ou abonnement echu. Le serveur dit pourquoi, et comment payer.
       const corps = echec.error as { message?: string; errors?: string[] } | null;

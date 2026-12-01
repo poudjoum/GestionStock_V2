@@ -22,8 +22,12 @@ public class FideliteClientController {
 
     private final FideliteClientService fideliteService;
 
-    public FideliteClientController(FideliteClientService fideliteService) {
+    private final com.jumpy.tech.gestionstock.gestiondestock.config.security.LimiteurDeTentatives limiteur;
+
+    public FideliteClientController(FideliteClientService fideliteService,
+                                    com.jumpy.tech.gestionstock.gestiondestock.config.security.LimiteurDeTentatives limiteur) {
         this.fideliteService = fideliteService;
+        this.limiteur = limiteur;
     }
 
     // --- Authentification Client Mobile ---
@@ -36,8 +40,19 @@ public class FideliteClientController {
 
     @PostMapping(value = "/auth/connexion", consumes = MediaType.APPLICATION_JSON_VALUE)
     @Operation(summary = "Connexion d'un client mobile", description = "Authentifie le client et retourne le jeton JWT")
-    public ResponseEntity<AuthClientResponseDto> connecter(@RequestBody ConnexionClientDto dto) {
-        return ResponseEntity.ok(fideliteService.connecter(dto));
+    public ResponseEntity<AuthClientResponseDto> connecter(@RequestBody ConnexionClientDto dto,
+                                                           jakarta.servlet.http.HttpServletRequest requete) {
+        String adresse = com.jumpy.tech.gestionstock.gestiondestock.config.security.AdresseDuClient.de(requete);
+        String telephone = dto == null ? null : dto.getTelephone();
+        limiteur.verifier("fidelite", telephone, adresse);
+        try {
+            AuthClientResponseDto connecte = fideliteService.connecter(dto);
+            limiteur.succes("fidelite", telephone, adresse);
+            return ResponseEntity.ok(connecte);
+        } catch (com.jumpy.tech.gestionstock.gestiondestock.exception.InvalidEntityException mauvais) {
+            limiteur.echec("fidelite", telephone, adresse);
+            throw mauvais;
+        }
     }
 
     // --- Découverte & Magasins en Promotion ---
