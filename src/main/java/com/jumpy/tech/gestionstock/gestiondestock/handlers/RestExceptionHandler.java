@@ -1,5 +1,6 @@
 package com.jumpy.tech.gestionstock.gestiondestock.handlers;
 
+import com.jumpy.tech.gestionstock.gestiondestock.exception.AccesRefuseException;
 import com.jumpy.tech.gestionstock.gestiondestock.exception.EntityNotFoundException;
 import com.jumpy.tech.gestionstock.gestiondestock.exception.InvalidEntityException;
 import lombok.extern.slf4j.Slf4j;
@@ -61,5 +62,17 @@ public class RestExceptionHandler extends ResponseEntityExceptionHandler {
                 .errors(ex.getErrors())
                 .build();
         return new ResponseEntity<>(errorDto,badRequest);
+    }
+
+    /** Un refus qui dit pourquoi : commerce en attente d'activation, abonnement echu. */
+    @ExceptionHandler(AccesRefuseException.class)
+    public ResponseEntity<ErrorDto> handleException(AccesRefuseException ex, WebRequest webRequest) {
+        final ErrorDto errorDto = ErrorDto.builder()
+                .errorCode(ex.getErrorCode())
+                .httpCode(ex.getStatut())
+                .message(ex.getMessage())
+                .errors(ex.getErrors())
+                .build();
+        return ResponseEntity.status(ex.getStatut()).body(errorDto);
     }
 }

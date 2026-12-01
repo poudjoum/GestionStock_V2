@@ -48,6 +48,10 @@ export class Plateforme {
     return this.http.post<EntrepriseDto>(`${API}/entreprises/inscription`, inscription);
   }
 
+  activer(id: number): Observable<CommerceDto> {
+    return this.http.post<CommerceDto>(`${API}/plateforme/commerces/${id}/activation`, {});
+  }
+
   suspendre(id: number): Observable<CommerceDto> {
     return this.http.post<CommerceDto>(`${API}/plateforme/commerces/${id}/suspension`, {});
   }

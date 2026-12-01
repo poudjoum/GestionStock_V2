@@ -1,0 +1,113 @@
+@let a = abonnement();
+
+<div class="page grid max-w-4xl gap-4">
+  <gs-en-tete-page
+    titre="Abonnement"
+    sousTitre="Où en est votre abonnement, combien il coûte, et comment le régler."
+  />
+
+  @if (chargement()) {
+    <mat-progress-bar mode="indeterminate" />
+  }
+  @if (erreur(); as message) {
+    <p class="message-erreur" role="alert">
+      <mat-icon aria-hidden="true">error_outline</mat-icon>
+      <span>{{ message }}</span>
+    </p>
+  }
+
+  @if (a) {
+    <gs-section>
+      <div class="etat">
+        <gs-statut [ton]="tonStatut[a.statut]">{{ libelleStatut[a.statut] }}</gs-statut>
+        <p class="situation">{{ situation() }}</p>
+      </div>
+      <dl class="faits">
+        @if (a.echeance) {
+          <div>
+            <dt>{{ a.formule ? 'Échéance' : 'Offert jusqu’au' }}</dt>
+            <dd>{{ a.echeance | date: 'd MMMM y' }}</dd>
+          </div>
+        }
+        @if (a.statut === 'EN_RETARD' && a.finDeGrace) {
+          <div>
+            <dt>Fermeture si non réglé</dt>
+            <dd class="alerte">{{ a.finDeGrace | date: 'd MMMM y' }}</dd>
+          </div>
+        }
+        <div>
+          <dt>Formule</dt>
+          <dd>{{ a.formule ? libelleFormule[a.formule] : 'Année offerte' }}</dd>
+        </div>
+        @if (a.inscritLe) {
+          <div>
+            <dt>Inscrit le</dt>
+            <dd>{{ a.inscritLe | date: 'd MMMM y' }}</dd>
+          </div>
+        }
+      </dl>
+    </gs-section>
+
+    <gs-section titre="Tarifs et paiement" description="Réglez par le moyen de votre choix : votre échéance est reportée dès que nous recevons le paiement.">
+      @if (a.prixMensuel != null || a.prixAnnuel != null) {
+        <div class="tarifs">
+          @if (a.prixMensuel != null) {
+            <div class="tarif">
+              <span class="gs-etiquette">Mensuel</span>
+              <strong class="nombre">{{ a.prixMensuel | number: '1.0-0' }} F</strong>
+              <span class="par">par mois</span>
+            </div>
+          }
+          @if (a.prixAnnuel != null) {
+            <div class="tarif">
+              <span class="gs-etiquette">Annuel</span>
+              <strong class="nombre">{{ a.prixAnnuel | number: '1.0-0' }} F</strong>
+              <span class="par">par an</span>
+            </div>
+          }
+        </div>
+      } @else {
+        <p class="gs-encre-3 text-sm">Les tarifs vous seront communiqués par l’éditeur.</p>
+      }
+      @if (a.instructionsPaiement) {
+        <div class="instructions">
+          <mat-icon aria-hidden="true">payments</mat-icon>
+          <p class="whitespace-pre-line">{{ a.instructionsPaiement }}</p>
+        </div>
+      }
+    </gs-section>
+
+    <gs-section titre="Paiements reçus">
+      @if (a.paiements.length) {
+        <div class="tableau-cadre">
+          <table class="gs-tableau">
+            <thead>
+              <tr>
+                <th scope="col">Payé le</th>
+                <th scope="col">Formule</th>
+                <th scope="col" class="text-right">Montant</th>
+                <th scope="col">Moyen</th>
+                <th scope="col">Référence</th>
+                <th scope="col">Nouvelle échéance</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (p of a.paiements; track p.id) {
+                <tr>
+                  <td>{{ p.payeLe | date: 'dd/MM/y' }}</td>
+                  <td>{{ libelleFormule[p.formule] }}</td>
+                  <td class="nombre text-right">{{ p.montant | number: '1.0-0' }} F</td>
+                  <td>{{ libelleMoyen[p.moyen] }}</td>
+                  <td class="break-all">{{ p.reference ?? '—' }}</td>
+                  <td>{{ p.echeanceApres | date: 'dd/MM/y' }}</td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      } @else {
+        <p class="gs-encre-3 text-sm">Aucun paiement pour l’instant.</p>
+      }
+    </gs-section>
+  }
+</div>

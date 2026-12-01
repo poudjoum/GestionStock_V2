@@ -230,6 +230,15 @@
 
     <!-- Le contenu defile seul : la barre du haut et celle du bas restent en place. -->
     <main class="contenu min-h-0 flex-1 overflow-y-auto p-4">
+      @if (bandeau(); as b) {
+        <div class="bandeau-abonnement" [class]="'ton-' + b.ton" role="status">
+          <mat-icon aria-hidden="true">{{ b.ton === 'info' ? 'hourglass_top' : 'event_busy' }}</mat-icon>
+          <span>{{ b.texte }}</span>
+          @if (estGerant()) {
+            <a routerLink="/abonnement">Voir l’abonnement</a>
+          }
+        </div>
+      }
       <router-outlet />
     </main>
   </div>

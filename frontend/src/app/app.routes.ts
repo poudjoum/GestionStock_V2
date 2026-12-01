@@ -11,6 +11,13 @@ export const routes: Routes = [
     loadComponent: () => import('./connexion/connexion').then((m) => m.Connexion),
   },
   {
+    // L'inscription libre d'un commerce, depuis le lien de l'application : sans compte, hors de
+    // la coque. Un compte deja connecte n'a rien a y faire.
+    path: 'inscription',
+    canActivate: [gardeDeconnecte],
+    loadComponent: () => import('./inscription/inscription').then((m) => m.Inscription),
+  },
+  {
     // Hors de la coque : on n'a rien d'autre a faire ici que choisir un mot de passe, et un menu
     // ne ferait que proposer des ecrans ou l'on n'ira pas.
     path: 'premier-mot-de-passe',
@@ -220,6 +227,12 @@ export const routes: Routes = [
         canActivate: [gardeRoles('ROLE_ADMIN')],
         loadComponent: () =>
           import('./parametres/identite-du-magasin').then((m) => m.IdentiteDuMagasin),
+      },
+      {
+        // L'abonnement du commerce : statut, echeance, tarifs, comment payer, paiements recus.
+        path: 'abonnement',
+        canActivate: [gardeRoles('ROLE_ADMIN')],
+        loadComponent: () => import('./abonnement/mon-abonnement').then((m) => m.MonAbonnement),
       },
       {
         // L'assistant de demarrage : les premiers pas d'un commerce qu'on vient d'inscrire. Le

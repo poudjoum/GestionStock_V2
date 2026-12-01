@@ -1,0 +1,6 @@
+.inscrire {
+  margin: 20px 0 0;
+  font-size: var(--gs-texte-sm);
+  color: var(--gs-encre-2);
+  text-align: center;
+}

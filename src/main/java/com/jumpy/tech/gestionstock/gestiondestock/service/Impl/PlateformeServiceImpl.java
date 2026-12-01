@@ -115,11 +115,16 @@ public class PlateformeServiceImpl implements PlateformeService {
                         java.util.Arrays.stream(a.semaines()).boxed().toList(),
                         actifs.getOrDefault(entreprise.getId(), 0L),
                         SanteCommerce.de(ventesTotales, ActivitePlateforme.joursDepuis(derniere, maintenant),
-                                a.chiffre30j(), a.chiffre30jPrecedents()));
+                                a.chiffre30j(), a.chiffre30jPrecedents()),
+                        entreprise.isActivee(),
+                        entreprise.getFormule(),
+                        entreprise.getCreationDate());
                 })
-                // Ceux qui decrochent d'abord : ce sont ceux a rappeler aujourd'hui. A urgence
-                // egale, le plus gros chiffre du mois — c'est le client qu'on ne veut pas perdre.
-                .sorted(Comparator.comparing(CommerceDto::sante)
+                // Ceux qui attendent l'activation d'abord : c'est le geste du jour. Puis ceux qui
+                // decrochent : ce sont ceux a rappeler. A urgence egale, le plus gros chiffre du
+                // mois — c'est le client qu'on ne veut pas perdre.
+                .sorted(Comparator.comparing(CommerceDto::activee)
+                        .thenComparing(CommerceDto::sante)
                         .thenComparing(CommerceDto::chiffre30j, Comparator.reverseOrder())
                         .thenComparing(CommerceDto::id, Comparator.reverseOrder()))
                 .toList();
@@ -131,12 +136,14 @@ public class PlateformeServiceImpl implements PlateformeService {
         List<CommerceDto> tous = commerces();
         return new ResumePlateformeDto(
                 tous.size(),
-                tous.stream().filter(c -> c.statut() == StatutAbonnement.ACTIF).count(),
+                tous.stream().filter(c -> c.statut() == StatutAbonnement.ACTIF
+                        || c.statut() == StatutAbonnement.ESSAI).count(),
                 tous.stream().filter(c -> c.statut() == StatutAbonnement.ECHU).count(),
                 tous.stream().filter(c -> c.statut() == StatutAbonnement.SUSPENDU).count(),
                 // Ceux dont l'echeance tombe dans le mois : la relance se prepare avant, pas apres.
                 tous.stream()
-                        .filter(c -> c.statut() == StatutAbonnement.ACTIF)
+                        .filter(c -> c.statut() == StatutAbonnement.ACTIF || c.statut() == StatutAbonnement.ESSAI
+                                || c.statut() == StatutAbonnement.EN_RETARD)
                         .filter(c -> c.joursRestants() != null && c.joursRestants() <= 30)
                         .count(),
                 tous.stream().mapToLong(CommerceDto::comptes).sum(),
@@ -147,7 +154,10 @@ public class PlateformeServiceImpl implements PlateformeService {
                 tous.stream().filter(c -> c.sante() == SanteCommerce.RALENTIT).count(),
                 tous.stream().filter(c -> c.sante() == SanteCommerce.DECROCHE).count(),
                 tous.stream().filter(c -> c.sante() == SanteCommerce.PAS_DEMARRE).count(),
-                tous.stream().map(CommerceDto::chiffre30j).reduce(BigDecimal.ZERO, BigDecimal::add));
+                tous.stream().map(CommerceDto::chiffre30j).reduce(BigDecimal.ZERO, BigDecimal::add),
+                tous.stream().filter(c -> c.statut() == StatutAbonnement.EN_ATTENTE).count(),
+                tous.stream().filter(c -> c.statut() == StatutAbonnement.ESSAI).count(),
+                tous.stream().filter(c -> c.statut() == StatutAbonnement.EN_RETARD).count());
     }
 
     @Override
@@ -182,11 +192,16 @@ public class PlateformeServiceImpl implements PlateformeService {
     public CommerceDto renouveler(Long idEntreprise) {
         Entreprise entreprise = commerce(idEntreprise);
         LocalDate aujourdhui = LocalDate.now();
-        LocalDate depart = entreprise.getAbonnementEcheance() == null
-                || entreprise.getAbonnementEcheance().isBefore(aujourdhui)
-                ? aujourdhui
-                : entreprise.getAbonnementEcheance();
-        entreprise.setAbonnementEcheance(depart.plusYears(1));
+        // Meme regle qu'un paiement enregistre : depuis l'echeance tant que la porte est ouverte,
+        // grace comprise ; depuis aujourd'hui une fois fermee.
+        LocalDate depart = entreprise.getAbonnementEcheance() != null && entreprise.accesOuvert(aujourdhui)
+                ? entreprise.getAbonnementEcheance()
+                : aujourdhui;
+        entreprise.setAbonnementEcheance(
+                com.jumpy.tech.gestionstock.gestiondestock.entities.FormuleAbonnement.ANNUELLE.prolonger(depart));
+        // Un renouvellement est un an paye : l'annee offerte, s'il y en avait une, est derriere.
+        entreprise.setFormule(com.jumpy.tech.gestionstock.gestiondestock.entities.FormuleAbonnement.ANNUELLE);
+        entreprise.setRappelEnvoye(null);
         entrepriseRepository.save(entreprise);
         log.info("Commerce {} renouvelé jusqu'au {}", entreprise.getNom(),
                 entreprise.getAbonnementEcheance());
@@ -198,6 +213,7 @@ public class PlateformeServiceImpl implements PlateformeService {
     public CommerceDto fixerEcheance(Long idEntreprise, LocalDate echeance) {
         Entreprise entreprise = commerce(idEntreprise);
         entreprise.setAbonnementEcheance(echeance);
+        entreprise.setRappelEnvoye(null);
         entrepriseRepository.save(entreprise);
         return relire(idEntreprise);
     }
@@ -209,10 +225,7 @@ public class PlateformeServiceImpl implements PlateformeService {
      * date. Un commerce suspendu dont l'abonnement court encore reste suspendu.
      */
     private StatutAbonnement statut(Entreprise entreprise, LocalDate aujourdhui) {
-        if (entreprise.isSuspendue()) {
-            return StatutAbonnement.SUSPENDU;
-        }
-        return entreprise.accesOuvert(aujourdhui) ? StatutAbonnement.ACTIF : StatutAbonnement.ECHU;
+        return entreprise.statut(aujourdhui);
     }
 
     private Integer joursRestants(Entreprise entreprise, LocalDate aujourdhui) {
@@ -242,6 +255,13 @@ public class PlateformeServiceImpl implements PlateformeService {
     }
 
     /** Rend la ligne complete apres modification, compteurs compris. */
+    @Override
+    @Transactional(readOnly = true)
+    public CommerceDto fiche(Long idEntreprise) {
+        exigerLEditeur();
+        return relire(idEntreprise);
+    }
+
     private CommerceDto relire(Long idEntreprise) {
         return commerces().stream()
                 .filter(c -> c.id().equals(idEntreprise))

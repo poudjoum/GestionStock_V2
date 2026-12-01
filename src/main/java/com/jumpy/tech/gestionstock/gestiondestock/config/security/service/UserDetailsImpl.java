@@ -39,6 +39,12 @@ public class UserDetailsImpl implements UserDetails {
      */
     private java.util.Set<Long> idsSites = java.util.Set.of();
     private Long idSiteDefaut;
+    /**
+     * Le commerce est ouvert a la vente. Faux pour un commerce inscrit par lui-meme que l'editeur
+     * n'a pas encore active : son gerant entre pour le configurer, pas pour vendre. Relu a chaque
+     * requete : l'activation prend effet sans qu'il ait a se reconnecter.
+     */
+    private boolean commerceActive = true;
 
     public UserDetailsImpl(Long id,String username,String email,String password,Long idEntreprise,Collection<?extends GrantedAuthority> authorities){
         this(id, username, email, password, idEntreprise, true, authorities);
@@ -82,6 +88,7 @@ public class UserDetailsImpl implements UserDetails {
                 : utilisateur.getSites().stream().filter(s -> s.isActif()).map(s -> s.getId())
                         .collect(Collectors.toUnmodifiableSet()));
         compte.setIdSiteDefaut(utilisateur.getSiteDefaut() == null ? null : utilisateur.getSiteDefaut().getId());
+        compte.setCommerceActive(utilisateur.getEntreprise() == null || utilisateur.getEntreprise().isActivee());
         return compte;
     }
 

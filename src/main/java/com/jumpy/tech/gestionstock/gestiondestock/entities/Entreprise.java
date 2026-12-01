@@ -88,13 +88,32 @@ public class Entreprise extends AbstractEntity{
     @Column(name="resume_quotidien", nullable = false)
     private boolean resumeQuotidien;
     /**
-     * L'echeance de l'abonnement annuel. Nulle pour un commerce qui n'en a pas encore.
+     * L'echeance de l'abonnement : la fin de l'annee offerte, puis celle de la derniere periode
+     * payee. Nulle pour un commerce qui n'est soumis a aucun abonnement.
      *
-     * Depassee, elle ne ferme rien d'elle-meme : elle fait passer le commerce en « echu » sur le
-     * tableau de bord de l'editeur, a qui revient la decision de suspendre.
+     * Depassee, elle laisse encore {@link #JOURS_DE_GRACE} jours : un paiement en route ne coupe
+     * pas un magasin en pleine journee. Ensuite, la porte se ferme d'elle-meme.
      */
     @Column(name="abonnement_echeance")
     private java.time.LocalDate abonnementEcheance;
+    /**
+     * L'editeur a ouvert ce commerce a la vente.
+     *
+     * Un commerce inscrit par lui-meme nait ferme : son gerant peut le configurer — assistant,
+     * imports, reglages —, pas encore vendre. Ceux que l'editeur cree, et ceux d'avant
+     * l'inscription libre, sont actives d'office.
+     */
+    @Column(name="activee", nullable = false)
+    private boolean activee = true;
+    @Column(name="activee_le")
+    private java.time.Instant activeeLe;
+    /** La formule en cours. Nulle pendant l'annee offerte, avant le premier paiement. */
+    @Enumerated(EnumType.STRING)
+    @Column(name="formule", length = 10)
+    private FormuleAbonnement formule;
+    /** Le dernier rappel d'echeance envoye, « echeance/palier » : jamais deux fois le meme. */
+    @Column(name="rappel_envoye", length = 30)
+    private String rappelEnvoye;
     /**
      * L'acces est ferme. Suspendre plutot que supprimer : un abonnement repris retrouve son
      * magasin intact — ses ventes, son stock, ses comptes.
@@ -113,20 +132,53 @@ public class Entreprise extends AbstractEntity{
     @OneToMany(mappedBy="entreprise")
     private List<Utilisateur> users;
 
+    /** Les jours ou un commerce dont l'echeance est passee travaille encore, avertis. */
+    public static final int JOURS_DE_GRACE = 7;
+
     /**
      * Si les comptes de ce commerce peuvent encore entrer.
      *
      * Deux facons de fermer la porte, et une seule regle : la suspension decidee a la main, et
-     * l'echeance depassee, qui ferme d'elle-meme.
+     * l'echeance depassee de plus de {@link #JOURS_DE_GRACE} jours, qui ferme d'elle-meme.
      *
      * Une echeance nulle laisse passer. C'est deliberé : les entreprises deja en base n'en ont
      * aucune, et les bloquer toutes a la seconde ou ce code arrive serait une panne generale. Un
      * commerce n'est soumis a l'abonnement qu'a partir du jour ou on lui en donne un.
      *
-     * L'echeance vaut jusqu'a la fin de son jour : on ferme le lendemain, pas le matin meme.
+     * Un commerce pas encore active entre : il vient justement se configurer. Ce qu'il ne peut pas
+     * encore faire — vendre, acheter, faire bouger le stock — est ferme ailleurs, route par route.
      */
     public boolean accesOuvert(java.time.LocalDate aujourdhui) {
-        return !suspendue
-                && (abonnementEcheance == null || !abonnementEcheance.isBefore(aujourdhui));
+        return !suspendue && (abonnementEcheance == null || !finDeGrace().isBefore(aujourdhui));
+    }
+
+    /** Le dernier jour ou la porte reste ouverte ; nul sans echeance. */
+    public java.time.LocalDate finDeGrace() {
+        return abonnementEcheance == null ? null : abonnementEcheance.plusDays(JOURS_DE_GRACE);
+    }
+
+    /**
+     * Ou en est l'abonnement, deduit a l'instant et jamais stocke.
+     *
+     * La suspension l'emporte sur tout : c'est une decision, quand l'echeance n'est qu'une date.
+     * Vient ensuite l'activation, que l'editeur n'a pas encore donnee ; puis les dates.
+     */
+    public StatutAbonnement statut(java.time.LocalDate aujourdhui) {
+        if (suspendue) {
+            return StatutAbonnement.SUSPENDU;
+        }
+        if (!activee) {
+            return StatutAbonnement.EN_ATTENTE;
+        }
+        if (abonnementEcheance == null) {
+            return StatutAbonnement.ACTIF;
+        }
+        if (finDeGrace().isBefore(aujourdhui)) {
+            return StatutAbonnement.ECHU;
+        }
+        if (abonnementEcheance.isBefore(aujourdhui)) {
+            return StatutAbonnement.EN_RETARD;
+        }
+        return formule == null ? StatutAbonnement.ESSAI : StatutAbonnement.ACTIF;
     }
 }

@@ -1,0 +1,191 @@
+@let charge = enCours();
+@let s = saisie();
+
+<gs-cadre-connexion
+  titre="Inscrire mon commerce"
+  texte="Quelques minutes pour créer votre espace. Vous le configurez aussitôt ; nous l’activons pour la vente, généralement dans la journée."
+>
+  <div class="offre">
+    <mat-icon aria-hidden="true">redeem</mat-icon>
+    <p>
+      <b>Un an offert</b>, jusqu’au {{ offertJusquau() | date: 'd MMMM y' }}.
+      @if (tarifs(); as t) {
+        @if (t.prixMensuel != null || t.prixAnnuel != null) {
+          Ensuite
+          @if (t.prixMensuel != null) {
+            {{ t.prixMensuel | number: '1.0-0' }} F par mois
+          }
+          @if (t.prixMensuel != null && t.prixAnnuel != null) {
+            ou
+          }
+          @if (t.prixAnnuel != null) {
+            {{ t.prixAnnuel | number: '1.0-0' }} F par an
+          }
+        }
+      }
+    </p>
+  </div>
+
+  <form class="flex flex-col" (ngSubmit)="soumettre()">
+    <p class="bloc">Le commerce</p>
+    <mat-form-field appearance="outline">
+      <mat-label>Nom du commerce</mat-label>
+      <input
+        matInput
+        name="nomCommerce"
+        autocomplete="organization"
+        maxlength="100"
+        [ngModel]="s.nomCommerce"
+        (ngModelChange)="champ('nomCommerce', $event)"
+        [disabled]="charge"
+        required
+      />
+      <mat-hint>Tel qu’il s’imprimera sur vos tickets</mat-hint>
+    </mat-form-field>
+    <div class="deux mt-2">
+      <mat-form-field appearance="outline">
+        <mat-label>Téléphone</mat-label>
+        <input
+          matInput
+          name="telephone"
+          type="tel"
+          autocomplete="tel"
+          inputmode="tel"
+          [ngModel]="s.telephone"
+          (ngModelChange)="champ('telephone', $event)"
+          [disabled]="charge"
+          required
+        />
+      </mat-form-field>
+      <mat-form-field appearance="outline">
+        <mat-label>Ville</mat-label>
+        <input
+          matInput
+          name="ville"
+          autocomplete="address-level2"
+          [ngModel]="s.ville"
+          (ngModelChange)="champ('ville', $event)"
+          [disabled]="charge"
+        />
+      </mat-form-field>
+    </div>
+
+    <p class="bloc">Vous, le gérant</p>
+    <div class="deux">
+      <mat-form-field appearance="outline">
+        <mat-label>Nom</mat-label>
+        <input
+          matInput
+          name="nomGerant"
+          autocomplete="family-name"
+          [ngModel]="s.nomGerant"
+          (ngModelChange)="champ('nomGerant', $event)"
+          [disabled]="charge"
+          required
+        />
+      </mat-form-field>
+      <mat-form-field appearance="outline">
+        <mat-label>Prénom</mat-label>
+        <input
+          matInput
+          name="prenomGerant"
+          autocomplete="given-name"
+          [ngModel]="s.prenomGerant"
+          (ngModelChange)="champ('prenomGerant', $event)"
+          [disabled]="charge"
+        />
+      </mat-form-field>
+    </div>
+    <mat-form-field appearance="outline">
+      <mat-label>Adresse de courriel</mat-label>
+      <input
+        matInput
+        name="courriel"
+        type="email"
+        autocomplete="email"
+        inputmode="email"
+        [ngModel]="s.courriel"
+        (ngModelChange)="champ('courriel', $event)"
+        [disabled]="charge"
+        required
+      />
+      <mat-hint>Pour vous prévenir de l’activation et des échéances</mat-hint>
+    </mat-form-field>
+    <mat-form-field appearance="outline" class="mt-2">
+      <mat-label>Identifiant de connexion</mat-label>
+      <input
+        matInput
+        name="identifiant"
+        autocomplete="username"
+        autocapitalize="none"
+        autocorrect="off"
+        maxlength="50"
+        [ngModel]="s.identifiant"
+        (ngModelChange)="champ('identifiant', $event)"
+        [disabled]="charge"
+        required
+      />
+      <mat-hint>Lettres, chiffres, point ou tiret</mat-hint>
+    </mat-form-field>
+    <div class="deux mt-2">
+      <mat-form-field appearance="outline">
+        <mat-label>Mot de passe</mat-label>
+        <input
+          matInput
+          name="motDePasse"
+          type="password"
+          autocomplete="new-password"
+          [ngModel]="s.motDePasse"
+          (ngModelChange)="champ('motDePasse', $event)"
+          [disabled]="charge"
+          required
+        />
+        <mat-hint>8 caractères au moins</mat-hint>
+      </mat-form-field>
+      <mat-form-field appearance="outline">
+        <mat-label>Confirmation</mat-label>
+        <input
+          matInput
+          name="confirmation"
+          type="password"
+          autocomplete="new-password"
+          [ngModel]="confirmation()"
+          (ngModelChange)="confirmation.set($event)"
+          [disabled]="charge"
+          required
+        />
+        @if (motsDePasseDifferents()) {
+          <mat-hint style="color: var(--mat-sys-error)">Les deux mots de passe diffèrent</mat-hint>
+        }
+      </mat-form-field>
+    </div>
+
+    <!-- Le piege a robots : une personne ne le voit pas et ne le remplit pas. -->
+    <div class="piege" aria-hidden="true">
+      <label for="siteWeb">Site web</label>
+      <input
+        id="siteWeb"
+        name="siteWeb"
+        tabindex="-1"
+        autocomplete="off"
+        [ngModel]="s.siteWeb"
+        (ngModelChange)="champ('siteWeb', $event)"
+      />
+    </div>
+
+    @if (erreur(); as message) {
+      <p class="message-erreur mt-3" role="alert">
+        <mat-icon aria-hidden="true">error_outline</mat-icon>
+        <span>{{ message }}</span>
+      </p>
+    }
+
+    <button mat-flat-button type="submit" class="mt-4 !h-12" [disabled]="charge || !complet()">
+      {{ charge ? 'Création de votre espace…' : 'Créer mon commerce' }}
+    </button>
+    @if (charge) {
+      <mat-progress-bar mode="indeterminate" />
+    }
+    <p class="bas">Déjà inscrit ? <a routerLink="/connexion">Se connecter</a></p>
+  </form>
+</gs-cadre-connexion>

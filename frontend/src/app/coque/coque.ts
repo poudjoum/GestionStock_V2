@@ -15,6 +15,7 @@ import { Notifications } from '../notifications/notifications.service';
 import { NotificationsPush } from '../notifications/push.service';
 import { GROUPES, LIBELLE_DES_ROLES, MENU, accueilPour, groupesPour, menuPour } from '../noyau/roles';
 import { Logo } from '../design/logo';
+import { Abonnements } from '../abonnement/abonnement.service';
 
 /**
  * La coque : ce qui entoure chaque ecran.
@@ -59,6 +60,51 @@ export class Coque implements OnInit {
   private readonly reseau = inject(Reseau);
   private readonly file = inject(FileDesVentes);
   private readonly push = inject(NotificationsPush);
+  private readonly abonnements = inject(Abonnements);
+
+  /**
+   * Le bandeau de l'abonnement, quand il y a quelque chose a faire : un commerce qui attend son
+   * activation, une echeance a moins d'un mois, un retard. Tout le personnel le voit — le caissier
+   * sera le premier a buter sur une porte fermee — ; seul le gerant a le lien vers la page.
+   */
+  protected readonly bandeau = computed(() => {
+    const a = this.abonnements.courant();
+    if (!a) {
+      return null;
+    }
+    const jours = a.joursRestants;
+    const date = (iso: string | null) =>
+      iso ? new Date(iso + 'T00:00:00').toLocaleDateString('fr-FR', { day: 'numeric', month: 'long' }) : '';
+    switch (a.statut) {
+      case 'EN_ATTENTE':
+        return {
+          ton: 'info',
+          texte:
+            'Votre commerce attend son activation : configurez-le dès maintenant. La vente s’ouvrira dès l’activation.',
+        };
+      case 'EN_RETARD':
+        return {
+          ton: 'danger',
+          texte: `Abonnement échu : l’accès sera fermé le ${date(a.finDeGrace)} si le paiement n’est pas reçu.`,
+        };
+      case 'ESSAI':
+      case 'ACTIF':
+        if (jours != null && jours <= 30) {
+          const quand = jours <= 0 ? 'aujourd’hui' : jours === 1 ? 'demain' : `dans ${jours} jours`;
+          return {
+            ton: 'alerte',
+            texte:
+              a.statut === 'ESSAI'
+                ? `Votre année offerte se termine ${quand} (${date(a.echeance)}).`
+                : `Votre abonnement arrive à échéance ${quand} (${date(a.echeance)}).`,
+          };
+        }
+        return null;
+      default:
+        return null;
+    }
+  });
+  protected readonly estGerant = computed(() => this.session.roles().includes('ROLE_ADMIN'));
 
   protected readonly username = this.session.username;
   protected readonly nonLues = this.notifications.nonLues;
@@ -183,6 +229,10 @@ export class Coque implements OnInit {
     // requetes. Sans reponse, on travaille au site par defaut du compte, que le serveur choisit.
     this.sitesService.charger().subscribe({ error: () => undefined });
     this.notifications.rafraichirLeCompte();
+    // L'abonnement du commerce, pour le bandeau. L'editeur n'a pas de commerce a lui.
+    if (!this.session.roles().includes('ROLE_SUPER_ADMIN')) {
+      this.abonnements.charger().subscribe({ error: () => undefined });
+    }
     // L'abonnement de l'appareil redonne au compte qui vient de se connecter.
     void this.push.demarrer();
   }

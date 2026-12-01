@@ -6,9 +6,19 @@ import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
+import { MatSelectModule } from '@angular/material/select';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { messageDErreur } from '../noyau/erreurs';
+import {
+  Abonnements,
+  FormuleAbonnement,
+  LIBELLE_FORMULE,
+  LIBELLE_MOYEN,
+  MoyenPaiement,
+  Paiement,
+  Reglages,
+} from '../abonnement/abonnement.service';
 import { Statut, Tendance } from '../design';
 import type { StatutAffiche } from '../noyau/statuts';
 import {
@@ -32,6 +42,9 @@ const SANTES: Record<string, StatutAffiche> = {
 
 /** Ce que chaque statut dit, et de quelle couleur. Une seule table, lue par tout l'écran. */
 const STATUTS: Record<StatutAbonnement, { libelle: string; fond: string; texte: string }> = {
+  EN_ATTENTE: { libelle: 'À activer', fond: 'var(--gs-alerte-fond)', texte: 'var(--gs-alerte)' },
+  ESSAI: { libelle: 'Année offerte', fond: 'var(--gs-accent-doux)', texte: 'var(--gs-accent)' },
+  EN_RETARD: { libelle: 'En retard', fond: 'var(--gs-alerte-fond)', texte: 'var(--gs-alerte)' },
   ACTIF: {
     libelle: 'Actif',
     fond: 'var(--mat-sys-primary-container)',
@@ -83,6 +96,7 @@ function brouillonVierge(): InscriptionDto {
     MatIconModule,
     MatInputModule,
     MatProgressBarModule,
+    MatSelectModule,
     MatTooltipModule,
     Statut,
     Tendance,
@@ -103,6 +117,30 @@ export class Commerces implements OnInit {
     return jours <= 0 ? 'aujourd’hui' : jours === 1 ? 'hier' : `il y a ${jours} j`;
   }
   private readonly snack = inject(MatSnackBar);
+  private readonly abonnements = inject(Abonnements);
+
+  // Le paiement recu d'un commerce
+  protected readonly libelleFormule = LIBELLE_FORMULE;
+  protected readonly libelleMoyen = LIBELLE_MOYEN;
+  protected readonly formules: FormuleAbonnement[] = ['MENSUELLE', 'ANNUELLE'];
+  protected readonly moyens: MoyenPaiement[] = ['MOBILE_MONEY', 'VIREMENT', 'ESPECES', 'CARTE', 'AUTRE'];
+  protected readonly paiementPour = signal<CommerceDto | null>(null);
+  protected readonly historique = signal<Paiement[]>([]);
+  protected readonly paiement = signal<{
+    formule: FormuleAbonnement;
+    montant: number | null;
+    moyen: MoyenPaiement;
+    reference: string;
+    payeLe: string;
+  }>({ formule: 'MENSUELLE', montant: null, moyen: 'MOBILE_MONEY', reference: '', payeLe: '' });
+  protected readonly paiementEnCours = signal(false);
+  protected readonly erreurPaiement = signal<string | null>(null);
+
+  // Les reglages de la plateforme : tarifs et facon de payer
+  protected readonly reglagesOuverts = signal(false);
+  protected readonly reglages = signal<Reglages>({ prixMensuel: null, prixAnnuel: null, instructionsPaiement: null });
+  protected readonly reglagesEnCours = signal(false);
+  protected readonly erreurReglages = signal<string | null>(null);
 
   protected readonly chargement = signal(true);
   protected readonly erreur = signal<string | null>(null);
@@ -120,11 +158,14 @@ export class Commerces implements OnInit {
 
   /** Ceux qui demandent quelque chose, en tête : un écran de suivi montre d'abord ce qui cloche. */
   protected readonly aTraiter = computed(() =>
-    this.commerces().filter((c) => c.statut !== 'ACTIF' || (c.joursRestants ?? 999) <= 30),
+    this.commerces().filter(
+      (c) => (c.statut !== 'ACTIF' && c.statut !== 'ESSAI') || (c.joursRestants ?? 999) <= 30,
+    ),
   );
 
   ngOnInit(): void {
     this.charger();
+    this.abonnements.reglages().subscribe({ next: (r) => this.reglages.set(r), error: () => undefined });
   }
 
   private charger(): void {
@@ -175,6 +216,13 @@ export class Commerces implements OnInit {
     );
   }
 
+  /** Ouvre a la vente un commerce inscrit par lui-meme. */
+  protected activer(commerce: CommerceDto): void {
+    this.agir(commerce, this.service.activer(commerce.id!), (rendu) =>
+      `${rendu.nom} est activé : il peut vendre. Son gérant est prévenu.`,
+    );
+  }
+
   protected suspendre(commerce: CommerceDto): void {
     this.agir(commerce, this.service.suspendre(commerce.id!), (rendu) =>
       `${rendu.nom} est suspendu : ses comptes n’entrent plus.`,
@@ -214,6 +262,107 @@ export class Commerces implements OnInit {
       error: (echec: unknown) => {
         this.enCours.set(null);
         this.erreur.set(messageDErreur(echec, 'L’opération n’a pas pu être enregistrée.'));
+      },
+    });
+  }
+
+  /** Le prix de la formule, pose d'office : l'editeur n'a qu'a confirmer ce qu'il a recu. */
+  private prixDe(formule: FormuleAbonnement): number | null {
+    const r = this.reglages();
+    return formule === 'MENSUELLE' ? r.prixMensuel : r.prixAnnuel;
+  }
+
+  protected ouvrirLePaiement(commerce: CommerceDto): void {
+    if (!commerce.id) {
+      return;
+    }
+    this.erreurPaiement.set(null);
+    this.historique.set([]);
+    this.paiementPour.set(commerce);
+    const formule: FormuleAbonnement = commerce.formule ?? 'MENSUELLE';
+    this.paiement.set({
+      formule,
+      montant: this.prixDe(formule),
+      moyen: 'MOBILE_MONEY',
+      reference: '',
+      payeLe: new Date().toISOString().slice(0, 10),
+    });
+    this.abonnements.paiements(commerce.id).subscribe({
+      next: (liste) => this.historique.set(liste),
+      error: () => undefined,
+    });
+  }
+
+  protected changerPaiement(champ: string, valeur: unknown): void {
+    this.paiement.update((p) => {
+      const suivant = { ...p, [champ]: valeur };
+      // Changer de formule change le prix attendu, sauf si l'editeur l'a deja corrige a la main.
+      if (champ === 'formule' && p.montant === this.prixDe(p.formule)) {
+        suivant.montant = this.prixDe(valeur as FormuleAbonnement);
+      }
+      return suivant;
+    });
+  }
+
+  protected enregistrerLePaiement(): void {
+    const commerce = this.paiementPour();
+    const p = this.paiement();
+    if (!commerce?.id || this.paiementEnCours() || p.montant == null || p.montant < 0) {
+      return;
+    }
+    this.paiementEnCours.set(true);
+    this.erreurPaiement.set(null);
+    this.abonnements
+      .enregistrerPaiement(commerce.id, {
+        formule: p.formule,
+        montant: p.montant,
+        moyen: p.moyen,
+        reference: p.reference.trim() || null,
+        payeLe: p.payeLe || null,
+      })
+      .subscribe({
+        next: (rendu) => {
+          const ligne = rendu as CommerceDto;
+          this.paiementEnCours.set(false);
+          this.paiementPour.set(null);
+          this.commerces.update((liste) => liste.map((c) => (c.id === ligne.id ? ligne : c)));
+          this.service.resume().subscribe({ next: (r) => this.resume.set(r) });
+          this.snack.open(`Paiement enregistré : ${ligne.nom} court jusqu’au ${ligne.abonnementEcheance}.`, 'Fermer', {
+            duration: 6000,
+          });
+        },
+        error: (echec: unknown) => {
+          this.paiementEnCours.set(false);
+          this.erreurPaiement.set(messageDErreur(echec, 'Le paiement n’a pas pu être enregistré.'));
+        },
+      });
+  }
+
+  protected ouvrirLesReglages(): void {
+    this.erreurReglages.set(null);
+    this.reglagesOuverts.set(true);
+  }
+
+  protected changerReglage(champ: keyof Reglages, valeur: unknown): void {
+    this.reglages.update((r) => ({ ...r, [champ]: valeur === '' ? null : valeur }));
+  }
+
+  protected enregistrerLesReglages(): void {
+    if (this.reglagesEnCours()) {
+      return;
+    }
+    this.reglagesEnCours.set(true);
+    this.erreurReglages.set(null);
+    this.abonnements.modifierReglages(this.reglages()).subscribe({
+      next: (r) => {
+        this.reglages.set(r);
+        this.reglagesEnCours.set(false);
+        this.reglagesOuverts.set(false);
+        this.snack.open('Tarifs et instructions de paiement enregistrés.', 'Fermer', { duration: 4000 });
+      },
+      error: (echec: unknown) => {
+        this.reglagesEnCours.set(false);
+        this.erreurReglages.set(messageDErreur(echec, 'Les réglages n’ont pas pu être enregistrés.'));
       },
     });
   }
