@@ -120,8 +120,7 @@
 
       @if (avertissements().length) {
         <p class="gs-encre-2 mt-4 text-sm">
-          Ces lignes seront importées, mais leur stock initial est ignoré : l’article a déjà des mouvements.
-          Pour corriger sa quantité, passez par un inventaire.
+          Ces lignes seront importées, mais méritent un coup d’œil.
         </p>
         <div class="tableau-cadre">
           <table class="gs-tableau">
@@ -133,7 +132,7 @@
               </tr>
             </thead>
             <tbody>
-              @for (avertissement of avertissements(); track avertissement.ligne) {
+              @for (avertissement of avertissements(); track $index) {
                 <tr>
                   <td class="nombre">{{ avertissement.ligne }}</td>
                   <td class="break-all">{{ avertissement.code ?? '—' }}</td>

@@ -62,4 +62,10 @@ public interface ArticleRepository extends JpaRepository<Article,Long> {
     java.util.List<Object[]> articlesParEntreprise();
 
     long countByIdEntreprise(Long idEntreprise);
+
+    /** Le prix d'achat declare de ceux qui en ont un : id, prix. Le cout a defaut d'achats recus. */
+    @org.springframework.data.jpa.repository.Query(
+            "select a.id, a.prixAchatHt from Article a where a.id in :ids and a.prixAchatHt is not null")
+    java.util.List<Object[]> prixAchatDeclares(
+            @org.springframework.data.repository.query.Param("ids") java.util.Collection<Long> ids);
 }

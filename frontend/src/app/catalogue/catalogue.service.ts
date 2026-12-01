@@ -35,7 +35,7 @@ export interface RapportImport {
   conditionnements?: number;
   /** Les articles dont l'import pose le stock de depart. */
   stocksInitiaux?: number;
-  /** Lignes importees dont une partie est laissee de cote : un stock initial sur un article qui a deja bouge. */
+  /** Lignes importees qui meritent un coup d'oeil : stock initial ignore, prix d'achat au-dessus du prix de vente. */
   avertissements?: LigneRefusee[];
 }
 

@@ -2885,6 +2885,7 @@ export interface components {
             codeArticle?: string;
             designation?: string;
             prixUnitaireHt?: number;
+            prixAchatHt?: number;
             tauxTva?: number;
             prixUnitaireTTC?: number;
             seuilAlerte?: number;

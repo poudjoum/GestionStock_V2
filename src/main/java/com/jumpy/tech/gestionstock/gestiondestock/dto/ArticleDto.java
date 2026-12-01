@@ -20,6 +20,8 @@ public class ArticleDto {
     private String Photo;
     /** Quantite sous laquelle l'article est signale. Facultatif. */
     private BigDecimal seuilAlerte;
+    /** Le prix d'achat HT declare, par unite de base : le cout tant qu'aucun achat n'est recu. */
+    private BigDecimal prixAchatHt;
     private CategoryDto category;
     private Long idEntreprise;
     /** L'unite du stock. Absente a la modification, celle de l'article est gardee. */
@@ -51,6 +53,7 @@ public class ArticleDto {
                 .tauxTva(art.getTauxTva())
                 .prixUnitaireTTC(art.getPrixUnitTTC())
                 .seuilAlerte(art.getSeuilAlerte())
+                .prixAchatHt(art.getPrixAchatHt())
                 .idEntreprise(art.getIdEntreprise())
                 .uniteBase(art.getUniteBase())
                 .suiviLot(art.isSuiviLot())
@@ -76,6 +79,7 @@ public class ArticleDto {
         art.setTauxTva(dto.getTauxTva());
         art.setPrixUnitTTC(dto.getPrixUnitaireTTC());
         art.setSeuilAlerte(dto.getSeuilAlerte());
+        art.setPrixAchatHt(dto.getPrixAchatHt());
         art.setIdEntreprise(dto.getIdEntreprise());
         art.setUniteBase(dto.getUniteBase() == null ? UniteMesure.PIECE : dto.getUniteBase());
         art.setSuiviLot(Boolean.TRUE.equals(dto.getSuiviLot()));

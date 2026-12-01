@@ -74,22 +74,34 @@ public class ImportArticleServiceImpl implements ImportArticleService {
     private static final int SEUIL = 4;
     private static final int CATEGORIE = 5;
 
-    /**
-     * Facultative, apres les six du modele : un fichier fait avant les unites reste accepte tel
-     * quel, et ses articles restent a la piece.
+    /*
+     * Les colonnes facultatives, apres les six imposees, reconnues a leur en-tete et non a leur
+     * rang : un fichier fait avant l'une d'elles reste accepte tel quel, et l'ordre entre elles est
+     * libre.
      */
+
+    /** L'unite de base. Absente, les articles nouveaux sont a la piece et les autres gardent la leur. */
     private static final String COLONNE_UNITE = "unite";
-    private static final int UNITE = 6;
 
     /**
-     * Facultative, apres l'unite : la quantite en rayon le jour ou le magasin s'installe.
+     * La quantite en rayon le jour ou le magasin s'installe.
      *
      * Initiale au sens strict : elle n'entre que sur un article qui n'a encore jamais bouge. Un
      * catalogue reimporte des mois plus tard, avec sa vieille colonne de stock, ne doit pas ecraser
      * ce que les ventes et les livraisons ont fait depuis — c'est le role de l'inventaire.
      */
     private static final String COLONNE_STOCK = "stock_initial";
-    private static final int STOCK = 7;
+
+    /**
+     * Le prix d'achat HT : le cout de l'article tant qu'aucune commande fournisseur ne l'a fait
+     * entrer, donc la valeur de son stock initial et sa marge des la premiere vente. Une cellule
+     * vide ne l'efface pas : un vieux fichier reimporte ne fait pas perdre ce qu'on a saisi depuis.
+     */
+    private static final String COLONNE_PRIX_ACHAT = "prix_achat_ht";
+
+    /** Ou se trouvent les colonnes facultatives dans ce fichier ; {@code null} : absente. */
+    private record Facultatives(Integer unite, Integer stock, Integer prixAchat) {
+    }
 
     /**
      * La seconde feuille, facultative elle aussi : les conditionnements des articles, un par ligne.
@@ -140,14 +152,11 @@ public class ImportArticleServiceImpl implements ImportArticleService {
             Sheet feuille = classeur.getSheetAt(0);
             FormulaEvaluator calcul = classeur.getCreationHelper().createFormulaEvaluator();
             Row entete = verifierEntete(feuille, calcul);
-            boolean avecUnite = COLONNE_UNITE.equals(EnTeteDeClasseur.cle(texte(entete.getCell(UNITE), calcul)));
-            // Le stock suit l'unite : sans elle, la quantite ne dirait pas en quoi elle compte.
-            boolean avecStock = avecUnite
-                    && COLONNE_STOCK.equals(EnTeteDeClasseur.cle(texte(entete.getCell(STOCK), calcul)));
+            Facultatives facultatives = facultatives(entete, calcul);
 
             Map<String, UniteMesure> importes = new HashMap<>();
             RapportImportDto articles = parcourir(feuille, entete.getRowNum() + 1, calcul, entreprise, simulation,
-                    avecUnite, avecStock, importes);
+                    facultatives, importes);
 
             Sheet conditionnements = feuilleConditionnements(classeur);
             if (conditionnements == null) {
@@ -218,8 +227,8 @@ public class ImportArticleServiceImpl implements ImportArticleService {
      * articles nouveaux ne sont pas encore en base.
      */
     private RapportImportDto parcourir(Sheet feuille, int premiere, FormulaEvaluator calcul,
-                                       Long entreprise, boolean simulation, boolean avecUnite,
-                                       boolean avecStock, Map<String, UniteMesure> importes) {
+                                       Long entreprise, boolean simulation, Facultatives facultatives,
+                                       Map<String, UniteMesure> importes) {
         List<LigneRefuseeDto> refusees = new ArrayList<>();
         List<LigneRefuseeDto> avertissements = new ArrayList<>();
         int stocksInitiaux = 0;
@@ -247,18 +256,28 @@ public class ImportArticleServiceImpl implements ImportArticleService {
 
             String code = texte(ligne.getCell(CODE), calcul);
             String refus = raisonDeRefus(ligne, calcul, code, dejaVus, numero);
-            String saisieUnite = avecUnite ? texte(ligne.getCell(UNITE), calcul) : "";
+            String saisieUnite = lire(ligne, facultatives.unite(), calcul);
             UniteMesure unite = saisieUnite.isEmpty() ? null : unite(saisieUnite);
             if (refus == null && !saisieUnite.isEmpty() && unite == null) {
                 refus = "Unité inconnue : « " + saisieUnite + " ». Attendu : pièce, kg, litre, mètre, m2 ou m3";
             }
-            String saisieStock = avecStock ? texte(ligne.getCell(STOCK), calcul) : "";
-            BigDecimal stock = saisieStock.isEmpty() ? null : decimal(ligne.getCell(STOCK), calcul);
+            String saisieStock = lire(ligne, facultatives.stock(), calcul);
+            BigDecimal stock = saisieStock.isEmpty() ? null : decimal(ligne.getCell(facultatives.stock()), calcul);
             if (refus == null && !saisieStock.isEmpty()) {
                 if (stock == null) {
                     refus = "Stock initial illisible : « " + saisieStock + " »";
                 } else if (stock.signum() < 0) {
                     refus = "Stock initial négatif";
+                }
+            }
+            String saisieAchat = lire(ligne, facultatives.prixAchat(), calcul);
+            BigDecimal prixAchat = saisieAchat.isEmpty() ? null
+                    : decimal(ligne.getCell(facultatives.prixAchat()), calcul);
+            if (refus == null && !saisieAchat.isEmpty()) {
+                if (prixAchat == null) {
+                    refus = "Prix d'achat HT illisible : « " + saisieAchat + " »";
+                } else if (prixAchat.signum() < 0) {
+                    refus = "Prix d'achat HT négatif";
                 }
             }
             if (refus != null) {
@@ -298,9 +317,21 @@ public class ImportArticleServiceImpl implements ImportArticleService {
             if (poserLeStock) {
                 stocksInitiaux++;
             }
+            // Pas un refus : une promotion d'appel se vend a perte, et c'est un choix. Mais c'est
+            // aussi la faute de frappe la plus couteuse d'un catalogue — un zero de trop au prix
+            // d'achat, ou de moins au prix de vente.
+            BigDecimal prixVente = decimal(ligne.getCell(PRIX_HT), calcul);
+            if (prixAchat != null && prixAchat.compareTo(prixVente) > 0) {
+                avertissements.add(new LigneRefuseeDto(numero, code,
+                        "Prix d'achat HT supérieur au prix de vente HT : l'article se vendra à perte"));
+            }
 
             if (!simulation) {
-                Article ecrit = ecrire(existant.orElseGet(Article::new), ligne, calcul, code, entreprise, retenue);
+                Article cible = existant.orElseGet(Article::new);
+                if (prixAchat != null) {
+                    cible.setPrixAchatHt(prixAchat);
+                }
+                Article ecrit = ecrire(cible, ligne, calcul, code, entreprise, retenue);
                 if (poserLeStock) {
                     poserLeStockInitial(ecrit, stock);
                 }
@@ -311,6 +342,20 @@ public class ImportArticleServiceImpl implements ImportArticleService {
                 List.copyOf(refusees), 0, stocksInitiaux, List.copyOf(avertissements));
         log.info("Import du catalogue de l'entreprise {} : {}", entreprise, rapport);
         return rapport;
+    }
+
+    /** Les colonnes facultatives presentes apres les six imposees, a leur rang dans ce fichier. */
+    private Facultatives facultatives(Row entete, FormulaEvaluator calcul) {
+        Map<String, Integer> rangs = new HashMap<>();
+        for (int colonne = COLONNES.size(); colonne < Math.max(entete.getLastCellNum(), 0); colonne++) {
+            rangs.putIfAbsent(EnTeteDeClasseur.cle(texte(entete.getCell(colonne), calcul)), colonne);
+        }
+        return new Facultatives(rangs.get(COLONNE_UNITE), rangs.get(COLONNE_STOCK), rangs.get(COLONNE_PRIX_ACHAT));
+    }
+
+    /** Le texte d'une colonne facultative ; vide quand le fichier ne la porte pas. */
+    private String lire(Row ligne, Integer colonne, FormulaEvaluator calcul) {
+        return colonne == null ? "" : texte(ligne.getCell(colonne), calcul);
     }
 
     /** Ce qui empeche d'ecrire cette ligne, ou {@code null} si rien ne s'y oppose. */
@@ -686,7 +731,7 @@ public class ImportArticleServiceImpl implements ImportArticleService {
                     .sorted(String.CASE_INSENSITIVE_ORDER)
                     .toList();
 
-            // L'ordre est celui que le lecteur exige : COLONNES, puis l'unite.
+            // Les six premieres dans l'ordre qu'exige le lecteur ; les suivantes, il les reconnait a leur nom.
             modele.feuille("Articles", "Catalogue des articles",
                     "Une ligne par article, à partir de la ligne 5. Les colonnes marquées * sont obligatoires ; "
                             + "survolez un en-tête pour son aide. Les lignes sur fond jaune sont des exemples : "
@@ -725,12 +770,18 @@ public class ImportArticleServiceImpl implements ImportArticleService {
                                     "L'unité de vente et de stock. Vide : pièce pour un article nouveau, inchangée "
                                             + "pour un article existant.",
                                     new Controle.Liste(UNITES, true)),
+                            new Colonne("Prix d'achat HT", false, Format.MONTANT, 14, "Nombre ≥ 0",
+                                    "3 900",
+                                    "Ce que l'article vous coûte hors taxes, par unité. Il valorise votre stock et "
+                                            + "calcule vos marges tant qu'aucune commande fournisseur n'est reçue. "
+                                            + "Vide : la valeur déjà saisie est conservée.",
+                                    new Controle.Nombre(0d, null, false)),
                             new Colonne("Stock initial", false, Format.NOMBRE, 12, "Nombre ≥ 0, dans l'unité",
                                     "120",
                                     "La quantité en rayon aujourd'hui, dans l'unité de l'article. Prise en compte "
                                             + "seulement pour un article sans aucun mouvement de stock. Vide : aucun stock posé.",
                                     new Controle.Nombre(0d, null, false))),
-                    List.of(List.of("3017620422003", "Sac de ciment 50 kg", 4650, 19.25, 10, "CIMENT", "pièce", 120)));
+                    List.of(List.of("3017620422003", "Sac de ciment 50 kg", 4650, 19.25, 10, "CIMENT", "pièce", 3900, 120)));
 
             // La vente en gros : la palette du meme sac, son prix et le code imprime dessus.
             modele.feuille("Conditionnements", "Conditionnements (facultatif)",
@@ -770,6 +821,9 @@ public class ImportArticleServiceImpl implements ImportArticleService {
                             "Vérifiez le compte rendu affiché : rien n'est enregistré tant que vous n'avez pas cliqué sur « Importer »."),
                     List.of(
                             "Un article déjà présent est reconnu par son code : le réimporter le met à jour au lieu de le créer deux fois.",
+                            "Le prix d'achat HT sert de coût à l'article jusqu'à sa première commande fournisseur "
+                                    + "reçue ; ensuite, c'est le coût moyen de vos achats qui compte. Un prix d'achat "
+                                    + "supérieur au prix de vente est signalé, sans bloquer la ligne.",
                             "Le stock initial entre dans le site actif, une seule fois : pour un article qui a déjà "
                                     + "des mouvements (ventes, livraisons, import précédent), il est ignoré et signalé. "
                                     + "Corrigez alors la quantité par un inventaire.",
