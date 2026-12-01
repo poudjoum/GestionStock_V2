@@ -73,6 +73,12 @@
           <span class="gs-etiquette">À mettre à jour</span>
           <strong class="nombre">{{ r.modifiees | number }}</strong>
         </div>
+        @if (r.stocksInitiaux) {
+          <div>
+            <span class="gs-etiquette">Stocks initiaux</span>
+            <strong class="nombre">{{ r.stocksInitiaux | number }}</strong>
+          </div>
+        }
         @if (r.conditionnements) {
           <div>
             <span class="gs-etiquette">Conditionnements</span>
@@ -105,6 +111,33 @@
                   <td class="nombre">{{ refus.ligne }}</td>
                   <td class="break-all">{{ refus.code ?? '—' }}</td>
                   <td>{{ refus.raison }}</td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      }
+
+      @if (avertissements().length) {
+        <p class="gs-encre-2 mt-4 text-sm">
+          Ces lignes seront importées, mais leur stock initial est ignoré : l’article a déjà des mouvements.
+          Pour corriger sa quantité, passez par un inventaire.
+        </p>
+        <div class="tableau-cadre">
+          <table class="gs-tableau">
+            <thead>
+              <tr>
+                <th scope="col">Ligne</th>
+                <th scope="col">{{ cible.repere }}</th>
+                <th scope="col">Remarque</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (avertissement of avertissements(); track avertissement.ligne) {
+                <tr>
+                  <td class="nombre">{{ avertissement.ligne }}</td>
+                  <td class="break-all">{{ avertissement.code ?? '—' }}</td>
+                  <td>{{ avertissement.raison }}</td>
                 </tr>
               }
             </tbody>

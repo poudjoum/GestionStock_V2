@@ -2,9 +2,12 @@ package com.jumpy.tech.gestionstock.gestiondestock.service.Impl;
 
 import com.jumpy.tech.gestionstock.gestiondestock.conditionnement.CodeEan;
 import com.jumpy.tech.gestionstock.gestiondestock.config.security.Cloisonnement;
+import com.jumpy.tech.gestionstock.gestiondestock.dto.ArticleDto;
+import com.jumpy.tech.gestionstock.gestiondestock.dto.MvtStkDto;
 import com.jumpy.tech.gestionstock.gestiondestock.dto.RapportImportDto;
 import com.jumpy.tech.gestionstock.gestiondestock.dto.RapportImportDto.LigneRefuseeDto;
 import com.jumpy.tech.gestionstock.gestiondestock.entities.Article;
+import com.jumpy.tech.gestionstock.gestiondestock.entities.MotifMvtStk;
 import com.jumpy.tech.gestionstock.gestiondestock.entities.Category;
 import com.jumpy.tech.gestionstock.gestiondestock.entities.CodeBarres;
 import com.jumpy.tech.gestionstock.gestiondestock.entities.Conditionnement;
@@ -21,7 +24,9 @@ import com.jumpy.tech.gestionstock.gestiondestock.repository.ArticleRepository;
 import com.jumpy.tech.gestionstock.gestiondestock.repository.CategoryRepository;
 import com.jumpy.tech.gestionstock.gestiondestock.repository.CodeBarresRepository;
 import com.jumpy.tech.gestionstock.gestiondestock.repository.ConditionnementRepository;
+import com.jumpy.tech.gestionstock.gestiondestock.repository.MvtStkRepository;
 import com.jumpy.tech.gestionstock.gestiondestock.service.ImportArticleService;
+import com.jumpy.tech.gestionstock.gestiondestock.service.MvtStkService;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.poi.ss.usermodel.Cell;
 import org.apache.poi.ss.usermodel.CellType;
@@ -77,6 +82,16 @@ public class ImportArticleServiceImpl implements ImportArticleService {
     private static final int UNITE = 6;
 
     /**
+     * Facultative, apres l'unite : la quantite en rayon le jour ou le magasin s'installe.
+     *
+     * Initiale au sens strict : elle n'entre que sur un article qui n'a encore jamais bouge. Un
+     * catalogue reimporte des mois plus tard, avec sa vieille colonne de stock, ne doit pas ecraser
+     * ce que les ventes et les livraisons ont fait depuis — c'est le role de l'inventaire.
+     */
+    private static final String COLONNE_STOCK = "stock_initial";
+    private static final int STOCK = 7;
+
+    /**
      * La seconde feuille, facultative elle aussi : les conditionnements des articles, un par ligne.
      * Sans prix, le conditionnement ne sert qu'a l'achat — la palette qu'on recoit et ne vend pas.
      */
@@ -92,12 +107,18 @@ public class ImportArticleServiceImpl implements ImportArticleService {
     private final Cloisonnement cloisonnement;
     private final ConditionnementRepository conditionnementRepository;
     private final CodeBarresRepository codeBarresRepository;
+    private final MvtStkRepository mvtStkRepository;
+    private final MvtStkService mvtStkService;
 
     public ImportArticleServiceImpl(ArticleRepository articleRepository,
                                     CategoryRepository categoryRepository,
                                     Cloisonnement cloisonnement,
                                     ConditionnementRepository conditionnementRepository,
-                                    CodeBarresRepository codeBarresRepository) {
+                                    CodeBarresRepository codeBarresRepository,
+                                    MvtStkRepository mvtStkRepository,
+                                    MvtStkService mvtStkService) {
+        this.mvtStkRepository = mvtStkRepository;
+        this.mvtStkService = mvtStkService;
         this.conditionnementRepository = conditionnementRepository;
         this.codeBarresRepository = codeBarresRepository;
         this.articleRepository = articleRepository;
@@ -120,10 +141,13 @@ public class ImportArticleServiceImpl implements ImportArticleService {
             FormulaEvaluator calcul = classeur.getCreationHelper().createFormulaEvaluator();
             Row entete = verifierEntete(feuille, calcul);
             boolean avecUnite = COLONNE_UNITE.equals(EnTeteDeClasseur.cle(texte(entete.getCell(UNITE), calcul)));
+            // Le stock suit l'unite : sans elle, la quantite ne dirait pas en quoi elle compte.
+            boolean avecStock = avecUnite
+                    && COLONNE_STOCK.equals(EnTeteDeClasseur.cle(texte(entete.getCell(STOCK), calcul)));
 
             Map<String, UniteMesure> importes = new HashMap<>();
             RapportImportDto articles = parcourir(feuille, entete.getRowNum() + 1, calcul, entreprise, simulation,
-                    avecUnite, importes);
+                    avecUnite, avecStock, importes);
 
             Sheet conditionnements = feuilleConditionnements(classeur);
             if (conditionnements == null) {
@@ -195,8 +219,10 @@ public class ImportArticleServiceImpl implements ImportArticleService {
      */
     private RapportImportDto parcourir(Sheet feuille, int premiere, FormulaEvaluator calcul,
                                        Long entreprise, boolean simulation, boolean avecUnite,
-                                       Map<String, UniteMesure> importes) {
+                                       boolean avecStock, Map<String, UniteMesure> importes) {
         List<LigneRefuseeDto> refusees = new ArrayList<>();
+        List<LigneRefuseeDto> avertissements = new ArrayList<>();
+        int stocksInitiaux = 0;
         // Les codes deja vus dans CE fichier, avec la ligne ou ils sont apparus. Deux lignes du
         // meme code, ce sont deux verites pour un seul article : on ne choisit pas a la place du
         // commercant.
@@ -226,11 +252,19 @@ public class ImportArticleServiceImpl implements ImportArticleService {
             if (refus == null && !saisieUnite.isEmpty() && unite == null) {
                 refus = "Unité inconnue : « " + saisieUnite + " ». Attendu : pièce, kg, litre, mètre, m2 ou m3";
             }
+            String saisieStock = avecStock ? texte(ligne.getCell(STOCK), calcul) : "";
+            BigDecimal stock = saisieStock.isEmpty() ? null : decimal(ligne.getCell(STOCK), calcul);
+            if (refus == null && !saisieStock.isEmpty()) {
+                if (stock == null) {
+                    refus = "Stock initial illisible : « " + saisieStock + " »";
+                } else if (stock.signum() < 0) {
+                    refus = "Stock initial négatif";
+                }
+            }
             if (refus != null) {
                 refusees.add(new LigneRefuseeDto(numero, code.isEmpty() ? null : code, refus));
                 continue;
             }
-            dejaVus.put(code, numero);
 
             Optional<Article> existant =
                     articleRepository.findArticleByCodeArticleAndIdEntreprise(code, entreprise);
@@ -238,19 +272,43 @@ public class ImportArticleServiceImpl implements ImportArticleService {
             // riz a la piece.
             UniteMesure retenue = unite != null ? unite
                     : existant.map(Article::getUniteBase).orElse(UniteMesure.PIECE);
+            if (stock != null && !retenue.isFractionnable() && stock.stripTrailingZeros().scale() > 0) {
+                refusees.add(new LigneRefuseeDto(numero, code,
+                        "L'article se compte à la pièce : le stock initial est un nombre entier"));
+                continue;
+            }
+            dejaVus.put(code, numero);
             importes.put(code, retenue);
             if (existant.isPresent()) {
                 modifiees++;
             } else {
                 creees++;
             }
+
+            // Le stock n'entre que sur un article qui n'a jamais bouge ; sur les autres, la ligne
+            // passe quand meme — son prix ou sa designation restent a jour — et le rapport dit
+            // pourquoi sa quantite est laissee de cote.
+            boolean poserLeStock = stock != null && stock.signum() > 0;
+            if (poserLeStock && existant.isPresent() && mvtStkRepository.existsByArticlesId(existant.get().getId())) {
+                avertissements.add(new LigneRefuseeDto(numero, code,
+                        "Stock initial ignoré : l'article a déjà des mouvements de stock. "
+                                + "Corrigez sa quantité par un inventaire"));
+                poserLeStock = false;
+            }
+            if (poserLeStock) {
+                stocksInitiaux++;
+            }
+
             if (!simulation) {
-                ecrire(existant.orElseGet(Article::new), ligne, calcul, code, entreprise, retenue);
+                Article ecrit = ecrire(existant.orElseGet(Article::new), ligne, calcul, code, entreprise, retenue);
+                if (poserLeStock) {
+                    poserLeStockInitial(ecrit, stock);
+                }
             }
         }
 
-        RapportImportDto rapport =
-                new RapportImportDto(simulation, lues, creees, modifiees, List.copyOf(refusees));
+        RapportImportDto rapport = new RapportImportDto(simulation, lues, creees, modifiees,
+                List.copyOf(refusees), 0, stocksInitiaux, List.copyOf(avertissements));
         log.info("Import du catalogue de l'entreprise {} : {}", entreprise, rapport);
         return rapport;
     }
@@ -297,7 +355,7 @@ public class ImportArticleServiceImpl implements ImportArticleService {
         return null;
     }
 
-    private void ecrire(Article article, Row ligne, FormulaEvaluator calcul,
+    private Article ecrire(Article article, Row ligne, FormulaEvaluator calcul,
                         String code, Long entreprise, UniteMesure unite) {
         BigDecimal prix = decimal(ligne.getCell(PRIX_HT), calcul);
         BigDecimal taux = decimal(ligne.getCell(TAUX_TVA), calcul);
@@ -317,7 +375,19 @@ public class ImportArticleServiceImpl implements ImportArticleService {
         String categorie = texte(ligne.getCell(CATEGORIE), calcul);
         article.setCategory(categorie.isEmpty() ? null : categorie(categorie, entreprise));
 
-        articleRepository.save(article);
+        return articleRepository.save(article);
+    }
+
+    /**
+     * Une entree au motif « stock initial », par le service des mouvements : elle entre dans le
+     * site actif — le principal a defaut —, sans lot, comme toute entree dont on ignore l'origine.
+     */
+    private void poserLeStockInitial(Article article, BigDecimal quantite) {
+        mvtStkService.entreeStock(MvtStkDto.builder()
+                .article(ArticleDto.builder().Id(article.getId()).build())
+                .quantite(quantite)
+                .motif(MotifMvtStk.STOCK_INITIAL)
+                .build());
     }
 
     /**
@@ -454,8 +524,7 @@ public class ImportArticleServiceImpl implements ImportArticleService {
                 ecrireConditionnement(cible, libelle, contenance, prix, codeBarres);
             }
         }
-        return new RapportImportDto(articles.simulation(), articles.lues(), articles.creees(), articles.modifiees(),
-                List.copyOf(refusees), ecrits);
+        return articles.avecConditionnements(List.copyOf(refusees), ecrits);
     }
 
     /** Le code-barres d'une ligne : bien forme, et libre dans le magasin comme dans le fichier. */
@@ -655,8 +724,13 @@ public class ImportArticleServiceImpl implements ImportArticleService {
                                     "pièce",
                                     "L'unité de vente et de stock. Vide : pièce pour un article nouveau, inchangée "
                                             + "pour un article existant.",
-                                    new Controle.Liste(UNITES, true))),
-                    List.of(List.of("3017620422003", "Sac de ciment 50 kg", 4650, 19.25, 10, "CIMENT", "pièce")));
+                                    new Controle.Liste(UNITES, true)),
+                            new Colonne("Stock initial", false, Format.NOMBRE, 12, "Nombre ≥ 0, dans l'unité",
+                                    "120",
+                                    "La quantité en rayon aujourd'hui, dans l'unité de l'article. Prise en compte "
+                                            + "seulement pour un article sans aucun mouvement de stock. Vide : aucun stock posé.",
+                                    new Controle.Nombre(0d, null, false))),
+                    List.of(List.of("3017620422003", "Sac de ciment 50 kg", 4650, 19.25, 10, "CIMENT", "pièce", 120)));
 
             // La vente en gros : la palette du meme sac, son prix et le code imprime dessus.
             modele.feuille("Conditionnements", "Conditionnements (facultatif)",
@@ -696,6 +770,9 @@ public class ImportArticleServiceImpl implements ImportArticleService {
                             "Vérifiez le compte rendu affiché : rien n'est enregistré tant que vous n'avez pas cliqué sur « Importer »."),
                     List.of(
                             "Un article déjà présent est reconnu par son code : le réimporter le met à jour au lieu de le créer deux fois.",
+                            "Le stock initial entre dans le site actif, une seule fois : pour un article qui a déjà "
+                                    + "des mouvements (ventes, livraisons, import précédent), il est ignoré et signalé. "
+                                    + "Corrigez alors la quantité par un inventaire.",
                             "Une ligne en erreur est signalée avec son numéro et la raison ; les autres lignes sont importées normalement.",
                             "Les codes et codes-barres sont en format texte : tapez-les tels quels, sans apostrophe ni espace.",
                             "Le fichier peut compter jusqu'à " + LIGNES_MAX + " articles.",

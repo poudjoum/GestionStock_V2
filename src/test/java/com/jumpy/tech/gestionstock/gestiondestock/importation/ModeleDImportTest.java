@@ -9,6 +9,8 @@ import com.jumpy.tech.gestionstock.gestiondestock.repository.ClientRepository;
 import com.jumpy.tech.gestionstock.gestiondestock.repository.CodeBarresRepository;
 import com.jumpy.tech.gestionstock.gestiondestock.repository.ConditionnementRepository;
 import com.jumpy.tech.gestionstock.gestiondestock.repository.FournisseurRepository;
+import com.jumpy.tech.gestionstock.gestiondestock.repository.MvtStkRepository;
+import com.jumpy.tech.gestionstock.gestiondestock.service.MvtStkService;
 import com.jumpy.tech.gestionstock.gestiondestock.service.ImportRepertoireService.Repertoire;
 import com.jumpy.tech.gestionstock.gestiondestock.service.Impl.ImportArticleServiceImpl;
 import com.jumpy.tech.gestionstock.gestiondestock.service.Impl.ImportRepertoireServiceImpl;
@@ -49,7 +51,8 @@ class ModeleDImportTest {
         when(categories.findAllByIdEntreprise(any())).thenReturn(List.of(fer, ciment));
 
         ImportArticleServiceImpl service = new ImportArticleServiceImpl(mock(ArticleRepository.class), categories,
-                cloisonnement, mock(ConditionnementRepository.class), mock(CodeBarresRepository.class));
+                cloisonnement, mock(ConditionnementRepository.class), mock(CodeBarresRepository.class),
+                mock(MvtStkRepository.class), mock(MvtStkService.class));
         byte[] modele = service.modele();
         ecrire("modele-articles.xlsx", modele);
 
@@ -68,6 +71,7 @@ class ModeleDImportTest {
         assertThat(rapport.lues()).isEqualTo(1);
         assertThat(rapport.creees()).isEqualTo(1);
         assertThat(rapport.conditionnements()).isEqualTo(1);
+        assertThat(rapport.stocksInitiaux()).isEqualTo(1);
     }
 
     @Test

@@ -33,6 +33,10 @@ export interface RapportImport {
   refusees: LigneRefusee[];
   /** Les conditionnements de la feuille du meme nom ; zero sans elle, et pour les repertoires. */
   conditionnements?: number;
+  /** Les articles dont l'import pose le stock de depart. */
+  stocksInitiaux?: number;
+  /** Lignes importees dont une partie est laissee de cote : un stock initial sur un article qui a deja bouge. */
+  avertissements?: LigneRefusee[];
 }
 
 @Injectable({ providedIn: 'root' })

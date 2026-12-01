@@ -59,7 +59,16 @@ public enum MotifMvtStk {
     TRANSFERT_SORTIE,
 
     /** Arrivee d'un autre site, a la reception d'un transfert : ce qui a ete compte au dechargement. */
-    TRANSFERT_ENTREE;
+    TRANSFERT_ENTREE,
+
+    /**
+     * Le stock de depart d'un article, pose par l'import du catalogue.
+     *
+     * Distinct de l'inventaire : un rattrapage au comptage est un ecart, et le rapport des pertes
+     * le compte comme un surplus. Le stock qu'un magasin apporte en s'installant n'est l'ecart de
+     * rien.
+     */
+    STOCK_INITIAL;
 
     /** Un motif qu'une saisie a la main peut declarer pour une entree. */
     public boolean saisissableEnEntree() {

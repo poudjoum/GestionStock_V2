@@ -131,4 +131,7 @@ public interface MvtStkRepository extends JpaRepository<MvtStk, Long> {
 
     /** Si le commerce a deja fait entrer ou sortir quoi que ce soit : l'assistant de demarrage. */
     boolean existsByIdEntreprise(Long idEntreprise);
+
+    /** Si l'article a deja bouge : son stock n'est plus « initial », l'import n'y touche pas. */
+    boolean existsByArticlesId(Long idArticle);
 }

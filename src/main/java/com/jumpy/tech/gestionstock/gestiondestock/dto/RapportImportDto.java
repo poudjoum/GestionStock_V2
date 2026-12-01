@@ -17,6 +17,9 @@ import java.util.List;
  * @param refusees   lignes que rien ne permet d'ecrire, chacune avec sa raison
  * @param conditionnements conditionnements crees ou repris depuis la feuille du meme nom ; zero
  *                   quand le classeur n'en a pas
+ * @param stocksInitiaux articles dont le stock de depart est pose par l'import
+ * @param avertissements lignes importees dont une partie est laissee de cote — un stock initial
+ *                   sur un article qui a deja des mouvements —, chacune avec sa raison
  */
 public record RapportImportDto(
         boolean simulation,
@@ -24,11 +27,19 @@ public record RapportImportDto(
         int creees,
         int modifiees,
         List<LigneRefuseeDto> refusees,
-        int conditionnements) {
+        int conditionnements,
+        int stocksInitiaux,
+        List<LigneRefuseeDto> avertissements) {
 
     public RapportImportDto(boolean simulation, int lues, int creees, int modifiees,
                             List<LigneRefuseeDto> refusees) {
-        this(simulation, lues, creees, modifiees, refusees, 0);
+        this(simulation, lues, creees, modifiees, refusees, 0, 0, List.of());
+    }
+
+    /** Le meme rapport, augmente des conditionnements de la seconde feuille et de leurs refus. */
+    public RapportImportDto avecConditionnements(List<LigneRefuseeDto> toutesLesRefusees, int nombre) {
+        return new RapportImportDto(simulation, lues, creees, modifiees, toutesLesRefusees, nombre,
+                stocksInitiaux, avertissements);
     }
 
     /**
