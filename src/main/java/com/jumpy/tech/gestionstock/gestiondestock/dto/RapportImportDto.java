@@ -18,8 +18,9 @@ import java.util.List;
  * @param conditionnements conditionnements crees ou repris depuis la feuille du meme nom ; zero
  *                   quand le classeur n'en a pas
  * @param stocksInitiaux articles dont le stock de depart est pose par l'import
- * @param avertissements lignes importees dont une partie est laissee de cote — un stock initial
- *                   sur un article qui a deja des mouvements —, chacune avec sa raison
+ * @param avertissements lignes importees qui meritent un coup d'oeil — un stock initial laisse de
+ *                   cote sur un article qui a deja bouge, un prix d'achat au-dessus du prix de
+ *                   vente —, chacune avec sa raison
  */
 public record RapportImportDto(
         boolean simulation,

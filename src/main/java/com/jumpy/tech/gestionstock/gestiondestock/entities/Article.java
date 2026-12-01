@@ -33,6 +33,14 @@ public class Article extends AbstractEntity{
     @Column(name="seuil_alerte")
     private BigDecimal seuilAlerte;
 
+    /**
+     * Le prix d'achat hors taxes declare sur la fiche, par unite de base. Il fait le cout de
+     * l'article tant qu'aucune commande fournisseur n'a ete recue ; des la premiere, c'est le cout
+     * moyen des achats qui prime. Nul quand on ne le connait pas.
+     */
+    @Column(name="prix_achat_ht", precision = 19, scale = 4)
+    private BigDecimal prixAchatHt;
+
     /** L'unite dans laquelle le stock est tenu ; ses conditionnements en sont des multiples. */
     @Enumerated(EnumType.STRING)
     @Column(name="unite_base", nullable = false, length = 10)

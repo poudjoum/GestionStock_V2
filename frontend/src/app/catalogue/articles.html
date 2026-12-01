@@ -301,6 +301,33 @@
             </p>
           }
 
+          <!--
+            Le cout tant qu'aucune commande fournisseur n'est recue : sans lui, un magasin qui
+            s'installe n'a ni marge ni valeur de stock avant sa premiere livraison.
+          -->
+          <mat-form-field appearance="outline" class="mt-4 w-full" subscriptSizing="dynamic">
+            <mat-label>Prix d’achat HT par {{ symbole(s) }}</mat-label>
+            <input
+              matInput
+              type="number"
+              inputmode="decimal"
+              min="0"
+              [ngModel]="s.prixAchatHt"
+              (ngModelChange)="champ('prixAchatHt', $event)"
+            />
+            <span matTextSuffix>F</span>
+            @if (marge() != null) {
+              <mat-hint [style.color]="marge()! < 0 ? 'var(--gs-danger)' : null">
+                Marge : <span class="nombre">{{ marge() | number: '1.0-1' }} %</span>
+                @if (marge()! < 0) {
+                  — vendu à perte
+                }
+              </mat-hint>
+            } @else {
+              <mat-hint>Facultatif — fait le coût de l’article tant qu’aucune commande fournisseur n’est reçue</mat-hint>
+            }
+          </mat-form-field>
+
           <mat-form-field appearance="outline" class="mt-4 w-full" subscriptSizing="dynamic">
             <mat-label>Seuil d’alerte</mat-label>
             <input

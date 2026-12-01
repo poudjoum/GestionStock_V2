@@ -24,6 +24,7 @@ interface Saisie {
   codeArticle: string;
   designation: string;
   prixUnitaireHt: number | null;
+  prixAchatHt: number | null;
   tauxTva: number | null;
   seuilAlerte: number | null;
   idCategory: number | null;
@@ -40,6 +41,7 @@ function vide(): Saisie {
     codeArticle: '',
     designation: '',
     prixUnitaireHt: null,
+    prixAchatHt: null,
     tauxTva: null,
     seuilAlerte: null,
     idCategory: null,
@@ -124,6 +126,18 @@ export class Articles implements OnInit {
     return s.prixUnitaireHt * (1 + (s.tauxTva ?? 0) / 100);
   });
 
+  /**
+   * La marge sur le prix de vente HT, en pourcentage : ce qui reste de chaque franc encaisse.
+   * Negative, l'article se vend a perte — souvent un zero mal place.
+   */
+  protected readonly marge = computed(() => {
+    const s = this.saisie();
+    if (s.prixAchatHt == null || !s.prixUnitaireHt) {
+      return null;
+    }
+    return ((s.prixUnitaireHt - s.prixAchatHt) / s.prixUnitaireHt) * 100;
+  });
+
   protected readonly complet = computed(() => {
     const s = this.saisie();
     return !!s.codeArticle.trim() && !!s.designation.trim() && s.prixUnitaireHt != null && s.idCategory != null;
@@ -179,6 +193,7 @@ export class Articles implements OnInit {
       codeArticle: article.codeArticle ?? '',
       designation: article.designation ?? '',
       prixUnitaireHt: article.prixUnitaireHt ?? null,
+      prixAchatHt: article.prixAchatHt ?? null,
       tauxTva: article.tauxTva ?? null,
       seuilAlerte: article.seuilAlerte ?? null,
       idCategory: article.category?.id ?? null,
@@ -214,6 +229,7 @@ export class Articles implements OnInit {
       codeArticle: s.codeArticle.trim(),
       designation: s.designation.trim(),
       prixUnitaireHt: s.prixUnitaireHt!,
+      prixAchatHt: s.prixAchatHt ?? undefined,
       tauxTva: s.tauxTva ?? undefined,
       seuilAlerte: s.seuilAlerte ?? undefined,
       category: { id: s.idCategory! },

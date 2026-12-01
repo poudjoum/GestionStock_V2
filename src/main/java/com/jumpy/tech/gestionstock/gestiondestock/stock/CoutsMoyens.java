@@ -1,5 +1,6 @@
 package com.jumpy.tech.gestionstock.gestiondestock.stock;
 
+import com.jumpy.tech.gestionstock.gestiondestock.repository.ArticleRepository;
 import com.jumpy.tech.gestionstock.gestiondestock.repository.LigneCmndeFourRepository;
 import org.springframework.stereotype.Component;
 
@@ -15,7 +16,11 @@ import java.util.Map;
  * divise par tout ce qui est entre.
  *
  * Moyen et non « dernier prix connu » : le dernier achat peut etre une petite quantite a un prix
- * exceptionnel. Nul pour un article jamais recu par une commande — approvisionne a la main.
+ * exceptionnel.
+ *
+ * Pour un article jamais recu par une commande — approvisionne a la main, ou arrive avec son
+ * stock initial —, le prix d'achat declare sur sa fiche en tient lieu. Nul si l'on ne connait ni
+ * l'un ni l'autre.
  */
 @Component
 public class CoutsMoyens {
@@ -23,9 +28,11 @@ public class CoutsMoyens {
     private static final int DECIMALES = 4;
 
     private final LigneCmndeFourRepository ligneCmndeFourRepository;
+    private final ArticleRepository articleRepository;
 
-    public CoutsMoyens(LigneCmndeFourRepository ligneCmndeFourRepository) {
+    public CoutsMoyens(LigneCmndeFourRepository ligneCmndeFourRepository, ArticleRepository articleRepository) {
         this.ligneCmndeFourRepository = ligneCmndeFourRepository;
+        this.articleRepository = articleRepository;
     }
 
     public Map<Long, BigDecimal> de(Collection<Long> idsArticles) {
@@ -40,10 +47,15 @@ public class CoutsMoyens {
                 couts.put((Long) ligne[0], montant.divide(quantite, DECIMALES, RoundingMode.HALF_UP));
             }
         }
+        if (couts.size() < idsArticles.size()) {
+            for (Object[] ligne : articleRepository.prixAchatDeclares(idsArticles)) {
+                couts.putIfAbsent((Long) ligne[0], (BigDecimal) ligne[1]);
+            }
+        }
         return couts;
     }
 
-    /** Le cout d'un article, ou nul s'il n'a jamais ete achete par une commande. */
+    /** Le cout d'un article, ou nul s'il n'a jamais ete achete et n'a pas de prix d'achat declare. */
     public BigDecimal de(Long idArticle) {
         return idArticle == null ? null : de(List.of(idArticle)).get(idArticle);
     }
