@@ -40,5 +40,11 @@ public record CommerceDto(
         java.util.List<Long> semaines,
         /** Les comptes qui se sont servis de l'outil dans les 30 derniers jours. */
         long comptesActifs,
-        SanteCommerce sante) {
+        SanteCommerce sante,
+        /** Faux pour un commerce inscrit par lui-meme que l'editeur n'a pas encore active. */
+        boolean activee,
+        /** La formule en cours ; nulle pendant l'annee offerte. */
+        com.jumpy.tech.gestionstock.gestiondestock.entities.FormuleAbonnement formule,
+        /** Le jour de l'inscription. */
+        Instant inscritLe) {
 }

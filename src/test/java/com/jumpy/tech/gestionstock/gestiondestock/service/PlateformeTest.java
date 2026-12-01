@@ -118,7 +118,9 @@ class PlateformeTest extends AbstractIntegrationTest {
 
         CommerceDto ligne = ligneDe(inscrite.getId());
         assertThat(ligne.abonnementEcheance()).isEqualTo(LocalDate.now().plusYears(1));
-        assertThat(ligne.statut()).isEqualTo(StatutAbonnement.ACTIF);
+        // L'annee offerte : aucun paiement n'a encore ete recu.
+        assertThat(ligne.statut()).isEqualTo(StatutAbonnement.ESSAI);
+        assertThat(ligne.activee()).as("cree par l'editeur, il est active d'office").isTrue();
         assertThat(ligne.comptes()).isEqualTo(1);
         assertThat(ligne.ville()).isEqualTo("Douala");
     }
@@ -147,7 +149,7 @@ class PlateformeTest extends AbstractIntegrationTest {
         EntrepriseDto inscrite = entrepriseService.inscrire(minimale);
 
         assertThat(inscrite.getId()).isNotNull();
-        assertThat(ligneDe(inscrite.getId()).statut()).isEqualTo(StatutAbonnement.ACTIF);
+        assertThat(ligneDe(inscrite.getId()).statut()).isEqualTo(StatutAbonnement.ESSAI);
         assertThat(utilisateurRepository.findUtilisateurByUsername("marie-" + suffixe))
                 .get().extracting(Utilisateur::isMotdepasseAChanger).isEqualTo(true);
     }
@@ -219,7 +221,7 @@ class PlateformeTest extends AbstractIntegrationTest {
 
         CommerceDto repris = plateformeService.reprendre(inscrite.getId());
 
-        assertThat(repris.statut()).isEqualTo(StatutAbonnement.ACTIF);
+        assertThat(repris.statut()).isEqualTo(StatutAbonnement.ESSAI);
         assertThat(laPorteEstOuverte("gerant-" + suffixe)).isTrue();
     }
 
@@ -229,8 +231,14 @@ class PlateformeTest extends AbstractIntegrationTest {
         String suffixe = UUID.randomUUID().toString().substring(0, 8);
         EntrepriseDto inscrite = entrepriseService.inscrire(inscription(suffixe));
 
+        // Passee d'un jour : le commerce travaille encore, averti — un paiement en route ne coupe
+        // pas un magasin en pleine journee.
         plateformeService.fixerEcheance(inscrite.getId(), LocalDate.now().minusDays(1));
+        assertThat(ligneDe(inscrite.getId()).statut()).isEqualTo(StatutAbonnement.EN_RETARD);
+        assertThat(laPorteEstOuverte("gerant-" + suffixe)).isTrue();
 
+        // Les jours de grace passes, la porte se ferme d'elle-meme.
+        plateformeService.fixerEcheance(inscrite.getId(), LocalDate.now().minusDays(Entreprise.JOURS_DE_GRACE + 1));
         assertThat(ligneDe(inscrite.getId()).statut()).isEqualTo(StatutAbonnement.ECHU);
         assertThat(laPorteEstOuverte("gerant-" + suffixe)).isFalse();
     }
@@ -241,10 +249,10 @@ class PlateformeTest extends AbstractIntegrationTest {
         String suffixe = UUID.randomUUID().toString().substring(0, 8);
         EntrepriseDto inscrite = entrepriseService.inscrire(inscription(suffixe));
 
-        // Echeance aujourd'hui : on ferme demain, pas ce matin.
+        // Echeance aujourd'hui : le retard commence demain, pas ce matin.
         plateformeService.fixerEcheance(inscrite.getId(), LocalDate.now());
 
-        assertThat(ligneDe(inscrite.getId()).statut()).isEqualTo(StatutAbonnement.ACTIF);
+        assertThat(ligneDe(inscrite.getId()).statut()).isEqualTo(StatutAbonnement.ESSAI);
         assertThat(laPorteEstOuverte("gerant-" + suffixe)).isTrue();
     }
 

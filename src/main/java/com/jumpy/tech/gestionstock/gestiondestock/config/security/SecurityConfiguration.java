@@ -170,6 +170,12 @@ public class SecurityConfiguration {
                         // compte encore aucune entreprise.
                         .requestMatchers(HttpMethod.POST, API + "/entreprises/inscription").permitAll()
 
+                        // L'inscription libre : un commercant inscrit son commerce depuis le lien de
+                        // l'application, sans compte et sans l'editeur. Le commerce nait en attente
+                        // d'activation ; le service tient le piege a robots et la cadence.
+                        .requestMatchers(HttpMethod.POST, API + "/inscription").permitAll()
+                        .requestMatchers(HttpMethod.GET, API + "/inscription/tarifs").permitAll()
+
                         // Le ticket d'un client, retrouve par le code de son QR : le client n'a pas
                         // de compte. Le code est tire au hasard sur soixante bits — le connaitre,
                         // c'est avoir le ticket en main — et la reponse ne dit rien du client.
@@ -214,6 +220,9 @@ public class SecurityConfiguration {
                         // l'administration — et le caissier, qui imprime des tickets a l'en-tete
                         // du magasin toute la journee, etait le seul a ne pas pouvoir la lire.
                         .requestMatchers(HttpMethod.GET, API + "/entreprises/mienne").access(personnel)
+                        // Son abonnement, que tout le personnel lit : le bandeau qui annonce une
+                        // echeance s'affiche aussi au caissier, qui sera le premier a buter dessus.
+                        .requestMatchers(HttpMethod.GET, API + "/entreprises/mienne/abonnement").access(personnel)
 
                         // La plateforme : tout ce qui regarde au-dessus des entreprises.
                         //

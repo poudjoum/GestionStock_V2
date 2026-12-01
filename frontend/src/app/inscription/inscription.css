@@ -1,0 +1,56 @@
+.bloc {
+  margin: 8px 0 4px;
+  font-size: var(--gs-texte-sm);
+  font-weight: 600;
+  color: var(--gs-encre-2);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.offre {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  margin: 0 0 12px;
+  padding: 12px 14px;
+  border-radius: 10px;
+  background: var(--gs-accent-doux);
+  font-size: var(--gs-texte-sm);
+}
+
+.offre mat-icon {
+  flex: none;
+  color: var(--gs-accent);
+}
+
+.offre p {
+  margin: 0;
+}
+
+.deux {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0 12px;
+}
+
+@media (max-width: 480px) {
+  .deux {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* Le piege a robots : hors de l'ecran et hors de la tabulation, mais present dans le formulaire. */
+.piege {
+  position: absolute;
+  left: -10000px;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+}
+
+.bas {
+  margin: 12px 0 0;
+  font-size: var(--gs-texte-sm);
+  color: var(--gs-encre-2);
+  text-align: center;
+}

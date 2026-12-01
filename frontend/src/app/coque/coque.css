@@ -356,3 +356,38 @@
   padding: 0 8px 0 10px;
   gap: 4px;
 }
+
+/* L'abonnement, quand il y a quelque chose a faire : au-dessus de chaque ecran, sans le masquer. */
+.bandeau-abonnement {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  align-items: center;
+  margin: 0 0 16px;
+  padding: 10px 14px;
+  border-radius: 10px;
+  font-size: var(--gs-texte-sm);
+}
+
+.bandeau-abonnement span {
+  flex: 1 1 16rem;
+}
+
+.bandeau-abonnement a {
+  font-weight: 600;
+  color: inherit;
+}
+
+.bandeau-abonnement.ton-info {
+  background: var(--gs-accent-doux);
+}
+
+.bandeau-abonnement.ton-alerte {
+  background: var(--gs-alerte-fond, #fff4e0);
+  color: var(--gs-alerte, #8a5300);
+}
+
+.bandeau-abonnement.ton-danger {
+  background: var(--gs-danger-fond);
+  color: var(--gs-danger);
+}

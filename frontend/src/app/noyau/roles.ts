@@ -248,6 +248,14 @@ export const MENU: EntreeDeMenu[] = [
     roles: ['ROLE_ADMIN'],
   },
   {
+    chemin: '/abonnement',
+    groupe: 'reglages',
+    libelle: 'Abonnement',
+    icone: 'workspace_premium',
+    // L'echeance, les tarifs, comment payer, les paiements recus : l'affaire du gerant.
+    roles: ['ROLE_ADMIN'],
+  },
+  {
     chemin: '/comptes',
     groupe: 'reglages',
     libelle: 'Équipe',

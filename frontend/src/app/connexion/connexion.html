@@ -37,7 +37,7 @@
       @if (erreur(); as message) {
         <p class="message-erreur" role="alert">
           <mat-icon aria-hidden="true">error_outline</mat-icon>
-          <span>{{ message }}</span>
+          <span class="whitespace-pre-line">{{ message }}</span>
         </p>
       }
 
@@ -49,4 +49,7 @@
         <mat-progress-bar mode="indeterminate" />
       }
     </form>
+    <p class="inscrire">
+      Pas encore de compte ? <a routerLink="/inscription">Inscrire mon commerce</a> — un an offert.
+    </p>
 </gs-cadre-connexion>

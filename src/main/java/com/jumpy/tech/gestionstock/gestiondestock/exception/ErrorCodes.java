@@ -53,7 +53,15 @@ public enum ErrorCodes {
     SITE_NOT_VALID(20100),
     TRANSFERT_NOT_FOUND(20200),
     TRANSFERT_NOT_VALID(20300),
-    LOT_NOT_FOUND(21000)
+    LOT_NOT_FOUND(21000),
+    /** Un commerce inscrit par lui-meme, pas encore active par l'editeur : il ne vend pas encore. */
+    COMMERCE_EN_ATTENTE(22000),
+    ABONNEMENT_NOT_VALID(22100),
+    /** Le mot de passe est juste, mais la porte est fermee : compte desactive, commerce suspendu ou echu. */
+    ACCES_FERME(22200),
+    INSCRIPTION_NOT_VALID(22300),
+    /** Trop d'inscriptions depuis la meme adresse : un robot plutot qu'un commercant. */
+    INSCRIPTIONS_TROP_NOMBREUSES(22400)
 
     ;
 

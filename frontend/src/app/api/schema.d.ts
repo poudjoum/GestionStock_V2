@@ -3161,7 +3161,7 @@ export interface components {
             abonnementEcheance?: string;
             suspendue?: boolean;
             /** @enum {string} */
-            statut?: "ACTIF" | "ECHU" | "SUSPENDU";
+            statut?: "EN_ATTENTE" | "ESSAI" | "ACTIF" | "EN_RETARD" | "ECHU" | "SUSPENDU";
             /** Format: int32 */
             joursRestants?: number;
             /** Format: int64 */
@@ -3183,6 +3183,11 @@ export interface components {
             comptesActifs?: number;
             /** @enum {string} */
             sante?: "DECROCHE" | "RALENTIT" | "PAS_DEMARRE" | "ACTIF";
+            activee?: boolean;
+            /** @enum {string} */
+            formule?: "MENSUELLE" | "ANNUELLE";
+            /** Format: date-time */
+            inscritLe?: string;
         };
         AbonnementPushDto: {
             endpoint?: string;
@@ -3817,6 +3822,12 @@ export interface components {
             /** Format: int64 */
             pasDemarres?: number;
             chiffre30j?: number;
+            /** Format: int64 */
+            enAttente?: number;
+            /** Format: int64 */
+            enEssai?: number;
+            /** Format: int64 */
+            enRetard?: number;
         };
         PageNotificationDto: {
             /** Format: int32 */

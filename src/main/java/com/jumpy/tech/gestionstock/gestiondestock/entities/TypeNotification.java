@@ -15,5 +15,8 @@ public enum TypeNotification {
     FACTURE_EMISE,
 
     /** Un compte vient d'etre ouvert. */
-    COMPTE_CREE
+    COMPTE_CREE,
+
+    /** L'abonnement du commerce : activation, echeance qui approche, retard, fermeture. */
+    ABONNEMENT
 }

@@ -46,6 +46,9 @@ public class AuthControler {
      JwtUtils jwtUtils;
      Cloisonnement cloisonnement;
      ServiceDeRafraichissement rafraichissement;
+     /** Pour dire pourquoi la porte est fermee : injecte a part, la connexion s'en passe d'ordinaire. */
+     @org.springframework.beans.factory.annotation.Autowired
+     com.jumpy.tech.gestionstock.gestiondestock.abonnement.Abonnements abonnements;
 
      public AuthControler(UtilisateurRepository userRepository, JwtUtils jwtUtils,PasswordEncoder encoder,RoleRepository roleRepository,AuthenticationManager authenticationManager,EntrepriseRepository entrepriseRepository,Cloisonnement cloisonnement,ServiceDeRafraichissement rafraichissement){
          this.userRepository=userRepository;
@@ -60,8 +63,13 @@ public class AuthControler {
 
      @PostMapping("/signin")
     public ResponseEntity<JwtResponse> authencticateUser(@Valid @RequestBody LoginRequest loginRequest){
-         Authentication authentication = authenticationManager.authenticate(
-                 new UsernamePasswordAuthenticationToken(loginRequest.getUsername(), loginRequest.getPassword()));
+         Authentication authentication;
+         try {
+             authentication = authenticationManager.authenticate(
+                     new UsernamePasswordAuthenticationToken(loginRequest.getUsername(), loginRequest.getPassword()));
+         } catch (org.springframework.security.authentication.DisabledException fermee) {
+             throw porteFermee(loginRequest, fermee);
+         }
 
          SecurityContextHolder.getContext().setAuthentication(authentication);
          String jwt = jwtUtils.generateJwtToken(authentication);
@@ -83,6 +91,29 @@ public class AuthControler {
      * Aucune authentification n'est demandee ici — c'est justement parce que le jeton d'acces a
      * expire qu'on appelle cette route.
      */
+    /**
+     * Le compte existe mais la porte est fermee : compte desactive, commerce suspendu, abonnement
+     * echu.
+     *
+     * Spring verifie l'ouverture du compte avant le mot de passe. Le dire a ce stade apprendrait a
+     * qui essaie des identifiants au hasard que celui-ci existe : le mot de passe est donc verifie
+     * ici, et seul celui qui l'a donne juste apprend pourquoi il n'entre pas — et quoi faire.
+     */
+    private RuntimeException porteFermee(LoginRequest demande,
+                                         org.springframework.security.authentication.DisabledException fermee) {
+        java.util.Optional<com.jumpy.tech.gestionstock.gestiondestock.entities.Utilisateur> compte =
+                userRepository.findUtilisateurByUsername(demande.getUsername());
+        if (compte.isEmpty() || demande.getPassword() == null
+                || !encoder.matches(demande.getPassword(), compte.get().getMotdepasse())) {
+            return new org.springframework.security.authentication.BadCredentialsException("Identifiants incorrects");
+        }
+        java.util.List<String> raisons = abonnements.raisonsDeFermeture(compte.get());
+        String message = raisons.isEmpty() ? "L'accès à ce compte est fermé." : raisons.get(0);
+        return new com.jumpy.tech.gestionstock.gestiondestock.exception.AccesRefuseException(message,
+                com.jumpy.tech.gestionstock.gestiondestock.exception.ErrorCodes.ACCES_FERME,
+                raisons.size() > 1 ? raisons.subList(1, raisons.size()) : java.util.List.of());
+    }
+
     /**
      * La derniere activite du compte, pour le suivi des commerces par l'editeur. Un echec ici ne
      * refuse pas la connexion : c'est une statistique, pas une condition d'acces.

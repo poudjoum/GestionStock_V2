@@ -24,5 +24,11 @@ public record ResumePlateformeDto(
         long decrochent,
         long pasDemarres,
         /** Le chiffre d'affaires HT de toute la plateforme sur 30 jours. */
-        BigDecimal chiffre30j) {
+        BigDecimal chiffre30j,
+        /** Les commerces inscrits par eux-memes qui attendent l'activation : le premier geste du jour. */
+        long enAttente,
+        /** Ceux qui sont dans leur annee offerte. */
+        long enEssai,
+        /** Ceux dont l'echeance est passee mais qui travaillent encore, dans leurs jours de grace. */
+        long enRetard) {
 }
