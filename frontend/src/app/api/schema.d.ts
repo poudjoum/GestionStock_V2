@@ -3201,7 +3201,7 @@ export interface components {
             /** @enum {string} */
             typeMvt?: "ENTREE" | "SORTIE";
             /** @enum {string} */
-            motif?: "LIVRAISON_COMMANDE" | "VENTE" | "ANNULATION_VENTE" | "CORRECTION_VENTE" | "SAISIE_MANUELLE" | "INVENTAIRE" | "PERTE" | "CASSE" | "PEREMPTION" | "RETOUR_FOURNISSEUR" | "RETOUR_CLIENT" | "CONSOMMATION_INTERNE" | "TRANSFERT_SORTIE" | "TRANSFERT_ENTREE";
+            motif?: "LIVRAISON_COMMANDE" | "VENTE" | "ANNULATION_VENTE" | "CORRECTION_VENTE" | "SAISIE_MANUELLE" | "INVENTAIRE" | "PERTE" | "CASSE" | "PEREMPTION" | "RETOUR_FOURNISSEUR" | "RETOUR_CLIENT" | "CONSOMMATION_INTERNE" | "TRANSFERT_SORTIE" | "TRANSFERT_ENTREE" | "STOCK_INITIAL";
             /** Format: int64 */
             idEntreprise?: number;
             conditionnement?: components["schemas"]["ConditionnementDto"];
