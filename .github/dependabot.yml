@@ -1,0 +1,54 @@
+# La veille des dependances : chaque semaine, une pull request par mise a jour qui corrige une
+# faille ou qui suit une version mineure. Elles passent par les tests comme toute autre, et rien
+# n'est fusionne sans relecture.
+#
+# Les mises a jour de securite partent, elles, des que GitHub publie l'alerte — a activer dans
+# Settings > Code security > Dependabot security updates.
+version: 2
+updates:
+  - package-ecosystem: maven
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+      time: "06:00"
+      timezone: Africa/Douala
+    open-pull-requests-limit: 5
+    groups:
+      # Spring Boot fixe les versions de dizaines de bibliotheques : les monter ensemble evite
+      # une pull request par morceau d'un meme tout.
+      spring:
+        patterns: ["org.springframework*"]
+
+  - package-ecosystem: npm
+    directory: /frontend
+    schedule:
+      interval: weekly
+      day: monday
+      time: "06:00"
+      timezone: Africa/Douala
+    open-pull-requests-limit: 5
+    groups:
+      # Les paquets Angular vont ensemble : un @angular/router en avance sur @angular/core ne
+      # construit pas.
+      angular:
+        patterns: ["@angular/*", "@angular-devkit/*"]
+
+  - package-ecosystem: docker
+    directory: /
+    schedule:
+      interval: weekly
+  - package-ecosystem: docker
+    directory: /frontend
+    schedule:
+      interval: weekly
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+
+  - package-ecosystem: pub
+    directory: /mobile
+    schedule:
+      interval: monthly

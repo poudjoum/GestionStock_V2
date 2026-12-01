@@ -18,6 +18,7 @@ FROM nginx:alpine
 # La configuration remplace celle par defaut, qui ne sait ni renvoyer index.html sur les routes
 # Angular, ni relayer l'API.
 COPY nginx.conf /etc/nginx/conf.d/default.conf
+COPY securite.conf /etc/nginx/securite.conf
 COPY --from=build /build/dist/frontend/browser /usr/share/nginx/html
 
 EXPOSE 80

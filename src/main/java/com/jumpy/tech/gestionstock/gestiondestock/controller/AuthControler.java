@@ -49,6 +49,9 @@ public class AuthControler {
      /** Pour dire pourquoi la porte est fermee : injecte a part, la connexion s'en passe d'ordinaire. */
      @org.springframework.beans.factory.annotation.Autowired
      com.jumpy.tech.gestionstock.gestiondestock.abonnement.Abonnements abonnements;
+     /** Freine qui essaie des mots de passe. */
+     @org.springframework.beans.factory.annotation.Autowired
+     com.jumpy.tech.gestionstock.gestiondestock.config.security.LimiteurDeTentatives limiteur;
 
      public AuthControler(UtilisateurRepository userRepository, JwtUtils jwtUtils,PasswordEncoder encoder,RoleRepository roleRepository,AuthenticationManager authenticationManager,EntrepriseRepository entrepriseRepository,Cloisonnement cloisonnement,ServiceDeRafraichissement rafraichissement){
          this.userRepository=userRepository;
@@ -62,14 +65,27 @@ public class AuthControler {
      }
 
      @PostMapping("/signin")
-    public ResponseEntity<JwtResponse> authencticateUser(@Valid @RequestBody LoginRequest loginRequest){
+    public ResponseEntity<JwtResponse> authencticateUser(@Valid @RequestBody LoginRequest loginRequest,
+                                                         jakarta.servlet.http.HttpServletRequest requete){
+         String adresse = com.jumpy.tech.gestionstock.gestiondestock.config.security.AdresseDuClient.de(requete);
+         limiteur.verifier("personnel", loginRequest.getUsername(), adresse);
          Authentication authentication;
          try {
              authentication = authenticationManager.authenticate(
                      new UsernamePasswordAuthenticationToken(loginRequest.getUsername(), loginRequest.getPassword()));
          } catch (org.springframework.security.authentication.DisabledException fermee) {
-             throw porteFermee(loginRequest, fermee);
+             RuntimeException refus = porteFermee(loginRequest, fermee);
+             // Le bon mot de passe sur une porte fermee n'est pas un essai au hasard : seul le
+             // mauvais compte comme un echec.
+             if (refus instanceof org.springframework.security.core.AuthenticationException) {
+                 limiteur.echec("personnel", loginRequest.getUsername(), adresse);
+             }
+             throw refus;
+         } catch (org.springframework.security.core.AuthenticationException mauvais) {
+             limiteur.echec("personnel", loginRequest.getUsername(), adresse);
+             throw mauvais;
          }
+         limiteur.succes("personnel", loginRequest.getUsername(), adresse);
 
          SecurityContextHolder.getContext().setAuthentication(authentication);
          String jwt = jwtUtils.generateJwtToken(authentication);
@@ -130,8 +146,19 @@ public class AuthControler {
     }
 
     @PostMapping("/refresh")
-    public ResponseEntity<JwtResponse> rafraichir(@Valid @RequestBody RafraichissementRequest requete) {
-        ServiceDeRafraichissement.Rafraichi rafraichi = rafraichissement.echanger(requete.getRefreshToken());
+    public ResponseEntity<JwtResponse> rafraichir(@Valid @RequestBody RafraichissementRequest requete,
+                                                  jakarta.servlet.http.HttpServletRequest http) {
+        // Un jeton de rafraichissement se devine moins qu'un mot de passe, mais un poste qui en
+        // essaie des dizaines n'a pas a etre servi indefiniment.
+        String adresse = com.jumpy.tech.gestionstock.gestiondestock.config.security.AdresseDuClient.de(http);
+        limiteur.verifier("rafraichissement", "-", adresse);
+        ServiceDeRafraichissement.Rafraichi rafraichi;
+        try {
+            rafraichi = rafraichissement.echanger(requete.getRefreshToken());
+        } catch (org.springframework.security.core.AuthenticationException refuse) {
+            limiteur.echec("rafraichissement", "-", adresse);
+            throw refuse;
+        }
         String jwt = jwtUtils.genererJetonPour(rafraichi.details());
         noterActivite(rafraichi.details().getId());
         return ResponseEntity.ok(reponse(jwt, rafraichi.jeton(), rafraichi.details()));

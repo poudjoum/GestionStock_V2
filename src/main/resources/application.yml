@@ -19,7 +19,8 @@ spring:
      password: ${DB_PASSWORD}
      driver-class-name: org.postgresql.Driver
    jpa:
-     show-sql: true
+     # Les requetes SQL ne vont pas au journal : du bruit, et des donnees qui n'ont rien a y faire.
+     show-sql: ${JPA_SHOW_SQL:false}
      hibernate:
        # Le schema appartient desormais aux migrations Flyway. `validate` confronte le mapping a la
        # base au demarrage : une entite modifiee sans migration echoue ici, plutot qu'a la premiere
@@ -59,8 +60,13 @@ flickr:
   appSecret: ${FLICKR_APP_SECRET:}
 
 springdoc:
+  # La documentation de l'API est fermee par defaut : en production, elle donnait a n'importe qui
+  # la carte de toutes les routes. SWAGGER_ACTIF=true la rouvre sur un poste de developpement.
   api-docs:
     path: /api-GestionStock
+    enabled: ${SWAGGER_ACTIF:false}
+  swagger-ui:
+    enabled: ${SWAGGER_ACTIF:false}
 
 app:
   # L'adresse a laquelle les commercants ouvrent l'application.

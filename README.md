@@ -22,9 +22,10 @@ Get-Content .env | Where-Object { $_ -match '^\s*[A-Za-z_]+=' } |
 .\mvnw.cmd spring-boot:run
 ```
 
-L'API ecoute sur `http://localhost:9092`, Swagger UI sur
-`http://localhost:9092/swagger-ui/index.html`, et les chemins metier sont prefixes par
-`/gestiondestock/v1`.
+L'API ecoute sur `http://localhost:9092`, et les chemins metier sont prefixes par
+`/gestiondestock/v1`. Swagger UI (`http://localhost:9092/swagger-ui/index.html`) est **ferme par
+defaut** — en production, il donnait a n'importe qui la carte de toutes les routes. Pour l'ouvrir
+sur son poste : `SWAGGER_ACTIF=true` dans `.env` ou dans l'environnement.
 
 Si un PostgreSQL tourne deja sur la machine, changez `DB_PORT` **et** le port de `DB_URL` dans
 `.env` — les deux doivent s'accorder.
@@ -806,7 +807,8 @@ chacun a un clic de plus, tous les matins.
 
 ### Les types viennent de l'API
 
-`npm run api:types` regenere `src/app/api/schema.d.ts` depuis `/api-GestionStock`. Aucun DTO
+`npm run api:types` regenere `src/app/api/schema.d.ts` depuis `/api-GestionStock`, sur l'API
+locale lancee avec `SWAGGER_ACTIF=true`. Aucun DTO
 n'est recopie a la main : recopier est le plus sur moyen de laisser diverger, et le jour ou le
 backend ajoute un champ personne ne s'en apercoit cote front.
 
