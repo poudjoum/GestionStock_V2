@@ -201,10 +201,12 @@ class ImportDesConditionnementsTest extends AbstractIntegrationTest {
     @Test
     void le_modele_montre_l_unite_et_la_feuille_des_conditionnements() throws Exception {
         try (Workbook modele = WorkbookFactory.create(new ByteArrayInputStream(importArticleService.modele()))) {
-            assertThat(modele.getSheetAt(0).getRow(0).getCell(6).getStringCellValue()).isEqualTo("unite");
+            int entete = com.jumpy.tech.gestionstock.gestiondestock.importation.ModeleClasseur.LIGNE_ENTETE;
+            assertThat(modele.getSheetAt(0).getRow(entete).getCell(6).getStringCellValue()).isEqualTo("Unité");
             Sheet conditionnements = modele.getSheet("Conditionnements");
             assertThat(conditionnements).isNotNull();
-            assertThat(conditionnements.getRow(0).getCell(4).getStringCellValue()).isEqualTo("code_barres");
+            assertThat(conditionnements.getRow(entete).getCell(4).getStringCellValue()).isEqualTo("Code-barres");
+            assertThat(modele.getSheet("Mode d'emploi")).isNotNull();
         }
     }
 }

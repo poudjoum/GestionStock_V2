@@ -12,6 +12,11 @@ import com.jumpy.tech.gestionstock.gestiondestock.entities.TypeCodeBarres;
 import com.jumpy.tech.gestionstock.gestiondestock.entities.UniteMesure;
 import com.jumpy.tech.gestionstock.gestiondestock.exception.ErrorCodes;
 import com.jumpy.tech.gestionstock.gestiondestock.exception.InvalidEntityException;
+import com.jumpy.tech.gestionstock.gestiondestock.importation.EnTeteDeClasseur;
+import com.jumpy.tech.gestionstock.gestiondestock.importation.ModeleClasseur;
+import com.jumpy.tech.gestionstock.gestiondestock.importation.ModeleClasseur.Colonne;
+import com.jumpy.tech.gestionstock.gestiondestock.importation.ModeleClasseur.Controle;
+import com.jumpy.tech.gestionstock.gestiondestock.importation.ModeleClasseur.Format;
 import com.jumpy.tech.gestionstock.gestiondestock.repository.ArticleRepository;
 import com.jumpy.tech.gestionstock.gestiondestock.repository.CategoryRepository;
 import com.jumpy.tech.gestionstock.gestiondestock.repository.CodeBarresRepository;
@@ -20,18 +25,15 @@ import com.jumpy.tech.gestionstock.gestiondestock.service.ImportArticleService;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.poi.ss.usermodel.Cell;
 import org.apache.poi.ss.usermodel.CellType;
-import org.apache.poi.ss.usermodel.CreationHelper;
 import org.apache.poi.ss.usermodel.FormulaEvaluator;
 import org.apache.poi.ss.usermodel.Row;
 import org.apache.poi.ss.usermodel.Sheet;
 import org.apache.poi.ss.usermodel.Workbook;
 import org.apache.poi.ss.usermodel.WorkbookFactory;
-import org.apache.poi.xssf.usermodel.XSSFWorkbook;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
 
-import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.math.BigDecimal;
@@ -116,10 +118,12 @@ public class ImportArticleServiceImpl implements ImportArticleService {
 
             Sheet feuille = classeur.getSheetAt(0);
             FormulaEvaluator calcul = classeur.getCreationHelper().createFormulaEvaluator();
-            boolean avecUnite = verifierEntete(feuille, calcul);
+            Row entete = verifierEntete(feuille, calcul);
+            boolean avecUnite = COLONNE_UNITE.equals(EnTeteDeClasseur.cle(texte(entete.getCell(UNITE), calcul)));
 
             Map<String, UniteMesure> importes = new HashMap<>();
-            RapportImportDto articles = parcourir(feuille, calcul, entreprise, simulation, avecUnite, importes);
+            RapportImportDto articles = parcourir(feuille, entete.getRowNum() + 1, calcul, entreprise, simulation,
+                    avecUnite, importes);
 
             Sheet conditionnements = feuilleConditionnements(classeur);
             if (conditionnements == null) {
@@ -161,16 +165,19 @@ public class ImportArticleServiceImpl implements ImportArticleService {
      *
      * Verifie avant d'examiner la moindre ligne : un fichier aux mauvaises colonnes produirait
      * mille refus identiques, ce qui cache la seule chose a corriger — le fichier n'est pas le bon.
+     *
+     * L'en-tete est cherche sous le bandeau du modele, et reconnu a la cle de ses libelles :
+     * « Prix HT * » comme « prix_ht ».
      */
-    private boolean verifierEntete(Sheet feuille, FormulaEvaluator calcul) {
-        Row entete = feuille == null ? null : feuille.getRow(feuille.getFirstRowNum());
+    private Row verifierEntete(Sheet feuille, FormulaEvaluator calcul) {
+        Row entete = EnTeteDeClasseur.trouver(feuille, cellule -> texte(cellule, calcul), COLONNES.get(0));
         if (entete == null) {
             throw new InvalidEntityException("Le fichier est vide", ErrorCodes.IMPORT_NOT_VALID);
         }
 
         List<String> lues = new ArrayList<>();
         for (int colonne = 0; colonne < COLONNES.size(); colonne++) {
-            lues.add(sansAccentNiCasse(texte(entete.getCell(colonne), calcul)));
+            lues.add(EnTeteDeClasseur.cle(texte(entete.getCell(colonne), calcul)));
         }
         if (!lues.equals(COLONNES)) {
             throw new InvalidEntityException(
@@ -178,7 +185,7 @@ public class ImportArticleServiceImpl implements ImportArticleService {
                             + String.join(", ", COLONNES) + ". Lu : " + String.join(", ", lues),
                     ErrorCodes.IMPORT_NOT_VALID);
         }
-        return COLONNE_UNITE.equals(sansAccentNiCasse(texte(entete.getCell(UNITE), calcul)));
+        return entete;
     }
 
     /**
@@ -186,7 +193,7 @@ public class ImportArticleServiceImpl implements ImportArticleService {
      * ligne acceptee : la feuille des conditionnements s'y refere, y compris en simulation, ou les
      * articles nouveaux ne sont pas encore en base.
      */
-    private RapportImportDto parcourir(Sheet feuille, FormulaEvaluator calcul,
+    private RapportImportDto parcourir(Sheet feuille, int premiere, FormulaEvaluator calcul,
                                        Long entreprise, boolean simulation, boolean avecUnite,
                                        Map<String, UniteMesure> importes) {
         List<LigneRefuseeDto> refusees = new ArrayList<>();
@@ -198,7 +205,6 @@ public class ImportArticleServiceImpl implements ImportArticleService {
         int creees = 0;
         int modifiees = 0;
 
-        int premiere = feuille.getFirstRowNum() + 1;
         for (int index = premiere; index <= feuille.getLastRowNum(); index++) {
             Row ligne = feuille.getRow(index);
             if (vide(ligne, calcul)) {
@@ -355,7 +361,7 @@ public class ImportArticleServiceImpl implements ImportArticleService {
 
     private Sheet feuilleConditionnements(Workbook classeur) {
         for (int i = 1; i < classeur.getNumberOfSheets(); i++) {
-            if (FEUILLE_CONDITIONNEMENTS.equals(sansAccentNiCasse(classeur.getSheetName(i)))) {
+            if (FEUILLE_CONDITIONNEMENTS.equals(EnTeteDeClasseur.cle(classeur.getSheetName(i)))) {
                 return classeur.getSheetAt(i);
             }
         }
@@ -376,10 +382,15 @@ public class ImportArticleServiceImpl implements ImportArticleService {
     private RapportImportDto parcourirConditionnements(Sheet feuille, FormulaEvaluator calcul, Long entreprise,
                                                        boolean simulation, Map<String, UniteMesure> importes,
                                                        RapportImportDto articles) {
-        Row entete = feuille.getRow(feuille.getFirstRowNum());
+        Row entete = EnTeteDeClasseur.trouver(feuille, cellule -> texte(cellule, calcul),
+                COLONNES_CONDITIONNEMENTS.get(0));
+        if (entete == null) {
+            // Une feuille Conditionnements laissee vide : rien a ajouter aux articles.
+            return articles;
+        }
         List<String> lues = new ArrayList<>();
         for (int colonne = 0; colonne < COLONNES_CONDITIONNEMENTS.size(); colonne++) {
-            lues.add(entete == null ? "" : sansAccentNiCasse(texte(entete.getCell(colonne), calcul)));
+            lues.add(EnTeteDeClasseur.cle(texte(entete.getCell(colonne), calcul)));
         }
         if (!lues.equals(COLONNES_CONDITIONNEMENTS)) {
             throw new InvalidEntityException(
@@ -392,7 +403,7 @@ public class ImportArticleServiceImpl implements ImportArticleService {
         Set<String> codesVus = new java.util.HashSet<>();
         Set<String> libellesVus = new java.util.HashSet<>();
         int ecrits = 0;
-        for (int index = feuille.getFirstRowNum() + 1; index <= feuille.getLastRowNum(); index++) {
+        for (int index = entete.getRowNum() + 1; index <= feuille.getLastRowNum(); index++) {
             Row ligne = feuille.getRow(index);
             if (videSur(ligne, calcul, COLONNES_CONDITIONNEMENTS.size())) {
                 continue;
@@ -589,52 +600,108 @@ public class ImportArticleServiceImpl implements ImportArticleService {
 
     // --- le modele ----------------------------------------------------------------------------
 
+    /** Les unites telles que la liste deroulante les propose ; {@link #unite} les relit toutes. */
+    private static final List<String> UNITES = List.of("pièce", "kg", "litre", "mètre", "m2", "m3");
+
     @Override
     public byte[] modele() {
-        try (Workbook classeur = new XSSFWorkbook();
-             ByteArrayOutputStream sortie = new ByteArrayOutputStream()) {
+        try (ModeleClasseur modele = new ModeleClasseur("Modèle d'import du catalogue")) {
 
-            Sheet feuille = classeur.createSheet("Articles");
-            CreationHelper aide = classeur.getCreationHelper();
+            // Les categories du magasin, proposees sans etre imposees : une nouvelle sera creee.
+            Long entreprise = cloisonnement.entrepriseCourante();
+            List<String> categories = entreprise == null ? List.of()
+                    : categoryRepository.findAllByIdEntreprise(entreprise).stream()
+                    .map(Category::getCodeCat)
+                    .filter(code -> code != null && !code.isBlank())
+                    .distinct()
+                    .sorted(String.CASE_INSENSITIVE_ORDER)
+                    .toList();
 
-            Row entete = feuille.createRow(0);
-            for (int colonne = 0; colonne < COLONNES.size(); colonne++) {
-                entete.createCell(colonne).setCellValue(aide.createRichTextString(COLONNES.get(colonne)));
-            }
-            entete.createCell(UNITE).setCellValue(aide.createRichTextString(COLONNE_UNITE));
-
-            // Une ligne d'exemple plutot qu'une notice : elle montre le format du code-barres, la
-            // virgule decimale et qu'une colonne peut rester vide.
-            Row exemple = feuille.createRow(1);
-            exemple.createCell(CODE).setCellValue("3017620422003");
-            exemple.createCell(DESIGNATION).setCellValue("Sac de ciment 50 kg");
-            exemple.createCell(PRIX_HT).setCellValue(4650);
-            exemple.createCell(TAUX_TVA).setCellValue(19.25);
-            exemple.createCell(SEUIL).setCellValue(10);
-            exemple.createCell(CATEGORIE).setCellValue("CIMENT");
-            exemple.createCell(UNITE).setCellValue("pièce");
-
-            for (int colonne = 0; colonne <= UNITE; colonne++) {
-                feuille.autoSizeColumn(colonne);
-            }
+            // L'ordre est celui que le lecteur exige : COLONNES, puis l'unite.
+            modele.feuille("Articles", "Catalogue des articles",
+                    "Une ligne par article, à partir de la ligne 5. Les colonnes marquées * sont obligatoires ; "
+                            + "survolez un en-tête pour son aide. Les lignes sur fond jaune sont des exemples : "
+                            + "remplacez-les ou supprimez-les, sinon elles seront importées. "
+                            + "Ne modifiez ni l'ordre ni les en-têtes des colonnes.",
+                    List.of(
+                            new Colonne("Code", true, Format.TEXTE, 18, "Texte, 64 caractères au plus",
+                                    "3017620422003",
+                                    "Identifie l'article : c'est le code que lit la douchette, donc le code-barres s'il "
+                                            + "y en a un. Réimporter un code existant met l'article à jour.",
+                                    new Controle.Libre(64)),
+                            new Colonne("Désignation", true, Format.TEXTE, 36, "Texte",
+                                    "Sac de ciment 50 kg",
+                                    "Le nom de l'article tel qu'il apparaît sur les tickets et les factures.",
+                                    new Controle.Libre(255)),
+                            new Colonne("Prix HT", true, Format.MONTANT, 14, "Nombre ≥ 0",
+                                    "4 650",
+                                    "Prix de vente unitaire hors taxes, dans la devise du commerce. "
+                                            + "Une virgule pour les décimales.",
+                                    new Controle.Nombre(0d, null, false)),
+                            new Colonne("Taux de TVA (%)", false, Format.TAUX, 12, "Nombre entre 0 et 100",
+                                    "19,25",
+                                    "En pourcentage : 19,25 pour 19,25 %. Laissez vide si l'article n'est pas soumis à la TVA.",
+                                    new Controle.Nombre(0d, 100d, false)),
+                            new Colonne("Seuil d'alerte", false, Format.NOMBRE, 12, "Nombre ≥ 0",
+                                    "10",
+                                    "Sous ce stock, l'article est signalé à réapprovisionner. Vide : pas d'alerte.",
+                                    new Controle.Nombre(0d, null, false)),
+                            new Colonne("Catégorie", false, Format.TEXTE, 18, "Texte (liste ou nouvelle)",
+                                    "CIMENT",
+                                    "Choisissez une catégorie existante dans la liste, ou tapez-en une nouvelle : "
+                                            + "elle sera créée à l'import.",
+                                    new Controle.Liste(categories, false)),
+                            new Colonne("Unité", false, Format.TEXTE, 11, "Liste : " + String.join(", ", UNITES),
+                                    "pièce",
+                                    "L'unité de vente et de stock. Vide : pièce pour un article nouveau, inchangée "
+                                            + "pour un article existant.",
+                                    new Controle.Liste(UNITES, true))),
+                    List.of(List.of("3017620422003", "Sac de ciment 50 kg", 4650, 19.25, 10, "CIMENT", "pièce")));
 
             // La vente en gros : la palette du meme sac, son prix et le code imprime dessus.
-            Sheet conditionnements = classeur.createSheet("Conditionnements");
-            Row enteteC = conditionnements.createRow(0);
-            for (int colonne = 0; colonne < COLONNES_CONDITIONNEMENTS.size(); colonne++) {
-                enteteC.createCell(colonne).setCellValue(aide.createRichTextString(COLONNES_CONDITIONNEMENTS.get(colonne)));
-            }
-            Row exempleC = conditionnements.createRow(1);
-            exempleC.createCell(0).setCellValue("3017620422003");
-            exempleC.createCell(1).setCellValue("Palette de 40 sacs");
-            exempleC.createCell(2).setCellValue(40);
-            exempleC.createCell(3).setCellValue(180000);
-            for (int colonne = 0; colonne < COLONNES_CONDITIONNEMENTS.size(); colonne++) {
-                conditionnements.autoSizeColumn(colonne);
-            }
+            modele.feuille("Conditionnements", "Conditionnements (facultatif)",
+                    "Les cartons, sacs et palettes de vos articles, un par ligne. Laissez la feuille vide si vous "
+                            + "vendez tout à l'unité. Le code article renvoie à la feuille Articles ou au catalogue "
+                            + "existant. Les lignes sur fond jaune sont des exemples.",
+                    List.of(
+                            new Colonne("Code article", true, Format.TEXTE, 18, "Texte",
+                                    "3017620422003",
+                                    "Le code de l'article contenu, tel qu'il figure dans la feuille Articles ou dans le catalogue.",
+                                    new Controle.Libre(64)),
+                            new Colonne("Libellé", true, Format.TEXTE, 26, "Texte, 60 caractères au plus",
+                                    "Palette de 40 sacs",
+                                    "Le nom du conditionnement. Réimporter le même libellé pour le même article le met à jour.",
+                                    new Controle.Libre(60)),
+                            new Colonne("Contenance", true, Format.NOMBRE, 12, "Nombre > 0, autre que 1",
+                                    "40",
+                                    "Combien d'unités de l'article il contient (0,5 pour un sachet de 500 g d'un article "
+                                            + "au kilo). Nombre entier pour un article à la pièce.",
+                                    new Controle.Nombre(0d, null, true)),
+                            new Colonne("Prix HT", false, Format.MONTANT, 14, "Nombre ≥ 0",
+                                    "180 000",
+                                    "Prix de vente du conditionnement entier. Vide : il ne sert qu'à l'achat et n'est pas vendu tel quel.",
+                                    new Controle.Nombre(0d, null, false)),
+                            new Colonne("Code-barres", false, Format.TEXTE, 18, "EAN-8, EAN-13 ou autre",
+                                    "3017620422010",
+                                    "Le code imprimé sur le carton ou la palette, pour le scanner en caisse ou à la réception.",
+                                    new Controle.Libre(64))),
+                    List.of(List.of("3017620422003", "Palette de 40 sacs", 40, 180000, "")));
 
-            classeur.write(sortie);
-            return sortie.toByteArray();
+            modele.modeDEmploi("Importer votre catalogue — mode d'emploi",
+                    List.of(
+                            "Remplissez la feuille « Articles » : une ligne par article, à partir de la ligne 5, sous les en-têtes verts.",
+                            "Si vous vendez aussi par carton, sac ou palette, remplissez la feuille « Conditionnements » ; sinon, laissez-la vide.",
+                            "Supprimez ou remplacez les lignes d'exemple sur fond jaune.",
+                            "Enregistrez le fichier au format Excel (.xlsx), puis déposez-le dans l'écran d'import.",
+                            "Vérifiez le compte rendu affiché : rien n'est enregistré tant que vous n'avez pas cliqué sur « Importer »."),
+                    List.of(
+                            "Un article déjà présent est reconnu par son code : le réimporter le met à jour au lieu de le créer deux fois.",
+                            "Une ligne en erreur est signalée avec son numéro et la raison ; les autres lignes sont importées normalement.",
+                            "Les codes et codes-barres sont en format texte : tapez-les tels quels, sans apostrophe ni espace.",
+                            "Le fichier peut compter jusqu'à " + LIGNES_MAX + " articles.",
+                            "Ne renommez pas les feuilles et ne changez ni l'ordre ni le nom des colonnes."));
+
+            return modele.octets();
         } catch (IOException echec) {
             throw new InvalidEntityException("Le modèle n'a pas pu être produit",
                     ErrorCodes.IMPORT_NOT_VALID);
