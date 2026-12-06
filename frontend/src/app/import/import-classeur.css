@@ -64,3 +64,46 @@
   max-height: 20rem;
   margin-top: var(--gs-esp-2);
 }
+
+/* La correspondance : un champ par ligne, son nom a gauche, la colonne choisie a droite. */
+.reglages {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--gs-esp-3);
+  margin-top: var(--gs-esp-4);
+}
+
+.correspondance {
+  display: grid;
+  gap: var(--gs-esp-2);
+  margin-top: var(--gs-esp-4);
+}
+
+.champ {
+  display: grid;
+  gap: var(--gs-esp-2);
+  padding: var(--gs-esp-3);
+  border-radius: var(--gs-r-champ);
+  background: var(--gs-surface-2);
+}
+
+@media (min-width: 640px) {
+  .champ {
+    grid-template-columns: minmax(180px, 1fr) 2fr;
+    align-items: center;
+  }
+
+  .champ > p {
+    grid-column: 2;
+  }
+}
+
+.champ--double {
+  outline: 2px solid var(--gs-danger);
+}
+
+.champ mat-form-field {
+  width: 100%;
+  min-width: 0;
+}

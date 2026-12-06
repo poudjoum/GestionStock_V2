@@ -1,5 +1,7 @@
 package com.jumpy.tech.gestionstock.gestiondestock.service;
 
+import com.jumpy.tech.gestionstock.gestiondestock.dto.ApercuClasseurDto;
+import com.jumpy.tech.gestionstock.gestiondestock.dto.CorrespondanceImportDto;
 import com.jumpy.tech.gestionstock.gestiondestock.dto.RapportImportDto;
 import org.springframework.web.multipart.MultipartFile;
 
@@ -28,6 +30,26 @@ public interface ImportArticleService {
      *         modele — auquel cas aucune ligne n'est examinee
      */
     RapportImportDto importer(MultipartFile fichier, boolean simulation);
+
+    /**
+     * Le meme import, sur un classeur qui n'est pas le modele : la correspondance dit dans quelle
+     * feuille, sous quelle ligne et dans quelles colonnes lire chaque champ.
+     *
+     * Sans colonne de code, les codes sont generes (« ART-00001 ») et un article deja au
+     * catalogue est reconnu a sa designation : le fichier reste rejouable.
+     *
+     * @param correspondance {@code null} : le classeur suit le modele, comme {@link #importer(MultipartFile, boolean)}
+     */
+    RapportImportDto importer(MultipartFile fichier, boolean simulation, CorrespondanceImportDto correspondance);
+
+    /**
+     * Lit le classeur sans rien ecrire : ses feuilles, ses colonnes avec quelques valeurs, et la
+     * correspondance devinee d'apres les en-tetes.
+     *
+     * @param feuille     rang de la feuille, a partir de zero ; {@code null} : la premiere
+     * @param ligneEntete numero de la ligne d'en-tete ; {@code null} : devinee
+     */
+    ApercuClasseurDto apercu(MultipartFile fichier, Integer feuille, Integer ligneEntete);
 
     /**
      * Le classeur vierge a remplir, en-tete et une ligne d'exemple.

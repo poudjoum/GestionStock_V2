@@ -378,7 +378,8 @@ public class SecurityConfiguration {
                         // Importer un catalogue reecrit les prix de tout le magasin en un appel.
                         // La regle POST generique juste en dessous l'ouvrirait au magasinier :
                         // il tient la marchandise, pas la politique de prix.
-                        .requestMatchers(HttpMethod.POST, API + "/articles/import")
+                        // L'apercu n'ecrit rien, mais il prepare ce geste : memes roles.
+                        .requestMatchers(HttpMethod.POST, API + "/articles/import", API + "/articles/import/apercu")
                             .hasAnyRole(ADMIN, MANAGER)
 
                         // Ouvrir ou fermer un magasin, un entrepot : une decision de gerant. La regle

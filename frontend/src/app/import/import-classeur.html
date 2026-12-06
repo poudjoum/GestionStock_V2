@@ -1,5 +1,6 @@
 @let r = rapport();
 @let nom = fichier()?.name;
+@let a = apercu();
 
 <!--
   Trois temps, dans l'ordre ou on les fait : prendre le modele, deposer le fichier rempli, lire ce
@@ -19,8 +20,12 @@
   <gs-section titre="1. Le modèle">
     <div class="etape">
       <p class="gs-encre-2 m-0 text-sm">
-        Les colonnes sont imposées : {{ cible.colonnes }} Le modèle contient des listes déroulantes, une aide
+        Les colonnes du modèle : {{ cible.colonnes }} Le modèle contient des listes déroulantes, une aide
         sur chaque colonne et une feuille « Mode d'emploi ».
+        @if (cible.correspondance) {
+          <strong>Vous tenez déjà votre propre fichier ?</strong> Déposez-le tel quel : vous indiquerez
+          quelle colonne contient quoi.
+        }
       </p>
       <button mat-stroked-button (click)="telechargerLeModele()">
         <mat-icon>download</mat-icon>
@@ -61,8 +66,107 @@
     }
   </gs-section>
 
+  @if (a && enCorrespondance()) {
+    <gs-section titre="3. Vos colonnes">
+      <p class="gs-encre-2 m-0 text-sm">
+        Ce fichier ne suit pas le modèle. Indiquez pour chaque information la colonne qui la contient —
+        les propositions viennent des en-têtes de votre fichier, vérifiez-les. Les valeurs entre
+        parenthèses sont les premières de la colonne.
+      </p>
+
+      <div class="reglages">
+        @if (a.feuilles.length > 1) {
+          <mat-form-field appearance="outline" subscriptSizing="dynamic">
+            <mat-label>Feuille</mat-label>
+            <mat-select [value]="a.feuille" (valueChange)="changerDeFeuille($event)" [disabled]="analyse()">
+              @for (f of a.feuilles; track $index) {
+                <mat-option [value]="$index">{{ f }}</mat-option>
+              }
+            </mat-select>
+          </mat-form-field>
+        }
+        <mat-form-field appearance="outline" subscriptSizing="dynamic">
+          <mat-label>Ligne des en-têtes</mat-label>
+          <mat-select [value]="a.ligneEntete" (valueChange)="changerDEnTete($event)" [disabled]="analyse()">
+            @for (n of lignesPossibles; track n) {
+              <mat-option [value]="n">Ligne {{ n }}</mat-option>
+            }
+          </mat-select>
+        </mat-form-field>
+        <span class="gs-encre-3 text-sm">{{ a.lignes | number }} ligne(s) de données en dessous</span>
+      </div>
+
+      @if (!a.colonnes.length) {
+        <p class="gs-encre-3 mt-4 text-sm">
+          Rien à lire ici : choisissez une autre feuille ou une autre ligne d’en-têtes.
+        </p>
+      } @else {
+        <div class="correspondance">
+          @for (champ of champs; track champ.cle) {
+            @let pris = choix()[champ.cle] ?? null;
+            <div class="champ" [class.champ--double]="pris !== null && enDouble().has(pris)">
+              <div>
+                <div class="font-semibold">
+                  {{ champ.libelle }}
+                  @if (champ.obligatoire) {
+                    <span class="danger" aria-label="obligatoire">*</span>
+                  }
+                </div>
+                <div class="gs-encre-3 text-xs">{{ champ.aide }}</div>
+              </div>
+              <mat-form-field appearance="outline" subscriptSizing="dynamic">
+                <!-- -1 et non null : mat-select prend null pour « rien de choisi » et laisse la case vide. -->
+                <mat-select
+                  [value]="pris ?? aucune"
+                  (valueChange)="choisirColonne(champ.cle, $event)"
+                  [aria-label]="'Colonne pour ' + champ.libelle"
+                >
+                  <mat-option [value]="aucune">— Aucune —</mat-option>
+                  @for (c of a.colonnes; track c.index) {
+                    <mat-option [value]="c.index">
+                      {{ c.lettre }} · {{ c.libelle }}
+                      @if (c.exemples.length) {
+                        <span class="gs-encre-3">({{ c.exemples.join(', ') }})</span>
+                      }
+                    </mat-option>
+                  }
+                </mat-select>
+              </mat-form-field>
+              @if (pris !== null && enDouble().has(pris)) {
+                <p class="danger m-0 text-xs">Colonne {{ colonne(pris)?.lettre }} déjà choisie pour un autre champ</p>
+              }
+            </div>
+          }
+        </div>
+
+        @if (sansCode()) {
+          <p class="gs-encre-2 mt-4 text-sm">
+            <mat-icon class="align-middle" aria-hidden="true">info</mat-icon>
+            Pas de colonne de code : chaque nouvel article recevra un code ART-00001, ART-00002… Les
+            codes-barres pourront être ajoutés ensuite, en scannant l’article depuis sa fiche.
+          </p>
+        }
+
+        <div class="mt-4 flex flex-wrap items-center gap-3">
+          <button
+            mat-flat-button
+            class="!h-12"
+            [disabled]="!correspondancePrete() || analyse() || envoi() || (r && !r.simulation)"
+            (click)="analyserAvecCesColonnes()"
+          >
+            <mat-icon>fact_check</mat-icon>
+            Vérifier ce qui va entrer
+          </button>
+          @if (manquants().length) {
+            <span class="gs-encre-3 text-sm">À indiquer : {{ manquants().join(', ') }}</span>
+          }
+        </div>
+      }
+    </gs-section>
+  }
+
   @if (r) {
-    <gs-section titre="3. Ce qui va entrer">
+    <gs-section [titre]="(enCorrespondance() ? '4' : '3') + '. Ce qui va entrer'">
       <!-- Trois nombres, gros : c'est la seule question qu'on se pose devant cet ecran. -->
       <div class="compteurs">
         <div>
@@ -122,7 +226,8 @@
         <p class="gs-encre-2 mt-4 text-sm">
           Ces lignes seront importées, mais méritent un coup d’œil.
         </p>
-        <div class="tableau-cadre">
+        <!-- Meme hauteur bornee que les refus : un fichier rejoue en porte une par article. -->
+        <div class="tableau-cadre refus">
           <table class="gs-tableau">
             <thead>
               <tr>

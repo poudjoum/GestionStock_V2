@@ -3,6 +3,8 @@ import { DecimalPipe } from '@angular/common';
 import { HttpClient, HttpContext } from '@angular/common/http';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { MatButtonModule } from '@angular/material/button';
+import { MatFormFieldModule } from '@angular/material/form-field';
+import { MatSelectModule } from '@angular/material/select';
 import { MatIconModule } from '@angular/material/icon';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { MatSnackBar } from '@angular/material/snack-bar';
@@ -28,7 +30,60 @@ interface Cible {
   repere: string;
   chemin: string;
   retour: { lien: string; libelle: string };
+  /** Le serveur sait-il lire un fichier qui ne suit pas le modele, colonne par colonne ? */
+  correspondance?: boolean;
 }
+
+/** Une colonne du fichier depose, telle que le serveur l'a lue. */
+interface ColonneLue {
+  index: number;
+  lettre: string;
+  libelle: string;
+  exemples: string[];
+}
+
+/** Ce que le serveur lit d'un classeur avant tout import. */
+interface ApercuClasseur {
+  feuilles: string[];
+  feuille: number;
+  /** Numerotee comme dans le tableur ; 0 si la feuille est vide. */
+  ligneEntete: number;
+  lignes: number;
+  colonnes: ColonneLue[];
+  proposition: Record<string, number>;
+  conforme: boolean;
+}
+
+/** Champ de l'article -> rang de colonne, ou null quand le fichier ne le porte pas. */
+type Choix = Record<string, number | null>;
+
+interface Champ {
+  cle: string;
+  libelle: string;
+  aide: string;
+  obligatoire?: boolean;
+}
+
+/** Les champs qu'une colonne peut alimenter, du plus utile au plus rare. */
+const CHAMPS: Champ[] = [
+  { cle: 'designation', libelle: 'Désignation', aide: 'Le nom de l’article.', obligatoire: true },
+  { cle: 'prix_ht', libelle: 'Prix de vente', aide: 'Prix unitaire hors taxes.', obligatoire: true },
+  {
+    cle: 'code',
+    libelle: 'Code ou code-barres',
+    aide: 'Sans colonne de code, des codes ART-00001… sont attribués et l’article déjà au catalogue est reconnu à sa désignation.',
+  },
+  { cle: 'categorie', libelle: 'Catégorie', aide: 'Une catégorie inconnue est créée.' },
+  { cle: 'prix_achat_ht', libelle: 'Prix d’achat', aide: 'Ce que l’article vous coûte, par unité.' },
+  {
+    cle: 'stock_initial',
+    libelle: 'Stock actuel',
+    aide: 'La quantité comptée aujourd’hui — le stock physique, pas celui du début du mois.',
+  },
+  { cle: 'seuil_alerte', libelle: 'Stock minimum', aide: 'Sous ce stock, l’article est signalé à racheter.' },
+  { cle: 'unite', libelle: 'Unité', aide: 'pièce, kg, litre, mètre… Vide : à la pièce.' },
+  { cle: 'taux_tva', libelle: 'Taux de TVA', aide: 'En %. Vide : pas de TVA.' },
+];
 
 const CIBLES: Record<CibleImport, Cible> = {
   articles: {
@@ -41,6 +96,7 @@ const CIBLES: Record<CibleImport, Cible> = {
     repere: 'Code',
     chemin: 'articles/import',
     retour: { lien: '/articles', libelle: 'Voir le catalogue' },
+    correspondance: true,
   },
   clients: {
     titre: 'Importer des clients',
@@ -81,7 +137,13 @@ const CIBLES: Record<CibleImport, Cible> = {
  */
 @Component({
   selector: 'app-import-classeur',
-  imports: [DecimalPipe, RouterLink, MatButtonModule, MatIconModule, MatProgressBarModule, EnTetePage, Section, Statut],
+  imports: [
+    DecimalPipe,
+    RouterLink,
+    MatButtonModule,
+    MatFormFieldModule,
+    MatSelectModule,
+    MatIconModule, MatProgressBarModule, EnTetePage, Section, Statut],
   templateUrl: './import-classeur.html',
   styleUrl: './import-classeur.css',
 })
@@ -99,6 +161,43 @@ export class ImportClasseur {
   /** Survol du depot : sans retour visuel, on ne sait pas si lacher ici fera quelque chose. */
   protected readonly survole = signal(false);
 
+  // --- la correspondance des colonnes, pour un fichier qui n'est pas le modele ----------------
+
+  protected readonly champs = CHAMPS;
+  /** La valeur de « — Aucune — » dans les listes de colonnes. */
+  protected readonly aucune = -1;
+  protected readonly apercu = signal<ApercuClasseur | null>(null);
+  protected readonly choix = signal<Choix>({});
+  /** Les lignes ou l'en-tete peut se trouver : les dix du haut, comme le cherche le serveur. */
+  protected readonly lignesPossibles = Array.from({ length: 11 }, (_, i) => i + 1);
+
+  /** Le mode correspondance : un apercu lu et un fichier qui ne suit pas le modele. */
+  protected readonly enCorrespondance = computed(() => {
+    const a = this.apercu();
+    return a !== null && !a.conforme;
+  });
+
+  /** Les colonnes donnees a plus d'un champ : une colonne ne dit qu'une chose. */
+  protected readonly enDouble = computed(() => {
+    const vues = new Map<number, number>();
+    for (const colonne of Object.values(this.choix())) {
+      if (colonne !== null && colonne !== undefined) {
+        vues.set(colonne, (vues.get(colonne) ?? 0) + 1);
+      }
+    }
+    return new Set([...vues].filter(([, n]) => n > 1).map(([colonne]) => colonne));
+  });
+
+  protected readonly manquants = computed(() =>
+    CHAMPS.filter((c) => c.obligatoire && (this.choix()[c.cle] ?? null) === null).map((c) => c.libelle),
+  );
+
+  protected readonly correspondancePrete = computed(
+    () => this.manquants().length === 0 && this.enDouble().size === 0,
+  );
+
+  protected readonly sansCode = computed(() => (this.choix()['code'] ?? null) === null);
+
   protected readonly aEcrire = computed(() => {
     const r = this.rapport();
     return r ? r.creees + r.modifiees : 0;
@@ -110,6 +209,16 @@ export class ImportClasseur {
 
   /** Rien a ecrire : proposer « Importer » serait proposer un geste sans effet. */
   protected readonly rienAEcrire = computed(() => this.rapport() !== null && this.aEcrire() === 0);
+
+  protected colonne(index: number | null | undefined): ColonneLue | undefined {
+    return this.apercu()?.colonnes.find((c) => c.index === index);
+  }
+
+  protected choisirColonne(champ: string, colonne: number): void {
+    this.choix.update((c) => ({ ...c, [champ]: colonne === this.aucune ? null : colonne }));
+    // Le rapport affiche disait ce qu'entrerait l'ancienne correspondance : il ne vaut plus.
+    this.rapport.set(null);
+  }
 
   protected unite(n: number): string {
     return this.cible.unite[n > 1 ? 1 : 0];
@@ -168,9 +277,82 @@ export class ImportClasseur {
     }
     this.fichier.set(choisi);
     this.rapport.set(null);
+    this.apercu.set(null);
+    this.choix.set({});
     this.erreur.set(null);
-    this.analyse.set(true);
+    if (this.cible.correspondance) {
+      this.lire(choisi);
+    } else {
+      this.simuler(choisi);
+    }
+  }
 
+  /**
+   * Lire les colonnes avant tout : un fichier au format du modele part droit a la simulation,
+   * comme avant ; un autre fait d'abord dire quelle colonne porte quoi.
+   */
+  private lire(choisi: File, feuille?: number, ligneEntete?: number): void {
+    this.analyse.set(true);
+    const corps = new FormData();
+    corps.append('fichier', choisi);
+    const params: Record<string, number> = {};
+    if (feuille !== undefined) params['feuille'] = feuille;
+    if (ligneEntete !== undefined) params['ligneEntete'] = ligneEntete;
+
+    this.http
+      .post<ApercuClasseur>(`${API}/${this.cible.chemin}/apercu`, corps, {
+        params,
+        context: new HttpContext().set(DELAI, 180_000),
+      })
+      .subscribe({
+        next: (apercu) => {
+          this.analyse.set(false);
+          this.apercu.set(apercu);
+          if (apercu.conforme && feuille === undefined && ligneEntete === undefined) {
+            this.simuler(choisi);
+            return;
+          }
+          const choix: Choix = {};
+          for (const champ of CHAMPS) {
+            choix[champ.cle] = apercu.proposition[champ.cle] ?? null;
+          }
+          this.choix.set(choix);
+        },
+        error: (echec: unknown) => {
+          this.analyse.set(false);
+          this.erreur.set(messageDErreur(echec, "Ce fichier n'a pas pu être lu."));
+        },
+      });
+  }
+
+  /** Une autre feuille, ou une autre ligne d'en-tete : les colonnes sont relues. */
+  protected changerDeFeuille(feuille: number): void {
+    const choisi = this.fichier();
+    if (choisi) {
+      this.rapport.set(null);
+      this.lire(choisi, feuille);
+    }
+  }
+
+  protected changerDEnTete(ligne: number): void {
+    const choisi = this.fichier();
+    if (choisi) {
+      this.rapport.set(null);
+      this.lire(choisi, this.apercu()?.feuille ?? 0, ligne);
+    }
+  }
+
+  /** La simulation avec les colonnes choisies : c'est elle qui dit ce qui entrera. */
+  protected analyserAvecCesColonnes(): void {
+    const choisi = this.fichier();
+    if (choisi && this.correspondancePrete()) {
+      this.erreur.set(null);
+      this.simuler(choisi);
+    }
+  }
+
+  private simuler(choisi: File): void {
+    this.analyse.set(true);
     this.envoyer(choisi, true).subscribe({
       next: (rapport) => {
         this.analyse.set(false);
@@ -188,6 +370,8 @@ export class ImportClasseur {
   protected recommencer(): void {
     this.fichier.set(null);
     this.rapport.set(null);
+    this.apercu.set(null);
+    this.choix.set({});
     this.erreur.set(null);
   }
 
@@ -216,9 +400,28 @@ export class ImportClasseur {
     });
   }
 
+  /** La correspondance a joindre a l'import ; aucune pour un fichier au format du modele. */
+  private correspondance(): { feuille: number; ligneEntete: number; colonnes: Record<string, number> } | null {
+    const apercu = this.apercu();
+    if (!apercu || apercu.conforme) {
+      return null;
+    }
+    const colonnes: Record<string, number> = {};
+    for (const [champ, colonne] of Object.entries(this.choix())) {
+      if (colonne !== null && colonne !== undefined) {
+        colonnes[champ] = colonne;
+      }
+    }
+    return { feuille: apercu.feuille, ligneEntete: apercu.ligneEntete, colonnes };
+  }
+
   private envoyer(fichier: File, simulation: boolean): Observable<RapportImport> {
     const corps = new FormData();
     corps.append('fichier', fichier);
+    const correspondance = this.correspondance();
+    if (correspondance) {
+      corps.append('correspondance', JSON.stringify(correspondance));
+    }
     return this.http.post<RapportImport>(`${API}/${this.cible.chemin}`, corps, {
       params: { simulation },
       // Dix mille lignes se lisent et s'ecrivent en bien plus de vingt secondes : cet appel pose
