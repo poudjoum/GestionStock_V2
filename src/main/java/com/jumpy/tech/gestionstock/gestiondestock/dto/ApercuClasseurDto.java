@@ -14,6 +14,8 @@ import java.util.Map;
  * @param colonnes     les colonnes de la feuille qui portent un en-tete ou des valeurs
  * @param proposition  champ -> rang de colonne, devine d'apres les en-tetes ; a confirmer
  * @param conforme     vrai si le classeur suit deja le modele : il s'importe sans correspondance
+ * @param derniereLigne la derniere ligne de la feuille, numerotee comme dans le tableur : jusqu'ou
+ *                     l'ecran peut proposer de chercher l'en-tete quand il n'a pas ete trouve
  */
 public record ApercuClasseurDto(
         List<String> feuilles,
@@ -22,7 +24,8 @@ public record ApercuClasseurDto(
         int lignes,
         List<ColonneLueDto> colonnes,
         Map<String, Integer> proposition,
-        boolean conforme) {
+        boolean conforme,
+        int derniereLigne) {
 
     /**
      * Une colonne telle que le commercant la voit dans son tableur.

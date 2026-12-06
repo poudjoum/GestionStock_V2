@@ -374,6 +374,42 @@ class ImportAvecCorrespondanceTest extends AbstractIntegrationTest {
         assertThat(apercu.colonnes()).isNotEmpty();
     }
 
+    @Test
+    void des_lignes_vides_mises_en_forme_en_haut_ne_cachent_pas_l_en_tete() {
+        // Douze lignes creees mais vides (une mise en forme, une bordure), l'en-tete en ligne 13.
+        Workbook classeur = new XSSFWorkbook();
+        Sheet feuille = classeur.createSheet("Stock");
+        for (int i = 0; i < 12; i++) {
+            feuille.createRow(i).createCell(0);
+        }
+        ecrire(feuille.createRow(12), List.of("Désignation", "Prix"));
+        ecrire(feuille.createRow(13), ligne("Savon", 250));
+
+        ApercuClasseurDto apercu = importArticleService.apercu(fichier(classeur), null, null);
+
+        assertThat(apercu.ligneEntete()).isEqualTo(13);
+        assertThat(apercu.derniereLigne()).isEqualTo(14);
+        assertThat(apercu.proposition()).containsEntry("designation", 0).containsEntry("prix_ht", 1);
+    }
+
+    @Test
+    void une_feuille_conditionnements_placee_avant_les_articles_est_signalee() {
+        Workbook classeur = new XSSFWorkbook();
+        Sheet cond = classeur.createSheet("Conditionnements");
+        ecrire(cond.createRow(0), List.of("code_article", "libelle", "contenance", "prix_ht", "code_barres"));
+        ecrire(cond.createRow(1), ligne("CIM50", "Palette de 40", 40, 180000, null));
+        Sheet articles = classeur.createSheet("Articles");
+        ecrire(articles.createRow(0), List.of("Désignation", "Prix"));
+        ecrire(articles.createRow(1), ligne("Ciment 50 kg", 4650));
+
+        RapportImportDto rapport = importArticleService.importer(fichier(classeur), true,
+                new CorrespondanceImportDto(1, 1, Map.of("designation", 0, "prix_ht", 1)));
+
+        assertThat(rapport.creees()).isEqualTo(1);
+        assertThat(rapport.avertissements()).singleElement()
+                .satisfies(a -> assertThat(a.raison()).contains("Feuille Conditionnements ignorée"));
+    }
+
     private static MultipartFile classeur(List<List<Object>> lignes) {
         Workbook classeur = new XSSFWorkbook();
         Sheet feuille = classeur.createSheet("Feuille");

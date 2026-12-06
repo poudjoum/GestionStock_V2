@@ -187,9 +187,8 @@ public class ImportArticleServiceImpl implements ImportArticleService {
 
                 // Un modele dont on a retouche un en-tete arrive ici avec sa feuille
                 // Conditionnements : la laisser de cote sans le dire ferait perdre les cartons.
-                Sheet conditionnements = feuilleConditionnements(classeur);
-                if (conditionnements == null || conditionnements == feuille
-                        || sansDonnees(conditionnements, calcul)) {
+                Sheet conditionnements = feuilleConditionnements(classeur, feuille);
+                if (conditionnements == null || sansDonnees(conditionnements, calcul)) {
                     return articles;
                 }
                 // Lue si elle peut l'etre ; sinon dite, et jamais bloquante : les articles, justes,
@@ -219,7 +218,7 @@ public class ImportArticleServiceImpl implements ImportArticleService {
             RapportImportDto articles = parcourir(feuille, entete.getRowNum() + 1, calcul, entreprise, simulation,
                     colonnes, null, importes);
 
-            Sheet conditionnements = feuilleConditionnements(classeur);
+            Sheet conditionnements = feuilleConditionnements(classeur, feuille);
             if (conditionnements == null) {
                 return articles;
             }
@@ -622,7 +621,7 @@ public class ImportArticleServiceImpl implements ImportArticleService {
                     : enTeteProbable(feuille, calcul);
             if (entete == null) {
                 return new ApercuClasseurDto(feuilles, rang, ligneEntete == null ? 0 : ligneEntete, 0,
-                        List.of(), Map.of(), conforme);
+                        List.of(), Map.of(), conforme, derniereLigne(feuille));
             }
 
             // Une colonne remplie sans titre, a droite du dernier en-tete, reste une colonne : sans
@@ -674,7 +673,7 @@ public class ImportArticleServiceImpl implements ImportArticleService {
             }
 
             return new ApercuClasseurDto(feuilles, rang, entete.getRowNum() + 1, lignes,
-                    List.copyOf(colonnes), proposition(cles), conforme);
+                    List.copyOf(colonnes), proposition(cles), conforme, derniereLigne(feuille));
 
         } catch (IOException | RuntimeException echec) {
             if (echec instanceof InvalidEntityException connue) {
@@ -699,6 +698,11 @@ public class ImportArticleServiceImpl implements ImportArticleService {
         return texte(cellule, calcul);
     }
 
+    /** La derniere ligne de la feuille, numerotee comme dans le tableur ; 0 pour une feuille vide. */
+    private static int derniereLigne(Sheet feuille) {
+        return feuille.getPhysicalNumberOfRows() == 0 ? 0 : feuille.getLastRowNum() + 1;
+    }
+
     /** Le classeur suit-il deja le modele ? C'est le test que fait l'import sans correspondance. */
     private boolean conforme(Sheet premiere, FormulaEvaluator calcul) {
         Row entete = EnTeteDeClasseur.trouver(premiere, cellule -> texte(cellule, calcul), COLONNES.get(0));
@@ -714,7 +718,7 @@ public class ImportArticleServiceImpl implements ImportArticleService {
     }
 
     /**
-     * La ligne d'en-tete la plus probable, parmi les dix du haut.
+     * La ligne d'en-tete la plus probable, parmi les onze premieres lignes non vides.
      *
      * Chaque ligne recoit un score : +1 par texte, -1 par nombre — un nombre saisi en texte
      * (« 1 500 », « 10/11/2026 ») compte comme nombre —, et +2 par libelle qu'on sait lire comme
@@ -737,8 +741,11 @@ public class ImportArticleServiceImpl implements ImportArticleService {
         int meilleurScore = 0;
         Row plusRemplie = null;
         int plusDeCellules = 0;
-        int premiere = feuille.getFirstRowNum();
-        for (int index = premiere; index <= Math.min(feuille.getLastRowNum(), premiere + LIGNES_D_EN_TETE); index++) {
+        // Les lignes vides ne comptent pas parmi les dix : des lignes seulement mises en forme en
+        // haut de feuille ne doivent pas repousser l'en-tete hors d'atteinte.
+        int examinees = 0;
+        for (int index = feuille.getFirstRowNum(); index <= feuille.getLastRowNum()
+                && examinees <= LIGNES_D_EN_TETE; index++) {
             Row ligne = feuille.getRow(index);
             if (ligne == null) {
                 continue;
@@ -758,6 +765,10 @@ public class ImportArticleServiceImpl implements ImportArticleService {
                     score += libellesConnus.contains(EnTeteDeClasseur.cle(valeur)) ? 3 : 1;
                 }
             }
+            if (remplies == 0) {
+                continue;
+            }
+            examinees++;
             if (score > meilleurScore) {
                 meilleurScore = score;
                 meilleure = ligne;
@@ -975,9 +986,15 @@ public class ImportArticleServiceImpl implements ImportArticleService {
 
     // --- la feuille des conditionnements ------------------------------------------------------
 
-    private Sheet feuilleConditionnements(Workbook classeur) {
-        for (int i = 1; i < classeur.getNumberOfSheets(); i++) {
-            if (FEUILLE_CONDITIONNEMENTS.equals(EnTeteDeClasseur.cle(classeur.getSheetName(i)))) {
+    /**
+     * La feuille Conditionnements, cherchee partout sauf dans celle des articles : avec le modele,
+     * les articles sont en premiere feuille ; avec une correspondance, ils peuvent etre n'importe ou,
+     * et les conditionnements avant eux.
+     */
+    private Sheet feuilleConditionnements(Workbook classeur, Sheet articles) {
+        for (int i = 0; i < classeur.getNumberOfSheets(); i++) {
+            if (classeur.getSheetAt(i) != articles
+                    && FEUILLE_CONDITIONNEMENTS.equals(EnTeteDeClasseur.cle(classeur.getSheetName(i)))) {
                 return classeur.getSheetAt(i);
             }
         }

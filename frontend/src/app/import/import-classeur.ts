@@ -52,6 +52,8 @@ interface ApercuClasseur {
   colonnes: ColonneLue[];
   proposition: Record<string, number>;
   conforme: boolean;
+  /** La derniere ligne de la feuille : jusqu'ou chercher l'en-tete quand il n'a pas ete trouve. */
+  derniereLigne: number;
 }
 
 /** Champ de l'article -> rang de colonne, ou null quand le fichier ne le porte pas. */
@@ -169,6 +171,11 @@ export class ImportClasseur {
   protected readonly apercu = signal<ApercuClasseur | null>(null);
   protected readonly choix = signal<Choix>({});
   /**
+   * Les champs que le gerant a regles lui-meme, « — Aucune — » compris. Changer de ligne
+   * d'en-tetes les respecte : seuls les autres prennent la nouvelle proposition.
+   */
+  private readonly regles = new Set<string>();
+  /**
    * La feuille et la ligne d'en-tete que montrent les listes. A part de l'apercu : si la relecture
    * echoue, elles reviennent a celles de l'apercu en vigueur — sans quoi la liste afficherait une
    * ligne et l'import en enverrait une autre.
@@ -181,7 +188,12 @@ export class ImportClasseur {
    * le serveur a retenue pour qu'elle figure toujours dans la liste.
    */
   protected readonly lignesPossibles = computed(() => {
-    const max = Math.max(11, (this.apercu()?.ligneEntete ?? 0) + 10);
+    const a = this.apercu();
+    // Sans en-tete trouve, toute la feuille — dans la limite du raisonnable : un en-tete n'est pas
+    // en ligne 500.
+    const max = a?.ligneEntete === 0
+      ? Math.min(Math.max(a.derniereLigne, 1), 200)
+      : Math.max(11, (a?.ligneEntete ?? 0) + 10);
     return Array.from({ length: max }, (_, i) => i + 1);
   });
 
@@ -250,6 +262,7 @@ export class ImportClasseur {
       return;
     }
     this.choix.update((c) => ({ ...c, [champ]: colonne === this.aucune ? null : colonne }));
+    this.regles.add(champ);
     // Le rapport affiche disait ce qu'entrerait l'ancienne correspondance : il ne vaut plus. (Les
     // listes etant bloquees pendant une verification, aucune n'est en cours ici.)
     this.rapport.set(null);
@@ -291,7 +304,16 @@ export class ImportClasseur {
   }
 
   protected surSurvol(evenement: DragEvent): void {
+    // Toujours empecher le comportement par defaut : sinon le navigateur ouvrirait le fichier
+    // lache, et quitterait la page en plein import.
     evenement.preventDefault();
+    if (this.envoi()) {
+      // Le curseur « interdit », et le depot n'a pas lieu : le refus se voit avant de lacher.
+      if (evenement.dataTransfer) {
+        evenement.dataTransfer.dropEffect = 'none';
+      }
+      return;
+    }
     this.survole.set(true);
   }
 
@@ -307,11 +329,18 @@ export class ImportClasseur {
 
   /** Un fichier choisi est aussitot analyse : demander un second clic pour « voir » n'apporte rien. */
   private deposer(choisi: File | null): void {
-    // Pendant un import, le fichier en cours reste celui de l'ecran : son resultat doit s'afficher
-    // sur lui, et non sur un fichier depose entre-temps.
-    if (!choisi || this.envoi()) {
+    if (!choisi) {
       return;
     }
+    // Pendant un import, le fichier en cours reste celui de l'ecran : son resultat doit s'afficher
+    // sur lui, et non sur un fichier depose entre-temps. Le dire, plutot qu'ignorer en silence.
+    if (this.envoi()) {
+      this.snack.open('Import en cours : attendez qu’il se termine pour déposer un autre fichier.', 'Fermer', {
+        duration: 5000,
+      });
+      return;
+    }
+    this.regles.clear();
     this.demande++;
     this.fichier.set(choisi);
     this.rapport.set(null);
@@ -357,23 +386,36 @@ export class ImportClasseur {
             this.simuler(choisi);
             return;
           }
-          // Deplacer la ligne d'en-tete ne change pas ce que contiennent les colonnes : les choix
-          // faits a la main restent — le prix en N, que rien ne pouvait deviner —, et seuls les
-          // champs encore vides prennent la proposition.
+          // Deplacer la ligne d'en-tete ne change pas ce que contiennent les colonnes : les champs
+          // regles a la main restent — le prix en N, que rien ne pouvait deviner, ou une
+          // categorie ecartee —, et seuls les autres prennent la proposition. Changer de feuille,
+          // en revanche, repart de la proposition.
           const anciens = this.choix();
           // Une ligne choisie par megarde, vide ou sous les donnees, n'a aucune colonne : les
           // choix restent tels quels, et reviennent intacts avec la bonne ligne.
           if (garderLesChoix && apercu.colonnes.length === 0) {
             return;
           }
+          if (!garderLesChoix) {
+            this.regles.clear();
+          }
           const presentes = new Set(apercu.colonnes.map((c) => c.index));
           const choix: Choix = {};
+          // D'abord les champs regles a la main, tels quels — un « Aucune » reste « Aucune » —,
+          // sauf une colonne qui n'existe plus sous la nouvelle ligne.
           for (const champ of CHAMPS) {
-            const ancien = anciens[champ.cle] ?? null;
-            choix[champ.cle] =
-              garderLesChoix && ancien !== null && presentes.has(ancien)
-                ? ancien
-                : (apercu.proposition[champ.cle] ?? null);
+            if (this.regles.has(champ.cle)) {
+              const ancien = anciens[champ.cle] ?? null;
+              choix[champ.cle] = ancien !== null && presentes.has(ancien) ? ancien : null;
+            }
+          }
+          // Puis la proposition pour les autres, sans reprendre une colonne deja donnee a la main.
+          const prises = new Set(Object.values(choix).filter((c): c is number => c !== null));
+          for (const champ of CHAMPS) {
+            if (!this.regles.has(champ.cle)) {
+              const propose = apercu.proposition[champ.cle] ?? null;
+              choix[champ.cle] = propose !== null && !prises.has(propose) ? propose : null;
+            }
           }
           this.choix.set(choix);
         },
@@ -446,6 +488,7 @@ export class ImportClasseur {
   }
 
   protected recommencer(): void {
+    this.regles.clear();
     this.demande++;
     this.analyse.set(false);
     this.fichier.set(null);
