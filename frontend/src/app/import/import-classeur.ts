@@ -217,6 +217,16 @@ export class ImportClasseur {
     () => this.manquants().length === 0 && this.enDouble().size === 0,
   );
 
+  /**
+   * L'import est fait : la correspondance est figee. La retoucher effacerait le constat et
+   * rouvrirait « Importer » sur le meme fichier — un second ecrit, avec d'autres colonnes, par
+   * megarde. Pour recommencer, on passe par « Importer un autre fichier ».
+   */
+  protected readonly importe = computed(() => this.rapport()?.simulation === false);
+
+  /** Les listes de la correspondance ne bougent ni pendant un echange avec le serveur, ni apres l'import. */
+  protected readonly correspondanceFigee = computed(() => this.analyse() || this.envoi() || this.importe());
+
   protected readonly sansCode = computed(() => (this.choix()['code'] ?? null) === null);
 
   protected readonly aEcrire = computed(() => {
@@ -236,6 +246,9 @@ export class ImportClasseur {
   }
 
   protected choisirColonne(champ: string, colonne: number): void {
+    if (this.correspondanceFigee()) {
+      return;
+    }
     this.choix.update((c) => ({ ...c, [champ]: colonne === this.aucune ? null : colonne }));
     // Le rapport affiche disait ce qu'entrerait l'ancienne correspondance : il ne vaut plus, pas
     // plus que celui d'une verification encore en cours.
@@ -376,7 +389,7 @@ export class ImportClasseur {
   /** Une autre feuille, ou une autre ligne d'en-tete : les colonnes sont relues. */
   protected changerDeFeuille(feuille: number): void {
     const choisi = this.fichier();
-    if (choisi) {
+    if (choisi && !this.correspondanceFigee()) {
       this.feuilleAffichee.set(feuille);
       this.rapport.set(null);
       this.lire(choisi, feuille);
@@ -385,7 +398,7 @@ export class ImportClasseur {
 
   protected changerDEnTete(ligne: number): void {
     const choisi = this.fichier();
-    if (choisi) {
+    if (choisi && !this.correspondanceFigee()) {
       this.ligneAffichee.set(ligne);
       this.rapport.set(null);
       this.lire(choisi, this.apercu()?.feuille ?? 0, ligne, true);

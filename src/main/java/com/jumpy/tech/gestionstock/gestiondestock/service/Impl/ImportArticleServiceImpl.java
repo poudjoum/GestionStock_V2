@@ -314,10 +314,14 @@ public class ImportArticleServiceImpl implements ImportArticleService {
 
             // Sans colonne de code, la designation en tient lieu : le code est celui de l'article
             // deja au catalogue sous ce nom, ou un nouveau. Le meme fichier rejoue retrouve donc
-            // les memes codes, et la simulation annonce ceux que l'ecriture posera.
+            // les memes codes, et la simulation annonce ceux que l'ecriture posera. Un article
+            // nouveau ne recoit le sien qu'une fois sa ligne acceptee : une ligne refusee, puis
+            // corrigee, prend alors le code que le premier rapport n'avait annonce a personne.
+            String designationLue = codes == null ? null : texte(cellule(ligne, colonnes.designation()), calcul);
             String code = codes == null
                     ? texte(cellule(ligne, colonnes.code()), calcul)
-                    : codes.pour(texte(cellule(ligne, colonnes.designation()), calcul));
+                    : codes.provisoire(designationLue);
+            String codeAffiche = codes != null && codes.estProvisoire(code) ? "" : code;
             String refus = raisonDeRefus(ligne, calcul, code, dejaVus, numero, colonnes, codes != null);
             if (refus == null && codes != null && codes.ambigu(texte(cellule(ligne, colonnes.designation()), calcul))) {
                 // Deux articles du catalogue repondent a ce nom : mettre a jour l'un plutot que
@@ -350,20 +354,23 @@ public class ImportArticleServiceImpl implements ImportArticleService {
                 }
             }
             if (refus != null) {
-                refusees.add(new LigneRefuseeDto(numero, code.isEmpty() ? null : code, refus));
+                refusees.add(new LigneRefuseeDto(numero, codeAffiche.isEmpty() ? null : codeAffiche, refus));
                 continue;
             }
 
-            Optional<Article> existant =
-                    articleRepository.findArticleByCodeArticleAndIdEntreprise(code, entreprise);
+            Optional<Article> existant = codes != null && codes.estProvisoire(code) ? Optional.empty()
+                    : articleRepository.findArticleByCodeArticleAndIdEntreprise(code, entreprise);
             // Sans unite dans le fichier, celle de l'article reste : un reimport ne remet pas le
             // riz a la piece.
             UniteMesure retenue = unite != null ? unite
                     : existant.map(Article::getUniteBase).orElse(UniteMesure.PIECE);
             if (stock != null && !retenue.isFractionnable() && stock.stripTrailingZeros().scale() > 0) {
-                refusees.add(new LigneRefuseeDto(numero, code,
+                refusees.add(new LigneRefuseeDto(numero, codeAffiche.isEmpty() ? null : codeAffiche,
                         "L'article se compte à la pièce : le stock initial est un nombre entier"));
                 continue;
+            }
+            if (codes != null && codes.estProvisoire(code)) {
+                code = codes.attribuer(designationLue);
             }
             dejaVus.put(code, numero);
             importes.put(code, retenue);
@@ -838,6 +845,8 @@ public class ImportArticleServiceImpl implements ImportArticleService {
     private final class CodesAttribues {
 
         private static final String PREFIXE = "ART-";
+        /** Un caractere qu'aucun code saisi ne porte : le repere provisoire ne se confond avec rien. */
+        private static final String PROVISOIRE = "\u0000";
         private final Map<String, String> parDesignation = new HashMap<>();
         /** Les designations que portent plusieurs articles du catalogue. */
         private final Set<String> ambigues = new java.util.HashSet<>();
@@ -867,12 +876,27 @@ public class ImportArticleServiceImpl implements ImportArticleService {
             return ambigues.contains(cleDeDesignation(designation));
         }
 
-        /** Le code de cet article ; vide si la designation l'est. */
-        String pour(String designation) {
+        /**
+         * Le code connu de cet article — au catalogue, ou deja attribue plus haut dans le fichier —,
+         * sinon un repere provisoire tire de sa designation, qui sert a reconnaitre une seconde
+         * ligne du meme article ; vide si la designation l'est.
+         */
+        String provisoire(String designation) {
             String cle = cleDeDesignation(designation);
             if (cle.isEmpty()) {
                 return "";
             }
+            String connu = parDesignation.get(cle);
+            return connu != null ? connu : PROVISOIRE + cle;
+        }
+
+        boolean estProvisoire(String code) {
+            return code.startsWith(PROVISOIRE);
+        }
+
+        /** Le code d'un article nouveau, attribue une fois sa ligne acceptee. */
+        String attribuer(String designation) {
+            String cle = cleDeDesignation(designation);
             return parDesignation.computeIfAbsent(cle, nouvelle -> {
                 String code;
                 do {

@@ -241,6 +241,22 @@ class ImportAvecCorrespondanceTest extends AbstractIntegrationTest {
                 .satisfies(r -> assertThat(r.raison()).contains("Plusieurs articles du catalogue"));
     }
 
+    @Test
+    void une_ligne_refusee_ne_consomme_pas_de_code() {
+        // La ligne 4 n'a pas de prix : refusee. La ligne 5 prend donc ART-00001, et la ligne 4,
+        // corrigee, prendra le suivant — aucun code annonce n'est perdu ni renumerote.
+        RapportImportDto rapport = importArticleService.importer(fiche(
+                ligne(null, "PAINS MIE", "Autre", 2, 4, 400, null),
+                ligne(null, "RAISIN SEC", "Épicerie", 5, 14, 250, 300)), false,
+                new CorrespondanceImportDto(0, 3, COLONNES));
+
+        assertThat(rapport.refusees()).singleElement().satisfies(r -> {
+            assertThat(r.ligne()).isEqualTo(4);
+            assertThat(r.code()).isNull();
+        });
+        assertThat(articleService.findByCodeArticle("ART-00001").getDesignation()).isEqualTo("RAISIN SEC");
+    }
+
     private static MultipartFile classeur(List<List<Object>> lignes) {
         Workbook classeur = new XSSFWorkbook();
         Sheet feuille = classeur.createSheet("Feuille");
