@@ -714,19 +714,29 @@ public class ImportArticleServiceImpl implements ImportArticleService {
     }
 
     /**
-     * La ligne d'en-tete la plus probable : parmi les dix du haut, celle dont les cellules de texte
-     * l'emportent le plus sur les cellules de nombres, la plus haute a egalite. Un bandeau de titre
-     * fusionne n'a qu'un texte, l'en-tete en a un par colonne et aucun nombre. Une ligne de
-     * donnees peut avoir plus de cellules remplies — une colonne sans titre, la date souvent — et
-     * meme plus de textes — code, designation, categorie, unite —, mais ses prix et ses quantites
-     * sont des nombres, qui la font reculer.
+     * La ligne d'en-tete la plus probable, parmi les dix du haut.
+     *
+     * Chaque ligne recoit un score : +1 par texte, -1 par nombre — un nombre saisi en texte
+     * (« 1 500 », « 10/11/2026 ») compte comme nombre —, et +2 par libelle qu'on sait lire comme
+     * un champ (« Désignation », « Prix d'achat », « Stock minimum »…). Un bandeau de titre n'a
+     * qu'un texte ; une ligne de donnees a ses prix et ses quantites, qui la font reculer ; l'en-tete
+     * a ses titres, et les titres connus le distinguent meme quand certains sont chiffres
+     * (contenances, annees). Le meilleur score l'emporte, le plus haut a egalite.
+     *
+     * Si aucune ligne n'a un score positif, on n'a rien reconnu : la ligne la plus remplie, comme
+     * avant, plutot qu'un apercu sans colonnes. L'ecran la fait de toute facon confirmer.
      */
     private Row enTeteProbable(Sheet feuille, FormulaEvaluator calcul) {
         if (feuille.getPhysicalNumberOfRows() == 0) {
             return null;
         }
+        Set<String> libellesConnus = new java.util.HashSet<>();
+        SYNONYMES.values().forEach(libellesConnus::addAll);
+
         Row meilleure = null;
-        int plein = 0;
+        int meilleurScore = 0;
+        Row plusRemplie = null;
+        int plusDeCellules = 0;
         int premiere = feuille.getFirstRowNum();
         for (int index = premiere; index <= Math.min(feuille.getLastRowNum(), premiere + LIGNES_D_EN_TETE); index++) {
             Row ligne = feuille.getRow(index);
@@ -734,20 +744,37 @@ public class ImportArticleServiceImpl implements ImportArticleService {
                 continue;
             }
             int score = 0;
+            int remplies = 0;
             for (int c = 0; c < Math.max(ligne.getLastCellNum(), 0); c++) {
                 Cell cellule = ligne.getCell(c);
-                if (estDuTexte(cellule, calcul)) {
-                    score++;
-                } else if (estUnNombre(cellule, calcul)) {
+                String valeur = texte(cellule, calcul);
+                if (valeur.isEmpty()) {
+                    continue;
+                }
+                remplies++;
+                if (estUnNombre(cellule, calcul) || seLitCommeUnNombre(valeur)) {
                     score--;
+                } else {
+                    score += libellesConnus.contains(EnTeteDeClasseur.cle(valeur)) ? 3 : 1;
                 }
             }
-            if (score > plein) {
-                plein = score;
+            if (score > meilleurScore) {
+                meilleurScore = score;
                 meilleure = ligne;
             }
+            if (remplies > plusDeCellules) {
+                plusDeCellules = remplies;
+                plusRemplie = ligne;
+            }
         }
-        return meilleure;
+        return meilleure != null ? meilleure : plusRemplie;
+    }
+
+    /** « 1 500,50 », « -3 », « 10/11/2026 » : ce qu'un tableur laisse en texte et qui est un nombre ou une date. */
+    private static boolean seLitCommeUnNombre(String valeur) {
+        String brut = valeur.replace(" ", "").replace("\u00A0", "").replace("\u202F", "");
+        return brut.matches("[-+]?\\d+([.,]\\d+)?%?")
+                || brut.matches("\\d{1,4}[/.-]\\d{1,2}[/.-]\\d{1,4}");
     }
 
     private boolean estUnNombre(Cell cellule, FormulaEvaluator calcul) {
@@ -758,16 +785,6 @@ public class ImportArticleServiceImpl implements ImportArticleService {
                 ? calcul.evaluateFormulaCell(cellule)
                 : cellule.getCellType();
         return type == CellType.NUMERIC;
-    }
-
-    private boolean estDuTexte(Cell cellule, FormulaEvaluator calcul) {
-        if (cellule == null) {
-            return false;
-        }
-        CellType type = cellule.getCellType() == CellType.FORMULA
-                ? calcul.evaluateFormulaCell(cellule)
-                : cellule.getCellType();
-        return type == CellType.STRING && !cellule.getStringCellValue().isBlank();
     }
 
     /**

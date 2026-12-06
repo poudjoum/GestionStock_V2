@@ -250,10 +250,8 @@ export class ImportClasseur {
       return;
     }
     this.choix.update((c) => ({ ...c, [champ]: colonne === this.aucune ? null : colonne }));
-    // Le rapport affiche disait ce qu'entrerait l'ancienne correspondance : il ne vaut plus, pas
-    // plus que celui d'une verification encore en cours.
-    this.demande++;
-    this.analyse.set(false);
+    // Le rapport affiche disait ce qu'entrerait l'ancienne correspondance : il ne vaut plus. (Les
+    // listes etant bloquees pendant une verification, aucune n'est en cours ici.)
     this.rapport.set(null);
   }
 
@@ -363,6 +361,11 @@ export class ImportClasseur {
           // faits a la main restent — le prix en N, que rien ne pouvait deviner —, et seuls les
           // champs encore vides prennent la proposition.
           const anciens = this.choix();
+          // Une ligne choisie par megarde, vide ou sous les donnees, n'a aucune colonne : les
+          // choix restent tels quels, et reviennent intacts avec la bonne ligne.
+          if (garderLesChoix && apercu.colonnes.length === 0) {
+            return;
+          }
           const presentes = new Set(apercu.colonnes.map((c) => c.index));
           const choix: Choix = {};
           for (const champ of CHAMPS) {

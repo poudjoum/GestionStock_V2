@@ -89,7 +89,12 @@
         }
         <mat-form-field appearance="outline" subscriptSizing="dynamic">
           <mat-label>Ligne des en-têtes</mat-label>
-          <mat-select [value]="ligneAffichee()" (valueChange)="changerDEnTete($event)" [disabled]="correspondanceFigee()">
+          <mat-select
+            [value]="ligneAffichee()"
+            (valueChange)="changerDEnTete($event)"
+            [disabled]="correspondanceFigee()"
+            placeholder="À choisir"
+          >
             @for (n of lignesPossibles(); track n) {
               <mat-option [value]="n">Ligne {{ n }}</mat-option>
             }
@@ -100,7 +105,11 @@
 
       @if (!a.colonnes.length) {
         <p class="gs-encre-3 mt-4 text-sm">
-          Rien à lire ici : choisissez une autre feuille ou une autre ligne d’en-têtes.
+          @if (a.ligneEntete === 0) {
+            Aucune ligne d’en-têtes trouvée sur cette feuille : choisissez-la dans la liste, ou une autre feuille.
+          } @else {
+            Rien à lire ici : choisissez une autre feuille ou une autre ligne d’en-têtes.
+          }
         </p>
       } @else {
         <div class="correspondance">

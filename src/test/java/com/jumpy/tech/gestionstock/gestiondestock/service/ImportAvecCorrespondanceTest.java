@@ -333,6 +333,47 @@ class ImportAvecCorrespondanceTest extends AbstractIntegrationTest {
         assertThat(apercu.lignes()).isEqualTo(2);
     }
 
+    @Test
+    void des_nombres_saisis_en_texte_ne_font_pas_passer_une_ligne_de_donnees_pour_l_en_tete() {
+        // Tout est du texte, y compris la date et le prix : un tableur l'a laisse ainsi.
+        MultipartFile fiche = classeur(List.of(
+                Arrays.asList(null, "Désignation", "Catégorie", "Prix"),
+                List.of("10/11/2026", "PAINS MIE", "Autre", "1 500"),
+                List.of("11/11/2026", "RAISIN SEC", "Épicerie", "300")));
+
+        ApercuClasseurDto apercu = importArticleService.apercu(fiche, null, null);
+
+        assertThat(apercu.ligneEntete()).isEqualTo(1);
+        assertThat(apercu.lignes()).isEqualTo(2);
+    }
+
+    @Test
+    void un_en_tete_aux_titres_chiffres_est_quand_meme_trouve() {
+        // Les contenances en titres de colonnes : autant de nombres que de textes dans l'en-tete.
+        MultipartFile fiche = classeur(List.of(
+                List.of("Désignation", "Prix", 50, 100),
+                ligne("Huile", 1200, 3, 4),
+                ligne("Lait", 900, 5, 6)));
+
+        ApercuClasseurDto apercu = importArticleService.apercu(fiche, null, null);
+
+        assertThat(apercu.ligneEntete()).isEqualTo(1);
+        assertThat(apercu.colonnes()).hasSize(4);
+    }
+
+    @Test
+    void sans_aucune_ligne_reconnue_la_plus_remplie_est_proposee() {
+        // Que des nombres : aucun en-tete a reconnaitre. L'apercu ne reste pas vide pour autant.
+        MultipartFile fiche = classeur(List.of(
+                ligne(1, 2),
+                ligne(3, 4, 5)));
+
+        ApercuClasseurDto apercu = importArticleService.apercu(fiche, null, null);
+
+        assertThat(apercu.ligneEntete()).isEqualTo(2);
+        assertThat(apercu.colonnes()).isNotEmpty();
+    }
+
     private static MultipartFile classeur(List<List<Object>> lignes) {
         Workbook classeur = new XSSFWorkbook();
         Sheet feuille = classeur.createSheet("Feuille");
