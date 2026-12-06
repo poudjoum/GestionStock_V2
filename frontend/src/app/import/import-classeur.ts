@@ -309,7 +309,9 @@ export class ImportClasseur {
 
   /** Un fichier choisi est aussitot analyse : demander un second clic pour « voir » n'apporte rien. */
   private deposer(choisi: File | null): void {
-    if (!choisi) {
+    // Pendant un import, le fichier en cours reste celui de l'ecran : son resultat doit s'afficher
+    // sur lui, et non sur un fichier depose entre-temps.
+    if (!choisi || this.envoi()) {
       return;
     }
     this.demande++;
@@ -417,6 +419,9 @@ export class ImportClasseur {
   private simuler(choisi: File): void {
     const numero = ++this.demande;
     this.analyse.set(true);
+    // Le rapport affiche ne vaut plus des qu'une nouvelle verification part : le laisser, ce
+    // serait laisser « Importer » sous les doigts pendant qu'on verifie autre chose.
+    this.rapport.set(null);
     this.envoyer(choisi, true).subscribe({
       next: (rapport) => {
         if (numero !== this.demande) {
@@ -451,15 +456,22 @@ export class ImportClasseur {
 
   protected importer(): void {
     const choisi = this.fichier();
-    if (!choisi || this.envoi() || this.rienAEcrire()) {
+    const verifie = this.rapport();
+    // Importer suppose un rapport de simulation a l'ecran, et rien en cours : c'est ce rapport
+    // que le gerant a lu, et c'est lui que l'import doit confirmer.
+    if (!choisi || !verifie?.simulation || this.envoi() || this.analyse() || this.rienAEcrire()) {
       return;
     }
+    const numero = ++this.demande;
     this.envoi.set(true);
     this.erreur.set(null);
 
     this.envoyer(choisi, false).subscribe({
       next: (rapport) => {
         this.envoi.set(false);
+        if (numero !== this.demande) {
+          return;
+        }
         this.rapport.set(rapport);
         this.snack.open(`${rapport.creees} créé(s), ${rapport.modifiees} mis à jour.`, 'Fermer', {
           duration: 6000,
@@ -467,6 +479,9 @@ export class ImportClasseur {
       },
       error: (echec: unknown) => {
         this.envoi.set(false);
+        if (numero !== this.demande) {
+          return;
+        }
         this.erreur.set(messageDErreur(echec, "L'import n'a pas pu être effectué."));
       },
     });

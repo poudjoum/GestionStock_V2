@@ -37,7 +37,8 @@
   <gs-section titre="2. Votre fichier">
     <label
       class="depot"
-      [class.depot--survole]="survole()"
+      [class.depot--survole]="survole() && !envoi()"
+      [class.depot--inactif]="envoi()"
       (dragover)="surSurvol($event)"
       (dragleave)="surSortie()"
       (drop)="surDepot($event)"
@@ -54,6 +55,7 @@
         type="file"
         class="hidden"
         accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+        [disabled]="envoi()"
         (change)="choisir($event)"
       />
     </label>
@@ -211,9 +213,9 @@
               </tr>
             </thead>
             <tbody>
-              @for (refus of refusees(); track refus.ligne) {
+              @for (refus of refusees(); track $index) {
                 <tr>
-                  <td class="nombre">{{ refus.ligne }}</td>
+                  <td class="nombre">{{ refus.ligne || '—' }}</td>
                   <td class="break-all">{{ refus.code ?? '—' }}</td>
                   <td>{{ refus.raison }}</td>
                 </tr>
@@ -240,7 +242,8 @@
             <tbody>
               @for (avertissement of avertissements(); track $index) {
                 <tr>
-                  <td class="nombre">{{ avertissement.ligne }}</td>
+                  <!-- 0 : un message sur une feuille entiere, pas sur une ligne. -->
+                  <td class="nombre">{{ avertissement.ligne || '—' }}</td>
                   <td class="break-all">{{ avertissement.code ?? '—' }}</td>
                   <td>{{ avertissement.raison }}</td>
                 </tr>
@@ -256,7 +259,7 @@
 
       <div class="mt-4 flex flex-wrap items-center gap-3">
         @if (r.simulation) {
-          <button mat-flat-button class="!h-12" [disabled]="envoi() || rienAEcrire()" (click)="importer()">
+          <button mat-flat-button class="!h-12" [disabled]="envoi() || analyse() || rienAEcrire()" (click)="importer()">
             <mat-icon>check</mat-icon>
             {{ envoi() ? 'Import en cours…' : 'Importer ' + aEcrire() + ' ' + unite(aEcrire()) }}
           </button>

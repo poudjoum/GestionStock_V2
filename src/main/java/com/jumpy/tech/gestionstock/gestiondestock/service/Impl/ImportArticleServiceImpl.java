@@ -189,21 +189,24 @@ public class ImportArticleServiceImpl implements ImportArticleService {
                 // Conditionnements : la laisser de cote sans le dire ferait perdre les cartons.
                 Sheet conditionnements = feuilleConditionnements(classeur);
                 if (conditionnements == null || conditionnements == feuille
-                        || feuilleVide(conditionnements, calcul)) {
+                        || sansDonnees(conditionnements, calcul)) {
                     return articles;
                 }
-                if (codes == null) {
+                // Lue si elle peut l'etre ; sinon dite, et jamais bloquante : les articles, justes,
+                // entrent quand meme. Refuser tout le fichier pour la seconde feuille d'un classeur
+                // qui n'a pas suivi le modele serait punir le cas que cet ecran doit accueillir.
+                String probleme = codes != null
+                        ? "sans colonne de code, ses lignes ne peuvent pas désigner les articles. "
+                                + "Indiquez la colonne du code pour l'importer"
+                        : !conditionnementsAuModele(conditionnements, calcul)
+                                ? "ses colonnes ne sont pas celles du modèle (" + String.join(", ", COLONNES_CONDITIONNEMENTS)
+                                        + "). Corrigez-les pour importer les conditionnements"
+                                : null;
+                if (probleme == null) {
                     return parcourirConditionnements(conditionnements, calcul, entreprise, simulation, importes, articles);
                 }
-                // Ses lignes designent les articles par leur code : avec des codes generes, elles
-                // ne designent plus rien. Le dire plutot que de rattacher au hasard.
-                List<LigneRefuseeDto> avertissements = new ArrayList<>(articles.avertissements());
-                avertissements.add(new LigneRefuseeDto(1, null, "Feuille Conditionnements ignorée : sans colonne "
-                        + "de code, ses lignes ne peuvent pas désigner les articles. Indiquez la colonne du code "
-                        + "pour l'importer"));
-                return new RapportImportDto(articles.simulation(), articles.lues(), articles.creees(),
-                        articles.modifiees(), articles.refusees(), 0, articles.stocksInitiaux(),
-                        List.copyOf(avertissements));
+                // Ligne 0 : le message porte sur une feuille, pas sur une ligne de la feuille des articles.
+                return articles.avecAvertissement(new LigneRefuseeDto(0, null, "Feuille Conditionnements ignorée : " + probleme));
             }
 
             Sheet feuille = classeur.getSheetAt(0);
@@ -321,9 +324,13 @@ public class ImportArticleServiceImpl implements ImportArticleService {
             String code = codes == null
                     ? texte(cellule(ligne, colonnes.code()), calcul)
                     : codes.provisoire(designationLue);
-            String codeAffiche = codes != null && codes.estProvisoire(code) ? "" : code;
+            // Le code que le rapport montre pour cette ligne : aucun tant qu'il n'est pas sur — ni
+            // pour un article nouveau, ni pour un nom que portent plusieurs articles du catalogue,
+            // dont montrer l'un dirait qu'il a ete choisi.
+            boolean ambigu = codes != null && codes.ambigu(designationLue);
+            String codeAffiche = codes != null && (codes.estProvisoire(code) || ambigu) ? "" : code;
             String refus = raisonDeRefus(ligne, calcul, code, dejaVus, numero, colonnes, codes != null);
-            if (refus == null && codes != null && codes.ambigu(texte(cellule(ligne, colonnes.designation()), calcul))) {
+            if (refus == null && ambigu) {
                 // Deux articles du catalogue repondent a ce nom : mettre a jour l'un plutot que
                 // l'autre, ce serait choisir au hasard a la place du commercant.
                 refus = "Plusieurs articles du catalogue portent cette désignation : "
@@ -707,11 +714,12 @@ public class ImportArticleServiceImpl implements ImportArticleService {
     }
 
     /**
-     * La ligne d'en-tete la plus probable : parmi les dix du haut, celle qui a le plus de cellules
-     * de texte, la plus haute a egalite. Un bandeau de titre fusionne n'en a qu'une, l'en-tete en a
-     * une par colonne. Compter les cellules remplies ne suffit pas : une ligne de donnees en a
-     * davantage des qu'une colonne n'a pas de titre — la date, souvent —, mais ses prix et ses
-     * quantites sont des nombres.
+     * La ligne d'en-tete la plus probable : parmi les dix du haut, celle dont les cellules de texte
+     * l'emportent le plus sur les cellules de nombres, la plus haute a egalite. Un bandeau de titre
+     * fusionne n'a qu'un texte, l'en-tete en a un par colonne et aucun nombre. Une ligne de
+     * donnees peut avoir plus de cellules remplies — une colonne sans titre, la date souvent — et
+     * meme plus de textes — code, designation, categorie, unite —, mais ses prix et ses quantites
+     * sont des nombres, qui la font reculer.
      */
     private Row enTeteProbable(Sheet feuille, FormulaEvaluator calcul) {
         if (feuille.getPhysicalNumberOfRows() == 0) {
@@ -725,18 +733,31 @@ public class ImportArticleServiceImpl implements ImportArticleService {
             if (ligne == null) {
                 continue;
             }
-            int remplies = 0;
+            int score = 0;
             for (int c = 0; c < Math.max(ligne.getLastCellNum(), 0); c++) {
-                if (estDuTexte(ligne.getCell(c), calcul)) {
-                    remplies++;
+                Cell cellule = ligne.getCell(c);
+                if (estDuTexte(cellule, calcul)) {
+                    score++;
+                } else if (estUnNombre(cellule, calcul)) {
+                    score--;
                 }
             }
-            if (remplies > plein) {
-                plein = remplies;
+            if (score > plein) {
+                plein = score;
                 meilleure = ligne;
             }
         }
         return meilleure;
+    }
+
+    private boolean estUnNombre(Cell cellule, FormulaEvaluator calcul) {
+        if (cellule == null) {
+            return false;
+        }
+        CellType type = cellule.getCellType() == CellType.FORMULA
+                ? calcul.evaluateFormulaCell(cellule)
+                : cellule.getCellType();
+        return type == CellType.NUMERIC;
     }
 
     private boolean estDuTexte(Cell cellule, FormulaEvaluator calcul) {
@@ -749,15 +770,35 @@ public class ImportArticleServiceImpl implements ImportArticleService {
         return type == CellType.STRING && !cellule.getStringCellValue().isBlank();
     }
 
-    /** Une feuille sans aucune cellule remplie, ou presque : laissee la par le modele, jamais remplie. */
-    private boolean feuilleVide(Sheet feuille, FormulaEvaluator calcul) {
+    /**
+     * Une feuille Conditionnements sans rien sous son en-tete : laissee vide, comme le modele la
+     * remet. Un en-tete renomme ne la rend pas vide : l'en-tete n'etant pas reconnu, tout ce qui
+     * suit la premiere ligne remplie compte, et la feuille est alors signalee, pas oubliee.
+     */
+    private boolean sansDonnees(Sheet feuille, FormulaEvaluator calcul) {
         Row entete = EnTeteDeClasseur.trouver(feuille, cellule -> texte(cellule, calcul),
                 COLONNES_CONDITIONNEMENTS.get(0));
         if (entete == null) {
             return true;
         }
         for (int index = entete.getRowNum() + 1; index <= feuille.getLastRowNum(); index++) {
-            if (!videSur(feuille.getRow(index), calcul, COLONNES_CONDITIONNEMENTS.size())) {
+            Row ligne = feuille.getRow(index);
+            if (ligne != null && !videSur(ligne, calcul, Math.max(ligne.getLastCellNum(), 0))) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /** L'en-tete de la feuille Conditionnements est-il celui du modele ? C'est ce qu'exige sa lecture. */
+    private boolean conditionnementsAuModele(Sheet feuille, FormulaEvaluator calcul) {
+        Row entete = EnTeteDeClasseur.trouver(feuille, cellule -> texte(cellule, calcul),
+                COLONNES_CONDITIONNEMENTS.get(0));
+        if (entete == null) {
+            return false;
+        }
+        for (int colonne = 0; colonne < COLONNES_CONDITIONNEMENTS.size(); colonne++) {
+            if (!COLONNES_CONDITIONNEMENTS.get(colonne).equals(EnTeteDeClasseur.cle(texte(entete.getCell(colonne), calcul)))) {
                 return false;
             }
         }

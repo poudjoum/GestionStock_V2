@@ -220,8 +220,11 @@ class ImportAvecCorrespondanceTest extends AbstractIntegrationTest {
                 new CorrespondanceImportDto(0, 1, Map.of("designation", 0, "prix_ht", 1)));
 
         assertThat(rapport.creees()).isEqualTo(1);
-        assertThat(rapport.avertissements()).anySatisfy(a ->
-                assertThat(a.raison()).contains("Feuille Conditionnements ignorée"));
+        assertThat(rapport.avertissements()).anySatisfy(a -> {
+            assertThat(a.raison()).contains("Feuille Conditionnements ignorée");
+            // Le message porte sur une feuille, pas sur la ligne 1 des articles.
+            assertThat(a.ligne()).isZero();
+        });
     }
 
     @Test
@@ -237,8 +240,11 @@ class ImportAvecCorrespondanceTest extends AbstractIntegrationTest {
                 ligne(null, "coca", "Boissons", 10, 10, 400, 550)), true,
                 new CorrespondanceImportDto(0, 3, COLONNES));
 
-        assertThat(rapport.refusees()).singleElement()
-                .satisfies(r -> assertThat(r.raison()).contains("Plusieurs articles du catalogue"));
+        assertThat(rapport.refusees()).singleElement().satisfies(r -> {
+            assertThat(r.raison()).contains("Plusieurs articles du catalogue");
+            // Ni « 123 » ni « 456 » : montrer l'un dirait qu'il a ete choisi.
+            assertThat(r.code()).isNull();
+        });
     }
 
     @Test
@@ -255,6 +261,76 @@ class ImportAvecCorrespondanceTest extends AbstractIntegrationTest {
             assertThat(r.code()).isNull();
         });
         assertThat(articleService.findByCodeArticle("ART-00001").getDesignation()).isEqualTo("RAISIN SEC");
+    }
+
+    @Test
+    void une_feuille_conditionnements_hors_modele_n_empeche_pas_les_articles_d_entrer() {
+        // Le classeur du commercant : une feuille Conditionnements a lui, avec d'autres colonnes.
+        Workbook classeur = new XSSFWorkbook();
+        Sheet articles = classeur.createSheet("Articles");
+        ecrire(articles.createRow(0), List.of("Code", "Désignation", "Prix"));
+        ecrire(articles.createRow(1), ligne("CIM50", "Ciment 50 kg", 4650));
+        Sheet cond = classeur.createSheet("Conditionnements");
+        ecrire(cond.createRow(0), List.of("code_article", "libelle", "quantite", "prix"));
+        ecrire(cond.createRow(1), ligne("CIM50", "Palette de 40", 40, 180000));
+
+        RapportImportDto rapport = importArticleService.importer(fichier(classeur), false,
+                new CorrespondanceImportDto(0, 1, Map.of("code", 0, "designation", 1, "prix_ht", 2)));
+
+        assertThat(rapport.creees()).isEqualTo(1);
+        assertThat(rapport.conditionnements()).isZero();
+        assertThat(rapport.avertissements()).singleElement().satisfies(a -> {
+            assertThat(a.ligne()).isZero();
+            assertThat(a.raison()).contains("Feuille Conditionnements ignorée", "colonnes ne sont pas celles du modèle");
+        });
+        assertThat(articleService.findByCodeArticle("CIM50").getDesignation()).isEqualTo("Ciment 50 kg");
+    }
+
+    @Test
+    void une_feuille_conditionnements_a_l_en_tete_renomme_est_signalee_et_non_oubliee() {
+        Workbook classeur = new XSSFWorkbook();
+        Sheet articles = classeur.createSheet("Articles");
+        ecrire(articles.createRow(0), List.of("Code", "Désignation", "Prix"));
+        ecrire(articles.createRow(1), ligne("CIM50", "Ciment 50 kg", 4650));
+        Sheet cond = classeur.createSheet("Conditionnements");
+        ecrire(cond.createRow(0), List.of("Réf article", "libelle", "contenance", "prix_ht", "code_barres"));
+        ecrire(cond.createRow(1), ligne("CIM50", "Palette de 40", 40, 180000, null));
+
+        RapportImportDto rapport = importArticleService.importer(fichier(classeur), true,
+                new CorrespondanceImportDto(0, 1, Map.of("code", 0, "designation", 1, "prix_ht", 2)));
+
+        assertThat(rapport.avertissements()).singleElement()
+                .satisfies(a -> assertThat(a.raison()).contains("Feuille Conditionnements ignorée"));
+    }
+
+    @Test
+    void une_feuille_conditionnements_laissee_vide_ne_dit_rien() {
+        Workbook classeur = new XSSFWorkbook();
+        Sheet articles = classeur.createSheet("Articles");
+        ecrire(articles.createRow(0), List.of("Désignation", "Prix"));
+        ecrire(articles.createRow(1), ligne("Ciment 50 kg", 4650));
+        ecrire(classeur.createSheet("Conditionnements").createRow(0),
+                List.of("code_article", "libelle", "contenance", "prix_ht", "code_barres"));
+
+        RapportImportDto rapport = importArticleService.importer(fichier(classeur), true,
+                new CorrespondanceImportDto(0, 1, Map.of("designation", 0, "prix_ht", 1)));
+
+        assertThat(rapport.avertissements()).isEmpty();
+    }
+
+    @Test
+    void une_ligne_de_donnees_riche_en_texte_ne_passe_pas_pour_l_en_tete() {
+        // L'en-tete n'a que trois titres ; chaque ligne de donnees a quatre textes (code,
+        // designation, categorie, unite), mais aussi un prix et un stock en nombres.
+        MultipartFile fiche = classeur(List.of(
+                Arrays.asList(null, "Désignation", null, null, "Prix", "Stock"),
+                ligne("CIM50", "Ciment", "BTP", "pièce", 4650, 120),
+                ligne("FER8", "Fer de 8", "BTP", "pièce", 3500, 40)));
+
+        ApercuClasseurDto apercu = importArticleService.apercu(fiche, null, null);
+
+        assertThat(apercu.ligneEntete()).isEqualTo(1);
+        assertThat(apercu.lignes()).isEqualTo(2);
     }
 
     private static MultipartFile classeur(List<List<Object>> lignes) {
