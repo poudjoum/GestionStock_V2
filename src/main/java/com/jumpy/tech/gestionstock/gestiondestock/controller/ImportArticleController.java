@@ -1,7 +1,13 @@
 package com.jumpy.tech.gestionstock.gestiondestock.controller;
 
 import com.jumpy.tech.gestionstock.gestiondestock.controller.api.ImportArticleControllerApi;
+import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.jumpy.tech.gestionstock.gestiondestock.dto.ApercuClasseurDto;
+import com.jumpy.tech.gestionstock.gestiondestock.dto.CorrespondanceImportDto;
 import com.jumpy.tech.gestionstock.gestiondestock.dto.RapportImportDto;
+import com.jumpy.tech.gestionstock.gestiondestock.exception.ErrorCodes;
+import com.jumpy.tech.gestionstock.gestiondestock.exception.InvalidEntityException;
 import com.jumpy.tech.gestionstock.gestiondestock.service.ImportArticleService;
 import org.springframework.http.ContentDisposition;
 import org.springframework.http.HttpHeaders;
@@ -19,14 +25,36 @@ public class ImportArticleController implements ImportArticleControllerApi {
             "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
 
     private final ImportArticleService importArticleService;
+    private final ObjectMapper json;
 
-    public ImportArticleController(ImportArticleService importArticleService) {
+    public ImportArticleController(ImportArticleService importArticleService, ObjectMapper json) {
         this.importArticleService = importArticleService;
+        this.json = json;
     }
 
     @Override
-    public ResponseEntity<RapportImportDto> importer(MultipartFile fichier, boolean simulation) {
-        return ResponseEntity.ok(importArticleService.importer(fichier, simulation));
+    public ResponseEntity<RapportImportDto> importer(MultipartFile fichier, boolean simulation, String correspondance) {
+        return ResponseEntity.ok(importArticleService.importer(fichier, simulation, lire(correspondance)));
+    }
+
+    @Override
+    public ResponseEntity<ApercuClasseurDto> apercu(MultipartFile fichier, Integer feuille, Integer ligneEntete) {
+        return ResponseEntity.ok(importArticleService.apercu(fichier, feuille, ligneEntete));
+    }
+
+    /**
+     * La correspondance voyage en texte JSON a cote du fichier : une requete multipart ne porte
+     * pas d'objet, et une partie JSON typee obligerait chaque client a poser son en-tete.
+     */
+    private CorrespondanceImportDto lire(String correspondance) {
+        if (correspondance == null || correspondance.isBlank()) {
+            return null;
+        }
+        try {
+            return json.readValue(correspondance, CorrespondanceImportDto.class);
+        } catch (JsonProcessingException illisible) {
+            throw new InvalidEntityException("Correspondance des colonnes illisible", ErrorCodes.IMPORT_NOT_VALID);
+        }
     }
 
     @Override

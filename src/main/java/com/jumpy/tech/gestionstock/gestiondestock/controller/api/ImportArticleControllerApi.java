@@ -1,5 +1,6 @@
 package com.jumpy.tech.gestionstock.gestiondestock.controller.api;
 
+import com.jumpy.tech.gestionstock.gestiondestock.dto.ApercuClasseurDto;
 import com.jumpy.tech.gestionstock.gestiondestock.dto.RapportImportDto;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -30,13 +31,31 @@ public interface ImportArticleControllerApi {
     @Tag(name = "Post", description = "Post Methods of Gestion de Stock APIs")
     @Operation(summary = "Importer un catalogue d'articles depuis un classeur Excel",
             description = "Simule par defaut. Les articles sont reconnus par leur code : un "
-                    + "fichier corrige et rejoue met a jour au lieu de creer des doublons.")
+                    + "fichier corrige et rejoue met a jour au lieu de creer des doublons. "
+                    + "`correspondance`, facultatif, en JSON : {feuille, ligneEntete, colonnes: {champ: rang}} "
+                    + "pour un classeur qui ne suit pas le modele.")
     @PostMapping(value = APP_ROOT + "/articles/import",
             consumes = MediaType.MULTIPART_FORM_DATA_VALUE,
             produces = MediaType.APPLICATION_JSON_VALUE)
     ResponseEntity<RapportImportDto> importer(
             @RequestParam("fichier") MultipartFile fichier,
-            @RequestParam(value = "simulation", defaultValue = "true") boolean simulation);
+            @RequestParam(value = "simulation", defaultValue = "true") boolean simulation,
+            @RequestParam(value = "correspondance", required = false) String correspondance);
+
+    /**
+     * Lit un classeur qui n'est pas le modele, sans rien ecrire : ses feuilles, ses colonnes avec
+     * quelques valeurs, et la correspondance devinee. L'ecran la fait confirmer, puis la renvoie
+     * a l'import dans le parametre {@code correspondance}.
+     */
+    @Tag(name = "Post", description = "Post Methods of Gestion de Stock APIs")
+    @Operation(summary = "Lire les colonnes d'un classeur avant de l'importer")
+    @PostMapping(value = APP_ROOT + "/articles/import/apercu",
+            consumes = MediaType.MULTIPART_FORM_DATA_VALUE,
+            produces = MediaType.APPLICATION_JSON_VALUE)
+    ResponseEntity<ApercuClasseurDto> apercu(
+            @RequestParam("fichier") MultipartFile fichier,
+            @RequestParam(value = "feuille", required = false) Integer feuille,
+            @RequestParam(value = "ligneEntete", required = false) Integer ligneEntete);
 
     /** Le classeur vierge, avec ses colonnes et une ligne d'exemple. */
     @Tag(name = "Get", description = "Get Methods of Gestion de Stock APIs")

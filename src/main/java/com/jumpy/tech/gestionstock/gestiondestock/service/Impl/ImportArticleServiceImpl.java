@@ -2,7 +2,9 @@ package com.jumpy.tech.gestionstock.gestiondestock.service.Impl;
 
 import com.jumpy.tech.gestionstock.gestiondestock.conditionnement.CodeEan;
 import com.jumpy.tech.gestionstock.gestiondestock.config.security.Cloisonnement;
+import com.jumpy.tech.gestionstock.gestiondestock.dto.ApercuClasseurDto;
 import com.jumpy.tech.gestionstock.gestiondestock.dto.ArticleDto;
+import com.jumpy.tech.gestionstock.gestiondestock.dto.CorrespondanceImportDto;
 import com.jumpy.tech.gestionstock.gestiondestock.dto.MvtStkDto;
 import com.jumpy.tech.gestionstock.gestiondestock.dto.RapportImportDto;
 import com.jumpy.tech.gestionstock.gestiondestock.dto.RapportImportDto.LigneRefuseeDto;
@@ -29,12 +31,14 @@ import com.jumpy.tech.gestionstock.gestiondestock.service.ImportArticleService;
 import com.jumpy.tech.gestionstock.gestiondestock.service.MvtStkService;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.poi.ss.usermodel.Cell;
+import org.apache.poi.ss.usermodel.DateUtil;
 import org.apache.poi.ss.usermodel.CellType;
 import org.apache.poi.ss.usermodel.FormulaEvaluator;
 import org.apache.poi.ss.usermodel.Row;
 import org.apache.poi.ss.usermodel.Sheet;
 import org.apache.poi.ss.usermodel.Workbook;
 import org.apache.poi.ss.usermodel.WorkbookFactory;
+import org.apache.poi.ss.util.CellReference;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
@@ -104,6 +108,22 @@ public class ImportArticleServiceImpl implements ImportArticleService {
     }
 
     /**
+     * Ou lire chaque champ dans la feuille : le rang de sa colonne, {@code null} quand le fichier
+     * ne le porte pas — la cellule est alors lue comme vide. Le modele en donne une, la
+     * correspondance choisie a l'ecran une autre ; la lecture des lignes est la meme.
+     */
+    private record Colonnes(Integer code, int designation, int prixHt, Integer tauxTva, Integer seuil,
+                            Integer categorie, Integer unite, Integer stock, Integer prixAchat) {
+
+        /** Les colonnes qui font qu'une ligne compte : vides toutes, c'est une ligne laissee par le tableur. */
+        List<Integer> principales() {
+            return java.util.stream.Stream.of(code, designation, prixHt, tauxTva, seuil, categorie)
+                    .filter(java.util.Objects::nonNull)
+                    .toList();
+        }
+    }
+
+    /**
      * La seconde feuille, facultative elle aussi : les conditionnements des articles, un par ligne.
      * Sans prix, le conditionnement ne sert qu'a l'achat — la palette qu'on recoit et ne vend pas.
      */
@@ -141,6 +161,12 @@ public class ImportArticleServiceImpl implements ImportArticleService {
     @Override
     @Transactional
     public RapportImportDto importer(MultipartFile fichier, boolean simulation) {
+        return importer(fichier, simulation, null);
+    }
+
+    @Override
+    @Transactional
+    public RapportImportDto importer(MultipartFile fichier, boolean simulation, CorrespondanceImportDto correspondance) {
         Long entreprise = entrepriseOuRefus();
         if (fichier == null || fichier.isEmpty()) {
             throw new InvalidEntityException("Aucun fichier n'a été reçu", ErrorCodes.IMPORT_NOT_VALID);
@@ -149,14 +175,26 @@ public class ImportArticleServiceImpl implements ImportArticleService {
         try (InputStream flux = fichier.getInputStream();
              Workbook classeur = WorkbookFactory.create(flux)) {
 
-            Sheet feuille = classeur.getSheetAt(0);
             FormulaEvaluator calcul = classeur.getCreationHelper().createFormulaEvaluator();
+            if (correspondance != null) {
+                Sheet feuille = feuille(classeur, correspondance.feuille());
+                int premiere = premiereLigneDeDonnees(feuille, correspondance.ligneEntete());
+                Colonnes colonnes = colonnes(correspondance.colonnes());
+                CodesAttribues codes = colonnes.code() == null ? new CodesAttribues(entreprise) : null;
+                // Pas de feuille Conditionnements ici : elle renvoie aux codes du fichier, et un
+                // classeur qui n'a pas suivi le modele n'en a pas — ou pas encore.
+                return parcourir(feuille, premiere, calcul, entreprise, simulation, colonnes, codes, new HashMap<>());
+            }
+
+            Sheet feuille = classeur.getSheetAt(0);
             Row entete = verifierEntete(feuille, calcul);
             Facultatives facultatives = facultatives(entete, calcul);
+            Colonnes colonnes = new Colonnes(CODE, DESIGNATION, PRIX_HT, TAUX_TVA, SEUIL, CATEGORIE,
+                    facultatives.unite(), facultatives.stock(), facultatives.prixAchat());
 
             Map<String, UniteMesure> importes = new HashMap<>();
             RapportImportDto articles = parcourir(feuille, entete.getRowNum() + 1, calcul, entreprise, simulation,
-                    facultatives, importes);
+                    colonnes, null, importes);
 
             Sheet conditionnements = feuilleConditionnements(classeur);
             if (conditionnements == null) {
@@ -227,8 +265,8 @@ public class ImportArticleServiceImpl implements ImportArticleService {
      * articles nouveaux ne sont pas encore en base.
      */
     private RapportImportDto parcourir(Sheet feuille, int premiere, FormulaEvaluator calcul,
-                                       Long entreprise, boolean simulation, Facultatives facultatives,
-                                       Map<String, UniteMesure> importes) {
+                                       Long entreprise, boolean simulation, Colonnes colonnes,
+                                       CodesAttribues codes, Map<String, UniteMesure> importes) {
         List<LigneRefuseeDto> refusees = new ArrayList<>();
         List<LigneRefuseeDto> avertissements = new ArrayList<>();
         int stocksInitiaux = 0;
@@ -242,7 +280,7 @@ public class ImportArticleServiceImpl implements ImportArticleService {
 
         for (int index = premiere; index <= feuille.getLastRowNum(); index++) {
             Row ligne = feuille.getRow(index);
-            if (vide(ligne, calcul)) {
+            if (vide(ligne, calcul, colonnes)) {
                 // Un tableur laisse derriere lui des lignes vides qu'on n'a pas saisies : les
                 // compter comme refusees noierait les vraies erreurs.
                 continue;
@@ -254,15 +292,20 @@ public class ImportArticleServiceImpl implements ImportArticleService {
                         "Le fichier dépasse " + LIGNES_MAX + " lignes", ErrorCodes.IMPORT_NOT_VALID);
             }
 
-            String code = texte(ligne.getCell(CODE), calcul);
-            String refus = raisonDeRefus(ligne, calcul, code, dejaVus, numero);
-            String saisieUnite = lire(ligne, facultatives.unite(), calcul);
+            // Sans colonne de code, la designation en tient lieu : le code est celui de l'article
+            // deja au catalogue sous ce nom, ou un nouveau. Le meme fichier rejoue retrouve donc
+            // les memes codes, et la simulation annonce ceux que l'ecriture posera.
+            String code = codes == null
+                    ? texte(cellule(ligne, colonnes.code()), calcul)
+                    : codes.pour(texte(cellule(ligne, colonnes.designation()), calcul));
+            String refus = raisonDeRefus(ligne, calcul, code, dejaVus, numero, colonnes, codes != null);
+            String saisieUnite = lire(ligne, colonnes.unite(), calcul);
             UniteMesure unite = saisieUnite.isEmpty() ? null : unite(saisieUnite);
             if (refus == null && !saisieUnite.isEmpty() && unite == null) {
                 refus = "Unité inconnue : « " + saisieUnite + " ». Attendu : pièce, kg, litre, mètre, m2 ou m3";
             }
-            String saisieStock = lire(ligne, facultatives.stock(), calcul);
-            BigDecimal stock = saisieStock.isEmpty() ? null : decimal(ligne.getCell(facultatives.stock()), calcul);
+            String saisieStock = lire(ligne, colonnes.stock(), calcul);
+            BigDecimal stock = saisieStock.isEmpty() ? null : decimal(cellule(ligne, colonnes.stock()), calcul);
             if (refus == null && !saisieStock.isEmpty()) {
                 if (stock == null) {
                     refus = "Stock initial illisible : « " + saisieStock + " »";
@@ -270,9 +313,9 @@ public class ImportArticleServiceImpl implements ImportArticleService {
                     refus = "Stock initial négatif";
                 }
             }
-            String saisieAchat = lire(ligne, facultatives.prixAchat(), calcul);
+            String saisieAchat = lire(ligne, colonnes.prixAchat(), calcul);
             BigDecimal prixAchat = saisieAchat.isEmpty() ? null
-                    : decimal(ligne.getCell(facultatives.prixAchat()), calcul);
+                    : decimal(cellule(ligne, colonnes.prixAchat()), calcul);
             if (refus == null && !saisieAchat.isEmpty()) {
                 if (prixAchat == null) {
                     refus = "Prix d'achat HT illisible : « " + saisieAchat + " »";
@@ -320,7 +363,7 @@ public class ImportArticleServiceImpl implements ImportArticleService {
             // Pas un refus : une promotion d'appel se vend a perte, et c'est un choix. Mais c'est
             // aussi la faute de frappe la plus couteuse d'un catalogue — un zero de trop au prix
             // d'achat, ou de moins au prix de vente.
-            BigDecimal prixVente = decimal(ligne.getCell(PRIX_HT), calcul);
+            BigDecimal prixVente = decimal(cellule(ligne, colonnes.prixHt()), calcul);
             if (prixAchat != null && prixAchat.compareTo(prixVente) > 0) {
                 avertissements.add(new LigneRefuseeDto(numero, code,
                         "Prix d'achat HT supérieur au prix de vente HT : l'article se vendra à perte"));
@@ -331,7 +374,7 @@ public class ImportArticleServiceImpl implements ImportArticleService {
                 if (prixAchat != null) {
                     cible.setPrixAchatHt(prixAchat);
                 }
-                Article ecrit = ecrire(cible, ligne, calcul, code, entreprise, retenue);
+                Article ecrit = ecrire(cible, ligne, calcul, code, entreprise, retenue, colonnes);
                 if (poserLeStock) {
                     poserLeStockInitial(ecrit, stock);
                 }
@@ -355,24 +398,35 @@ public class ImportArticleServiceImpl implements ImportArticleService {
 
     /** Le texte d'une colonne facultative ; vide quand le fichier ne la porte pas. */
     private String lire(Row ligne, Integer colonne, FormulaEvaluator calcul) {
-        return colonne == null ? "" : texte(ligne.getCell(colonne), calcul);
+        return texte(cellule(ligne, colonne), calcul);
+    }
+
+    /** La cellule d'une colonne, ou {@code null} quand le fichier n'a pas cette colonne. */
+    private static Cell cellule(Row ligne, Integer colonne) {
+        return colonne == null ? null : ligne.getCell(colonne);
     }
 
     /** Ce qui empeche d'ecrire cette ligne, ou {@code null} si rien ne s'y oppose. */
     private String raisonDeRefus(Row ligne, FormulaEvaluator calcul, String code,
-                                 Map<String, Integer> dejaVus, int numero) {
+                                 Map<String, Integer> dejaVus, int numero, Colonnes colonnes,
+                                 boolean codesGeneres) {
+        if (codesGeneres && code.isEmpty()) {
+            return "Désignation absente";
+        }
         if (code.isEmpty()) {
             return "Code absent : c'est lui qui identifie l'article et que lit la douchette";
         }
         Integer premiere = dejaVus.get(code);
         if (premiere != null) {
-            return "Ce code apparaît déjà ligne " + premiere + " du fichier";
+            return codesGeneres
+                    ? "Cet article apparaît déjà ligne " + premiere + " du fichier, sous la même désignation"
+                    : "Ce code apparaît déjà ligne " + premiere + " du fichier";
         }
-        if (texte(ligne.getCell(DESIGNATION), calcul).isEmpty()) {
+        if (texte(cellule(ligne, colonnes.designation()), calcul).isEmpty()) {
             return "Désignation absente";
         }
 
-        BigDecimal prix = decimal(ligne.getCell(PRIX_HT), calcul);
+        BigDecimal prix = decimal(cellule(ligne, colonnes.prixHt()), calcul);
         if (prix == null) {
             return "Prix HT absent ou illisible";
         }
@@ -380,44 +434,46 @@ public class ImportArticleServiceImpl implements ImportArticleService {
             return "Prix HT négatif";
         }
 
-        BigDecimal taux = decimal(ligne.getCell(TAUX_TVA), calcul);
+        BigDecimal taux = decimal(cellule(ligne, colonnes.tauxTva()), calcul);
         if (taux != null && (taux.signum() < 0 || taux.compareTo(BigDecimal.valueOf(100)) > 0)) {
             return "Taux de TVA hors de 0 à 100";
         }
 
-        BigDecimal seuil = decimal(ligne.getCell(SEUIL), calcul);
+        BigDecimal seuil = decimal(cellule(ligne, colonnes.seuil()), calcul);
         if (seuil != null && seuil.signum() < 0) {
             return "Seuil d'alerte négatif";
         }
         // La cellule porte quelque chose qui n'est pas un nombre : mieux vaut le dire que de
         // l'ignorer en silence et rendre un seuil vide sans raison apparente.
-        if (seuil == null && !texte(ligne.getCell(SEUIL), calcul).isEmpty()) {
+        if (seuil == null && !texte(cellule(ligne, colonnes.seuil()), calcul).isEmpty()) {
             return "Seuil d'alerte illisible";
         }
-        if (taux == null && !texte(ligne.getCell(TAUX_TVA), calcul).isEmpty()) {
+        if (taux == null && !texte(cellule(ligne, colonnes.tauxTva()), calcul).isEmpty()) {
             return "Taux de TVA illisible";
         }
         return null;
     }
 
     private Article ecrire(Article article, Row ligne, FormulaEvaluator calcul,
-                        String code, Long entreprise, UniteMesure unite) {
-        BigDecimal prix = decimal(ligne.getCell(PRIX_HT), calcul);
-        BigDecimal taux = decimal(ligne.getCell(TAUX_TVA), calcul);
+                        String code, Long entreprise, UniteMesure unite, Colonnes colonnes) {
+        BigDecimal prix = decimal(cellule(ligne, colonnes.prixHt()), calcul);
+        BigDecimal taux = decimal(cellule(ligne, colonnes.tauxTva()), calcul);
 
         article.setCodeArticle(code);
-        article.setDesignation(texte(ligne.getCell(DESIGNATION), calcul));
+        // Une fiche tapee a la main garde ses doubles espaces et ses blancs en fin de nom :
+        // « CAKES GROS  ». Les laisser, c'est un ticket mal aligne et une recherche qui rate.
+        article.setDesignation(texte(cellule(ligne, colonnes.designation()), calcul).replaceAll("\\s+", " "));
         article.setPrixUnitaire(prix);
         article.setTauxTva(taux);
         // Commodite d'affichage, recalculee a chaque import : la facture, elle, fige son propre
         // taux a l'emission et ne lit pas celui-ci.
         article.setPrixUnitTTC(taux == null ? null
                 : prix.multiply(BigDecimal.ONE.add(taux.movePointLeft(2))).setScale(2, RoundingMode.HALF_UP));
-        article.setSeuilAlerte(decimal(ligne.getCell(SEUIL), calcul));
+        article.setSeuilAlerte(decimal(cellule(ligne, colonnes.seuil()), calcul));
         article.setIdEntreprise(entreprise);
         article.setUniteBase(unite);
 
-        String categorie = texte(ligne.getCell(CATEGORIE), calcul);
+        String categorie = texte(cellule(ligne, colonnes.categorie()), calcul);
         article.setCategory(categorie.isEmpty() ? null : categorie(categorie, entreprise));
 
         return articleRepository.save(article);
@@ -470,6 +526,297 @@ public class ImportArticleServiceImpl implements ImportArticleService {
                 }
             }
         };
+    }
+
+    // --- la correspondance des colonnes --------------------------------------------------------
+
+    /** Au-dela, on ne cherche plus d'en-tete : ce sont deja des donnees. */
+    private static final int LIGNES_D_EN_TETE = 10;
+
+    /** Assez de valeurs pour reconnaitre une colonne, pas assez pour encombrer l'ecran. */
+    private static final int EXEMPLES = 3;
+
+    /**
+     * Ce qu'on ecrit en tete d'une colonne pour dire chaque champ, cle par cle (voir
+     * {@link EnTeteDeClasseur#cle}). L'ordre compte : la premiere cle trouvee l'emporte.
+     *
+     * Le stock commence par « stock physique » : dans une fiche de suivi, le « stock initial »
+     * est celui du debut de la periode, et c'est le compte du jour qui doit entrer.
+     */
+    private static final Map<String, List<String>> SYNONYMES = Map.of(
+            "code", List.of("code", "code_article", "reference", "ref", "code_barres", "ean", "sku"),
+            "designation", List.of("designation", "designation_article", "libelle", "article", "produit",
+                    "article_produit", "nom", "nom_article", "nom_produit", "description"),
+            "prix_ht", List.of("prix_ht", "prix_vente_ht", "prix_vente", "prix_vente_unitaire", "pv",
+                    "prix_unitaire", "prix"),
+            "taux_tva", List.of("taux_tva", "tva"),
+            "seuil_alerte", List.of("seuil_alerte", "stock_minimum", "stock_min", "seuil", "stock_alerte",
+                    "stock_securite"),
+            "categorie", List.of("categorie", "famille", "rayon", "groupe", "type"),
+            "unite", List.of("unite", "unite_mesure", "unite_vente"),
+            "stock_initial", List.of("stock_physique", "stock_actuel", "stock_initial", "stock",
+                    "quantite", "qte", "quantite_stock"),
+            "prix_achat_ht", List.of("prix_achat_ht", "prix_achat", "prix_achat_unitaire", "cout_achat",
+                    "cout", "pa"));
+
+    @Override
+    public ApercuClasseurDto apercu(MultipartFile fichier, Integer rangFeuille, Integer ligneEntete) {
+        entrepriseOuRefus();
+        if (fichier == null || fichier.isEmpty()) {
+            throw new InvalidEntityException("Aucun fichier n'a été reçu", ErrorCodes.IMPORT_NOT_VALID);
+        }
+        try (InputStream flux = fichier.getInputStream();
+             Workbook classeur = WorkbookFactory.create(flux)) {
+
+            FormulaEvaluator calcul = classeur.getCreationHelper().createFormulaEvaluator();
+            List<String> feuilles = new ArrayList<>();
+            for (int i = 0; i < classeur.getNumberOfSheets(); i++) {
+                feuilles.add(classeur.getSheetName(i));
+            }
+            Sheet feuille = feuille(classeur, rangFeuille);
+            int rang = classeur.getSheetIndex(feuille);
+            boolean conforme = conforme(classeur.getSheetAt(0), calcul);
+
+            Row entete = ligneEntete != null
+                    ? feuille.getRow(premiereLigneDeDonnees(feuille, ligneEntete) - 1)
+                    : enTeteProbable(feuille, calcul);
+            if (entete == null) {
+                return new ApercuClasseurDto(feuilles, rang, ligneEntete == null ? 0 : ligneEntete, 0,
+                        List.of(), Map.of(), conforme);
+            }
+
+            int largeur = Math.max(entete.getLastCellNum(), 0);
+            List<List<String>> exemples = new ArrayList<>();
+            for (int c = 0; c < largeur; c++) {
+                exemples.add(new ArrayList<>());
+            }
+            int lignes = 0;
+            for (int index = entete.getRowNum() + 1; index <= feuille.getLastRowNum(); index++) {
+                Row ligne = feuille.getRow(index);
+                if (ligne == null) {
+                    continue;
+                }
+                boolean remplie = false;
+                for (int c = 0; c < Math.max(ligne.getLastCellNum(), 0); c++) {
+                    String valeur = exemple(ligne.getCell(c), calcul);
+                    if (valeur.isEmpty()) {
+                        continue;
+                    }
+                    remplie = true;
+                    if (c < largeur && exemples.get(c).size() < EXEMPLES) {
+                        exemples.get(c).add(valeur.length() > 40 ? valeur.substring(0, 40) + "…" : valeur);
+                    }
+                }
+                if (remplie) {
+                    lignes++;
+                }
+            }
+
+            List<ApercuClasseurDto.ColonneLueDto> colonnes = new ArrayList<>();
+            List<String> cles = new ArrayList<>();
+            for (int c = 0; c < largeur; c++) {
+                String libelle = texte(entete.getCell(c), calcul);
+                cles.add(EnTeteDeClasseur.cle(libelle));
+                if (libelle.isEmpty() && exemples.get(c).isEmpty()) {
+                    continue;
+                }
+                String lettre = CellReference.convertNumToColString(c);
+                colonnes.add(new ApercuClasseurDto.ColonneLueDto(c, lettre,
+                        libelle.isEmpty() ? "Colonne " + lettre : libelle, List.copyOf(exemples.get(c))));
+            }
+
+            return new ApercuClasseurDto(feuilles, rang, entete.getRowNum() + 1, lignes,
+                    List.copyOf(colonnes), proposition(cles), conforme);
+
+        } catch (IOException | RuntimeException echec) {
+            if (echec instanceof InvalidEntityException connue) {
+                throw connue;
+            }
+            log.warn("Classeur illisible a l'apercu : {}", echec.getMessage());
+            throw new InvalidEntityException(
+                    "Ce fichier n'a pas pu être lu. Attendu : un classeur Excel (.xlsx).",
+                    ErrorCodes.IMPORT_NOT_VALID);
+        }
+    }
+
+    /**
+     * Une valeur telle que le commercant la reconnait : une date en date, et non le numero de
+     * serie que le tableur range dans la cellule — « 46336 » ne dit a personne que c'est le 10 novembre.
+     */
+    private String exemple(Cell cellule, FormulaEvaluator calcul) {
+        if (cellule != null && cellule.getCellType() == CellType.NUMERIC && DateUtil.isCellDateFormatted(cellule)) {
+            return cellule.getLocalDateTimeCellValue().toLocalDate()
+                    .format(java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy"));
+        }
+        return texte(cellule, calcul);
+    }
+
+    /** Le classeur suit-il deja le modele ? C'est le test que fait l'import sans correspondance. */
+    private boolean conforme(Sheet premiere, FormulaEvaluator calcul) {
+        Row entete = EnTeteDeClasseur.trouver(premiere, cellule -> texte(cellule, calcul), COLONNES.get(0));
+        if (entete == null) {
+            return false;
+        }
+        for (int colonne = 0; colonne < COLONNES.size(); colonne++) {
+            if (!COLONNES.get(colonne).equals(EnTeteDeClasseur.cle(texte(entete.getCell(colonne), calcul)))) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /**
+     * La ligne d'en-tete la plus probable : parmi les dix du haut, celle qui a le plus de cellules
+     * remplies. Un bandeau de titre fusionne n'en a qu'une, l'en-tete en a une par colonne.
+     */
+    private Row enTeteProbable(Sheet feuille, FormulaEvaluator calcul) {
+        if (feuille.getPhysicalNumberOfRows() == 0) {
+            return null;
+        }
+        Row meilleure = null;
+        int plein = 0;
+        int premiere = feuille.getFirstRowNum();
+        for (int index = premiere; index <= Math.min(feuille.getLastRowNum(), premiere + LIGNES_D_EN_TETE); index++) {
+            Row ligne = feuille.getRow(index);
+            if (ligne == null) {
+                continue;
+            }
+            int remplies = 0;
+            for (int c = 0; c < Math.max(ligne.getLastCellNum(), 0); c++) {
+                if (!texte(ligne.getCell(c), calcul).isEmpty()) {
+                    remplies++;
+                }
+            }
+            if (remplies > plein) {
+                plein = remplies;
+                meilleure = ligne;
+            }
+        }
+        return meilleure;
+    }
+
+    /** Champ par champ, la premiere colonne dont l'en-tete dit ce champ ; une colonne ne sert qu'une fois. */
+    private Map<String, Integer> proposition(List<String> cles) {
+        Map<String, Integer> proposee = new java.util.LinkedHashMap<>();
+        Set<Integer> prises = new java.util.HashSet<>();
+        for (String champ : CorrespondanceImportDto.CHAMPS) {
+            for (String synonyme : SYNONYMES.get(champ)) {
+                int colonne = cles.indexOf(synonyme);
+                if (colonne >= 0 && prises.add(colonne)) {
+                    proposee.put(champ, colonne);
+                    break;
+                }
+            }
+        }
+        return proposee;
+    }
+
+    private Sheet feuille(Workbook classeur, Integer rang) {
+        int r = rang == null ? 0 : rang;
+        if (r < 0 || r >= classeur.getNumberOfSheets()) {
+            throw new InvalidEntityException("Ce classeur n'a pas de feuille n° " + (r + 1),
+                    ErrorCodes.IMPORT_NOT_VALID);
+        }
+        return classeur.getSheetAt(r);
+    }
+
+    /** Le rang (a partir de zero) de la premiere ligne de donnees, juste sous l'en-tete indique. */
+    private int premiereLigneDeDonnees(Sheet feuille, Integer ligneEntete) {
+        if (ligneEntete == null || ligneEntete < 1 || ligneEntete > feuille.getLastRowNum() + 1) {
+            throw new InvalidEntityException("Indiquez la ligne d'en-tête : un numéro de ligne de la feuille",
+                    ErrorCodes.IMPORT_NOT_VALID);
+        }
+        return ligneEntete;
+    }
+
+    /**
+     * La correspondance choisie a l'ecran, verifiee avant toute ligne : une colonne oubliee ou
+     * donnee deux fois produirait des centaines de refus qui cachent la seule chose a corriger.
+     */
+    private Colonnes colonnes(Map<String, Integer> choisies) {
+        Map<String, Integer> champs = choisies == null ? Map.of() : choisies;
+        for (Map.Entry<String, Integer> champ : champs.entrySet()) {
+            if (!CorrespondanceImportDto.CHAMPS.contains(champ.getKey())) {
+                throw new InvalidEntityException("Champ inconnu dans la correspondance : " + champ.getKey(),
+                        ErrorCodes.IMPORT_NOT_VALID);
+            }
+            if (champ.getValue() != null && (champ.getValue() < 0 || champ.getValue() > 16_383)) {
+                throw new InvalidEntityException("Colonne hors de la feuille pour " + champ.getKey(),
+                        ErrorCodes.IMPORT_NOT_VALID);
+            }
+        }
+        Set<Integer> vues = new java.util.HashSet<>();
+        for (Integer colonne : champs.values()) {
+            if (colonne != null && !vues.add(colonne)) {
+                throw new InvalidEntityException("La colonne " + CellReference.convertNumToColString(colonne)
+                        + " est attribuée à deux champs : une colonne ne dit qu'une chose",
+                        ErrorCodes.IMPORT_NOT_VALID);
+            }
+        }
+        Integer designation = champs.get("designation");
+        Integer prix = champs.get("prix_ht");
+        if (designation == null) {
+            throw new InvalidEntityException("Indiquez la colonne de la désignation", ErrorCodes.IMPORT_NOT_VALID);
+        }
+        if (prix == null) {
+            throw new InvalidEntityException("Indiquez la colonne du prix de vente", ErrorCodes.IMPORT_NOT_VALID);
+        }
+        return new Colonnes(champs.get("code"), designation, prix, champs.get("taux_tva"), champs.get("seuil_alerte"),
+                champs.get("categorie"), champs.get("unite"), champs.get("stock_initial"), champs.get("prix_achat_ht"));
+    }
+
+    /**
+     * Les codes d'un fichier qui n'en porte pas.
+     *
+     * Un article deja au catalogue garde le sien, retrouve par sa designation — accents, casse et
+     * espaces mis a part. Un nouveau recoit le suivant de la serie « ART-00001 », apres le plus
+     * grand deja pris. Tout est decide avant d'ecrire, a partir du catalogue : la simulation et
+     * l'import annoncent donc les memes codes.
+     */
+    private final class CodesAttribues {
+
+        private static final String PREFIXE = "ART-";
+        private final Map<String, String> parDesignation = new HashMap<>();
+        private final Set<String> pris = new java.util.HashSet<>();
+        private int suivant = 1;
+
+        CodesAttribues(Long entreprise) {
+            for (Article article : articleRepository.findAllByIdEntreprise(entreprise)) {
+                if (article.getCodeArticle() == null) {
+                    continue;
+                }
+                pris.add(article.getCodeArticle());
+                if (article.getDesignation() != null) {
+                    parDesignation.putIfAbsent(cleDeDesignation(article.getDesignation()), article.getCodeArticle());
+                }
+                if (article.getCodeArticle().matches(PREFIXE + "\\d{1,9}")) {
+                    suivant = Math.max(suivant, Integer.parseInt(article.getCodeArticle().substring(PREFIXE.length())) + 1);
+                }
+            }
+        }
+
+        /** Le code de cet article ; vide si la designation l'est. */
+        String pour(String designation) {
+            String cle = cleDeDesignation(designation);
+            if (cle.isEmpty()) {
+                return "";
+            }
+            return parDesignation.computeIfAbsent(cle, nouvelle -> {
+                String code;
+                do {
+                    code = PREFIXE + String.format("%05d", suivant++);
+                } while (!pris.add(code));
+                return code;
+            });
+        }
+
+        private static String cleDeDesignation(String designation) {
+            return Normalizer.normalize(designation, Normalizer.Form.NFD)
+                    .replaceAll("\\p{M}", "")
+                    .toLowerCase(Locale.ROOT)
+                    .replaceAll("\\s+", " ")
+                    .trim();
+        }
     }
 
     // --- la feuille des conditionnements ------------------------------------------------------
@@ -689,8 +1036,16 @@ public class ImportArticleServiceImpl implements ImportArticleService {
         }
     }
 
-    private boolean vide(Row ligne, FormulaEvaluator calcul) {
-        return videSur(ligne, calcul, COLONNES.size());
+    private boolean vide(Row ligne, FormulaEvaluator calcul, Colonnes colonnes) {
+        if (ligne == null) {
+            return true;
+        }
+        for (Integer colonne : colonnes.principales()) {
+            if (!texte(ligne.getCell(colonne), calcul).isEmpty()) {
+                return false;
+            }
+        }
+        return true;
     }
 
     private boolean videSur(Row ligne, FormulaEvaluator calcul, int colonnes) {

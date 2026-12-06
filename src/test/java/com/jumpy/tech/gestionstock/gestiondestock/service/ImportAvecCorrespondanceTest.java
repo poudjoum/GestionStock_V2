@@ -1,0 +1,194 @@
+package com.jumpy.tech.gestionstock.gestiondestock.service;
+
+import com.jumpy.tech.gestionstock.gestiondestock.AbstractIntegrationTest;
+import com.jumpy.tech.gestionstock.gestiondestock.config.security.service.UserDetailsImpl;
+import com.jumpy.tech.gestionstock.gestiondestock.dto.ApercuClasseurDto;
+import com.jumpy.tech.gestionstock.gestiondestock.dto.ArticleDto;
+import com.jumpy.tech.gestionstock.gestiondestock.dto.CorrespondanceImportDto;
+import com.jumpy.tech.gestionstock.gestiondestock.dto.EntrepriseDto;
+import com.jumpy.tech.gestionstock.gestiondestock.dto.RapportImportDto;
+import com.jumpy.tech.gestionstock.gestiondestock.entities.ERole;
+import com.jumpy.tech.gestionstock.gestiondestock.exception.InvalidEntityException;
+import org.apache.poi.ss.usermodel.Row;
+import org.apache.poi.ss.usermodel.Sheet;
+import org.apache.poi.ss.usermodel.Workbook;
+import org.apache.poi.xssf.usermodel.XSSFWorkbook;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.mock.web.MockMultipartFile;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
+import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.web.multipart.MultipartFile;
+
+import java.io.ByteArrayOutputStream;
+import java.util.Arrays;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+/**
+ * Importer la fiche que le commercant tient deja, sans la recopier dans le modele.
+ *
+ * Le classeur de ces tests est fait comme celui d'une vraie epicerie : un bandeau de titre, une
+ * ligne de consigne, des en-tetes a eux — et le prix de vente dans une colonne intitulee
+ * « Fournisseur ». Pas de code article.
+ */
+class ImportAvecCorrespondanceTest extends AbstractIntegrationTest {
+
+    // A Date | B Désignation | C Catégorie | D Stock initial | E Stock physique | F Prix d'achat | G Fournisseur
+    private static final List<Object> ENTETE = List.of("Date de mise à jour", "Désignation de l'article",
+            "Catégorie", "Stock initial", "Stock physique", "Prix d'achat unitaire (FCFA)", "Fournisseur");
+
+    /** La correspondance qu'un commercant choisirait : le prix de vente est en G. */
+    private static final Map<String, Integer> COLONNES = Map.of(
+            "designation", 1, "categorie", 2, "stock_initial", 4, "prix_achat_ht", 5, "prix_ht", 6);
+
+    @Autowired
+    private ImportArticleService importArticleService;
+    @Autowired
+    private ArticleService articleService;
+    @Autowired
+    private EntrepriseService entrepriseService;
+
+    @BeforeEach
+    void uneEntreprise() {
+        Long idEntreprise = entrepriseService.save(EntrepriseDto.builder()
+                .nom("Epicerie " + UUID.randomUUID())
+                .registreCommerce("RC-" + UUID.randomUUID())
+                .email("contact" + UUID.randomUUID() + "@exemple.test")
+                .tel("690000000")
+                .build()).getId();
+        UserDetailsImpl principal = new UserDetailsImpl(1L, "gerant", "gerant@exemple.test",
+                "x", idEntreprise, List.of(new SimpleGrantedAuthority(ERole.ROLE_ADMIN.name())));
+        SecurityContextHolder.getContext().setAuthentication(
+                new UsernamePasswordAuthenticationToken(principal, null, principal.getAuthorities()));
+    }
+
+    @AfterEach
+    void oublierLUtilisateur() {
+        SecurityContextHolder.clearContext();
+    }
+
+    @Test
+    void l_apercu_trouve_l_en_tete_sous_le_bandeau_et_devine_les_colonnes() {
+        ApercuClasseurDto apercu = importArticleService.apercu(fiche(
+                ligne(null, "BEIGNETS AU LAIT", "Autre", 29, 107, 80, 100),
+                ligne(null, "3X ENERGY", "Boissons", 24, 72, 605, 750)), null, null);
+
+        assertThat(apercu.conforme()).isFalse();
+        assertThat(apercu.feuilles()).containsExactly("Stock alimentation", "Mode d'emploi");
+        assertThat(apercu.ligneEntete()).isEqualTo(3);
+        assertThat(apercu.lignes()).isEqualTo(2);
+        assertThat(apercu.colonnes()).hasSize(7);
+        assertThat(apercu.colonnes().get(1).exemples()).containsExactly("BEIGNETS AU LAIT", "3X ENERGY");
+        // Le stock physique, pas le stock du debut de periode. Le prix de vente, intitule
+        // « Fournisseur », ne se devine pas : c'est a l'ecran de le faire dire.
+        assertThat(apercu.proposition()).containsEntry("designation", 1)
+                .containsEntry("categorie", 2)
+                .containsEntry("stock_initial", 4)
+                .containsEntry("prix_achat_ht", 5)
+                .doesNotContainKey("prix_ht")
+                .doesNotContainKey("code");
+    }
+
+    @Test
+    void sans_colonne_de_code_les_codes_sont_generes_et_la_simulation_dit_vrai() {
+        MultipartFile fiche = fiche(
+                ligne(null, "BEIGNETS AU LAIT", "Autre", 29, 107, 80, 100),
+                ligne(null, "CAKES  GROS ", "Autre", 2, 6, 1500, 2000));
+        CorrespondanceImportDto correspondance = new CorrespondanceImportDto(0, 3, COLONNES);
+
+        RapportImportDto simulation = importArticleService.importer(fiche, true, correspondance);
+        RapportImportDto ecriture = importArticleService.importer(fiche, false, correspondance);
+
+        assertThat(simulation.refusees()).isEmpty();
+        assertThat(simulation.creees()).isEqualTo(2);
+        assertThat(ecriture.creees()).isEqualTo(2);
+        assertThat(ecriture.stocksInitiaux()).isEqualTo(2);
+
+        ArticleDto cakes = articleService.findByCodeArticle("ART-00002");
+        assertThat(cakes.getDesignation()).isEqualTo("CAKES GROS");
+        assertThat(cakes.getPrixUnitaireHt()).isEqualByComparingTo("2000");
+        assertThat(cakes.getPrixAchatHt()).isEqualByComparingTo("1500");
+    }
+
+    @Test
+    void la_meme_fiche_rejouee_met_a_jour_au_lieu_de_doubler() {
+        CorrespondanceImportDto correspondance = new CorrespondanceImportDto(0, 3, COLONNES);
+        importArticleService.importer(fiche(ligne(null, "Beignets au lait", "Autre", 29, 107, 80, 100)),
+                false, correspondance);
+
+        RapportImportDto rejouee = importArticleService.importer(fiche(
+                ligne(null, "BEIGNETS AU LAIT", "Autre", 29, 107, 80, 125),
+                ligne(null, "PAINS MIE", "Autre", 2, 4, 400, 500)), false, correspondance);
+
+        assertThat(rejouee.modifiees()).isEqualTo(1);
+        assertThat(rejouee.creees()).isEqualTo(1);
+        assertThat(articleService.findByCodeArticle("ART-00001").getPrixUnitaireHt()).isEqualByComparingTo("125");
+        assertThat(articleService.findByCodeArticle("ART-00002").getDesignation()).isEqualTo("PAINS MIE");
+    }
+
+    @Test
+    void deux_lignes_du_meme_article_sont_signalees() {
+        RapportImportDto rapport = importArticleService.importer(fiche(
+                ligne(null, "Raisin sec", "Épicerie", 5, 14, 250, 300),
+                ligne(null, "RAISIN SEC", "Épicerie", 5, 14, 250, 300)), true,
+                new CorrespondanceImportDto(0, 3, COLONNES));
+
+        assertThat(rapport.refusees()).singleElement()
+                .satisfies(r -> assertThat(r.raison()).contains("déjà ligne 4"));
+    }
+
+    @Test
+    void une_correspondance_sans_prix_ou_a_colonne_double_est_refusee_d_emblee() {
+        MultipartFile fiche = fiche(ligne(null, "PAINS MIE", "Autre", 2, 4, 400, 500));
+
+        assertThatThrownBy(() -> importArticleService.importer(fiche, true,
+                new CorrespondanceImportDto(0, 3, Map.of("designation", 1))))
+                .isInstanceOf(InvalidEntityException.class)
+                .hasMessageContaining("prix de vente");
+        assertThatThrownBy(() -> importArticleService.importer(fiche, true,
+                new CorrespondanceImportDto(0, 3, Map.of("designation", 1, "prix_ht", 6, "prix_achat_ht", 6))))
+                .isInstanceOf(InvalidEntityException.class)
+                .hasMessageContaining("deux champs");
+    }
+
+    private static List<Object> ligne(Object... valeurs) {
+        return Arrays.asList(valeurs);
+    }
+
+    @SafeVarargs
+    private static MultipartFile fiche(List<Object>... lignes) {
+        try (Workbook classeur = new XSSFWorkbook(); ByteArrayOutputStream sortie = new ByteArrayOutputStream()) {
+            Sheet feuille = classeur.createSheet("Stock alimentation");
+            feuille.createRow(0).createCell(0).setCellValue("FICHE DE SUIVI DE STOCK");
+            feuille.createRow(1).createCell(0).setCellValue("Renseigner les mouvements et compter régulièrement.");
+            ecrire(feuille.createRow(2), ENTETE);
+            for (int i = 0; i < lignes.length; i++) {
+                ecrire(feuille.createRow(i + 3), lignes[i]);
+            }
+            classeur.createSheet("Mode d'emploi").createRow(0).createCell(0).setCellValue("1. Remplir chaque jour.");
+            classeur.write(sortie);
+            return new MockMultipartFile("fichier", "fiche.xlsx", null, sortie.toByteArray());
+        } catch (Exception impossible) {
+            throw new IllegalStateException(impossible);
+        }
+    }
+
+    private static void ecrire(Row ligne, List<Object> valeurs) {
+        for (int c = 0; c < valeurs.size(); c++) {
+            Object v = valeurs.get(c);
+            if (v instanceof Number n) {
+                ligne.createCell(c).setCellValue(n.doubleValue());
+            } else if (v != null) {
+                ligne.createCell(c).setCellValue(v.toString());
+            }
+        }
+    }
+}
