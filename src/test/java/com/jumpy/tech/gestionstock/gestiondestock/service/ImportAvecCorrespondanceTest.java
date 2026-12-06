@@ -159,6 +159,106 @@ class ImportAvecCorrespondanceTest extends AbstractIntegrationTest {
                 .hasMessageContaining("deux champs");
     }
 
+    @Test
+    void une_colonne_sans_titre_a_droite_des_en_tetes_reste_proposee() {
+        // Le prix de vente en H, saisi sans titre, apres la derniere colonne titree.
+        ApercuClasseurDto apercu = importArticleService.apercu(fiche(
+                ligne(null, "PAINS MIE", "Autre", 2, 4, 400, null, 500)), null, null);
+
+        assertThat(apercu.colonnes()).anySatisfy(c -> {
+            assertThat(c.lettre()).isEqualTo("H");
+            assertThat(c.libelle()).isEqualTo("Colonne H");
+            assertThat(c.exemples()).containsExactly("500");
+        });
+    }
+
+    @Test
+    void l_en_tete_devine_n_est_pas_une_ligne_de_donnees_plus_remplie() {
+        // L'en-tete n'a pas de titre en A (la date), les lignes de donnees si : elles ont plus de
+        // cellules remplies, mais leurs prix et leurs stocks sont des nombres.
+        MultipartFile fiche = classeur(List.of(
+                List.of("FICHE DE SUIVI"),
+                Arrays.asList(null, "Désignation", "Catégorie", "Stock physique", "Prix d'achat", "Prix de vente"),
+                ligne(46336, "BEIGNETS AU LAIT", "Autre", 107, 80, 100),
+                ligne(46337, "PAINS MIE", "Autre", 4, 400, 500)));
+
+        ApercuClasseurDto apercu = importArticleService.apercu(fiche, null, null);
+
+        assertThat(apercu.ligneEntete()).isEqualTo(2);
+        assertThat(apercu.lignes()).isEqualTo(2);
+    }
+
+    @Test
+    void un_modele_retouche_garde_ses_conditionnements() {
+        // Le modele, un en-tete renomme : il passe par la correspondance, avec sa colonne de code.
+        Workbook classeur = new XSSFWorkbook();
+        Sheet articles = classeur.createSheet("Articles");
+        ecrire(articles.createRow(0), List.of("code", "designation", "prix_vente_ht", "taux_tva", "seuil_alerte", "categorie"));
+        ecrire(articles.createRow(1), ligne("CIM50", "Ciment 50 kg", 4650, null, null, null));
+        Sheet cond = classeur.createSheet("Conditionnements");
+        ecrire(cond.createRow(0), List.of("code_article", "libelle", "contenance", "prix_ht", "code_barres"));
+        ecrire(cond.createRow(1), ligne("CIM50", "Palette de 40", 40, 180000, null));
+
+        RapportImportDto rapport = importArticleService.importer(fichier(classeur), true,
+                new CorrespondanceImportDto(0, 1, Map.of("code", 0, "designation", 1, "prix_ht", 2)));
+
+        assertThat(rapport.refusees()).isEmpty();
+        assertThat(rapport.conditionnements()).isEqualTo(1);
+    }
+
+    @Test
+    void sans_code_la_feuille_conditionnements_est_signalee_et_non_ignoree_en_silence() {
+        Workbook classeur = new XSSFWorkbook();
+        Sheet articles = classeur.createSheet("Articles");
+        ecrire(articles.createRow(0), List.of("Désignation", "Prix"));
+        ecrire(articles.createRow(1), ligne("Ciment 50 kg", 4650));
+        Sheet cond = classeur.createSheet("Conditionnements");
+        ecrire(cond.createRow(0), List.of("code_article", "libelle", "contenance", "prix_ht", "code_barres"));
+        ecrire(cond.createRow(1), ligne("CIM50", "Palette de 40", 40, 180000, null));
+
+        RapportImportDto rapport = importArticleService.importer(fichier(classeur), true,
+                new CorrespondanceImportDto(0, 1, Map.of("designation", 0, "prix_ht", 1)));
+
+        assertThat(rapport.creees()).isEqualTo(1);
+        assertThat(rapport.avertissements()).anySatisfy(a ->
+                assertThat(a.raison()).contains("Feuille Conditionnements ignorée"));
+    }
+
+    @Test
+    void une_designation_portee_par_deux_articles_du_catalogue_est_refusee() {
+        // Deux articles au catalogue sous le meme nom, a la casse pres.
+        MultipartFile modele = classeur(List.of(
+                List.of("code", "designation", "prix_ht", "taux_tva", "seuil_alerte", "categorie"),
+                ligne("123", "Coca", 500, null, null, null),
+                ligne("456", "COCA", 500, null, null, null)));
+        importArticleService.importer(modele, false);
+
+        RapportImportDto rapport = importArticleService.importer(fiche(
+                ligne(null, "coca", "Boissons", 10, 10, 400, 550)), true,
+                new CorrespondanceImportDto(0, 3, COLONNES));
+
+        assertThat(rapport.refusees()).singleElement()
+                .satisfies(r -> assertThat(r.raison()).contains("Plusieurs articles du catalogue"));
+    }
+
+    private static MultipartFile classeur(List<List<Object>> lignes) {
+        Workbook classeur = new XSSFWorkbook();
+        Sheet feuille = classeur.createSheet("Feuille");
+        for (int i = 0; i < lignes.size(); i++) {
+            ecrire(feuille.createRow(i), lignes.get(i));
+        }
+        return fichier(classeur);
+    }
+
+    private static MultipartFile fichier(Workbook classeur) {
+        try (classeur; ByteArrayOutputStream sortie = new ByteArrayOutputStream()) {
+            classeur.write(sortie);
+            return new MockMultipartFile("fichier", "fiche.xlsx", null, sortie.toByteArray());
+        } catch (Exception impossible) {
+            throw new IllegalStateException(impossible);
+        }
+    }
+
     private static List<Object> ligne(Object... valeurs) {
         return Arrays.asList(valeurs);
     }

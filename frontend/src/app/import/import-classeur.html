@@ -78,7 +78,7 @@
         @if (a.feuilles.length > 1) {
           <mat-form-field appearance="outline" subscriptSizing="dynamic">
             <mat-label>Feuille</mat-label>
-            <mat-select [value]="a.feuille" (valueChange)="changerDeFeuille($event)" [disabled]="analyse()">
+            <mat-select [value]="feuilleAffichee()" (valueChange)="changerDeFeuille($event)" [disabled]="analyse() || envoi()">
               @for (f of a.feuilles; track $index) {
                 <mat-option [value]="$index">{{ f }}</mat-option>
               }
@@ -87,8 +87,8 @@
         }
         <mat-form-field appearance="outline" subscriptSizing="dynamic">
           <mat-label>Ligne des en-têtes</mat-label>
-          <mat-select [value]="a.ligneEntete" (valueChange)="changerDEnTete($event)" [disabled]="analyse()">
-            @for (n of lignesPossibles; track n) {
+          <mat-select [value]="ligneAffichee()" (valueChange)="changerDEnTete($event)" [disabled]="analyse() || envoi()">
+            @for (n of lignesPossibles(); track n) {
               <mat-option [value]="n">Ligne {{ n }}</mat-option>
             }
           </mat-select>
@@ -119,6 +119,7 @@
                 <mat-select
                   [value]="pris ?? aucune"
                   (valueChange)="choisirColonne(champ.cle, $event)"
+                  [disabled]="analyse() || envoi()"
                   [aria-label]="'Colonne pour ' + champ.libelle"
                 >
                   <mat-option [value]="aucune">— Aucune —</mat-option>

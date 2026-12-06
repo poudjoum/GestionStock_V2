@@ -168,8 +168,29 @@ export class ImportClasseur {
   protected readonly aucune = -1;
   protected readonly apercu = signal<ApercuClasseur | null>(null);
   protected readonly choix = signal<Choix>({});
-  /** Les lignes ou l'en-tete peut se trouver : les dix du haut, comme le cherche le serveur. */
-  protected readonly lignesPossibles = Array.from({ length: 11 }, (_, i) => i + 1);
+  /**
+   * La feuille et la ligne d'en-tete que montrent les listes. A part de l'apercu : si la relecture
+   * echoue, elles reviennent a celles de l'apercu en vigueur — sans quoi la liste afficherait une
+   * ligne et l'import en enverrait une autre.
+   */
+  protected readonly feuilleAffichee = signal(0);
+  protected readonly ligneAffichee = signal(0);
+
+  /**
+   * Les lignes ou l'en-tete peut se trouver : les onze du haut, et assez en dessous de celle que
+   * le serveur a retenue pour qu'elle figure toujours dans la liste.
+   */
+  protected readonly lignesPossibles = computed(() => {
+    const max = Math.max(11, (this.apercu()?.ligneEntete ?? 0) + 10);
+    return Array.from({ length: max }, (_, i) => i + 1);
+  });
+
+  /**
+   * Le numero de la derniere demande lancee. Une reponse qui revient apres un changement de
+   * colonne, de feuille ou de fichier decrit un etat qui n'est plus celui de l'ecran : elle est
+   * ignoree, sans quoi le rapport affiche ne serait pas celui de l'import envoye.
+   */
+  private demande = 0;
 
   /** Le mode correspondance : un apercu lu et un fichier qui ne suit pas le modele. */
   protected readonly enCorrespondance = computed(() => {
@@ -216,7 +237,10 @@ export class ImportClasseur {
 
   protected choisirColonne(champ: string, colonne: number): void {
     this.choix.update((c) => ({ ...c, [champ]: colonne === this.aucune ? null : colonne }));
-    // Le rapport affiche disait ce qu'entrerait l'ancienne correspondance : il ne vaut plus.
+    // Le rapport affiche disait ce qu'entrerait l'ancienne correspondance : il ne vaut plus, pas
+    // plus que celui d'une verification encore en cours.
+    this.demande++;
+    this.analyse.set(false);
     this.rapport.set(null);
   }
 
@@ -275,6 +299,7 @@ export class ImportClasseur {
     if (!choisi) {
       return;
     }
+    this.demande++;
     this.fichier.set(choisi);
     this.rapport.set(null);
     this.apercu.set(null);
@@ -291,8 +316,10 @@ export class ImportClasseur {
    * Lire les colonnes avant tout : un fichier au format du modele part droit a la simulation,
    * comme avant ; un autre fait d'abord dire quelle colonne porte quoi.
    */
-  private lire(choisi: File, feuille?: number, ligneEntete?: number): void {
+  private lire(choisi: File, feuille?: number, ligneEntete?: number, garderLesChoix = false): void {
+    const numero = ++this.demande;
     this.analyse.set(true);
+    this.erreur.set(null);
     const corps = new FormData();
     corps.append('fichier', choisi);
     const params: Record<string, number> = {};
@@ -306,20 +333,41 @@ export class ImportClasseur {
       })
       .subscribe({
         next: (apercu) => {
+          if (numero !== this.demande) {
+            return;
+          }
           this.analyse.set(false);
           this.apercu.set(apercu);
+          this.feuilleAffichee.set(apercu.feuille);
+          this.ligneAffichee.set(apercu.ligneEntete);
           if (apercu.conforme && feuille === undefined && ligneEntete === undefined) {
             this.simuler(choisi);
             return;
           }
+          // Deplacer la ligne d'en-tete ne change pas ce que contiennent les colonnes : les choix
+          // faits a la main restent — le prix en N, que rien ne pouvait deviner —, et seuls les
+          // champs encore vides prennent la proposition.
+          const anciens = this.choix();
+          const presentes = new Set(apercu.colonnes.map((c) => c.index));
           const choix: Choix = {};
           for (const champ of CHAMPS) {
-            choix[champ.cle] = apercu.proposition[champ.cle] ?? null;
+            const ancien = anciens[champ.cle] ?? null;
+            choix[champ.cle] =
+              garderLesChoix && ancien !== null && presentes.has(ancien)
+                ? ancien
+                : (apercu.proposition[champ.cle] ?? null);
           }
           this.choix.set(choix);
         },
         error: (echec: unknown) => {
+          if (numero !== this.demande) {
+            return;
+          }
           this.analyse.set(false);
+          // Les listes reviennent a l'apercu en vigueur : c'est lui que l'import enverra.
+          const enVigueur = this.apercu();
+          this.feuilleAffichee.set(enVigueur?.feuille ?? 0);
+          this.ligneAffichee.set(enVigueur?.ligneEntete ?? 0);
           this.erreur.set(messageDErreur(echec, "Ce fichier n'a pas pu être lu."));
         },
       });
@@ -329,6 +377,7 @@ export class ImportClasseur {
   protected changerDeFeuille(feuille: number): void {
     const choisi = this.fichier();
     if (choisi) {
+      this.feuilleAffichee.set(feuille);
       this.rapport.set(null);
       this.lire(choisi, feuille);
     }
@@ -337,8 +386,9 @@ export class ImportClasseur {
   protected changerDEnTete(ligne: number): void {
     const choisi = this.fichier();
     if (choisi) {
+      this.ligneAffichee.set(ligne);
       this.rapport.set(null);
-      this.lire(choisi, this.apercu()?.feuille ?? 0, ligne);
+      this.lire(choisi, this.apercu()?.feuille ?? 0, ligne, true);
     }
   }
 
@@ -352,13 +402,20 @@ export class ImportClasseur {
   }
 
   private simuler(choisi: File): void {
+    const numero = ++this.demande;
     this.analyse.set(true);
     this.envoyer(choisi, true).subscribe({
       next: (rapport) => {
+        if (numero !== this.demande) {
+          return;
+        }
         this.analyse.set(false);
         this.rapport.set(rapport);
       },
       error: (echec: unknown) => {
+        if (numero !== this.demande) {
+          return;
+        }
         this.analyse.set(false);
         // Le message du serveur dit quelles colonnes il attendait, ou pourquoi le fichier est
         // illisible. Le remplacer par un texte generique effacerait la seule chose utile.
@@ -368,6 +425,8 @@ export class ImportClasseur {
   }
 
   protected recommencer(): void {
+    this.demande++;
+    this.analyse.set(false);
     this.fichier.set(null);
     this.rapport.set(null);
     this.apercu.set(null);
