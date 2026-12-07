@@ -18,5 +18,11 @@ public enum TypeNotification {
     COMPTE_CREE,
 
     /** L'abonnement du commerce : activation, echeance qui approche, retard, fermeture. */
-    ABONNEMENT
+    ABONNEMENT,
+
+    /** Un tiroir cloture attend que le gerant recompte et valide. */
+    CAISSE_A_VALIDER,
+
+    /** Un ecart de caisse constate, ou un encaissement arrive apres la validation du tiroir. */
+    ECART_CAISSE
 }

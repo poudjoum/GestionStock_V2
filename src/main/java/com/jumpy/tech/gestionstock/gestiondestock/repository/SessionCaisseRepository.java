@@ -2,6 +2,8 @@ package com.jumpy.tech.gestionstock.gestiondestock.repository;
 
 import com.jumpy.tech.gestionstock.gestiondestock.entities.SessionCaisse;
 import com.jumpy.tech.gestionstock.gestiondestock.entities.StatutSessionCaisse;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
@@ -28,4 +30,16 @@ public interface SessionCaisseRepository extends JpaRepository<SessionCaisse, Lo
             + " order by s.ouverteLe desc")
     List<SessionCaisse> couvrant(@Param("idCaissier") Long idCaissier, @Param("idSite") Long idSite,
                                  @Param("quand") Instant quand);
+
+    /** Les tiroirs d'une entreprise, du plus recent au plus ancien, chaque filtre facultatif. */
+    @Query("select s from SessionCaisse s where s.idEntreprise = :idEntreprise"
+            + " and (:statut is null or s.statut = :statut)"
+            + " and (:idSite is null or s.site.id = :idSite)"
+            + " and (:idCaissier is null or s.idCaissier = :idCaissier)"
+            + " order by s.ouverteLe desc")
+    Page<SessionCaisse> rechercher(@Param("idEntreprise") Long idEntreprise,
+                                   @Param("statut") StatutSessionCaisse statut,
+                                   @Param("idSite") Long idSite,
+                                   @Param("idCaissier") Long idCaissier,
+                                   Pageable pageable);
 }

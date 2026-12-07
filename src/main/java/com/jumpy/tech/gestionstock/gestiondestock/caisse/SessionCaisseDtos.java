@@ -1,8 +1,12 @@
 package com.jumpy.tech.gestionstock.gestiondestock.caisse;
 
+import com.jumpy.tech.gestionstock.gestiondestock.entities.DestinationVersement;
 import com.jumpy.tech.gestionstock.gestiondestock.entities.LigneBilletage;
+import com.jumpy.tech.gestionstock.gestiondestock.entities.ModeReglement;
+import com.jumpy.tech.gestionstock.gestiondestock.entities.MouvementCaisse;
 import com.jumpy.tech.gestionstock.gestiondestock.entities.SessionCaisse;
 import com.jumpy.tech.gestionstock.gestiondestock.entities.StatutSessionCaisse;
+import com.jumpy.tech.gestionstock.gestiondestock.entities.TypeMouvementCaisse;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
@@ -48,6 +52,92 @@ public final class SessionCaisseDtos {
         private List<LigneBilletageDto> billetage;
     }
 
+    /**
+     * Une sortie de caisse ou un versement.
+     *
+     * `id`, `date` et `idAuteur` ne sont que lus : la date est celle de l'enregistrement, l'auteur
+     * celui qui est connecte.
+     */
+    @Data
+    @Builder
+    @NoArgsConstructor
+    @AllArgsConstructor
+    public static class MouvementDto {
+        private Long id;
+        private TypeMouvementCaisse type;
+        /** ESPECES ou CHEQUE : seuls ces deux-la sont dans le tiroir. */
+        private ModeReglement mode;
+        private BigDecimal montant;
+        /** Pour des cheques : combien sortent du tiroir. Un, si rien n'est dit. */
+        private Integer nombreCheques;
+        private String motif;
+        private String categorie;
+        private DestinationVersement destination;
+        private String beneficiaire;
+        private String reference;
+        private Instant date;
+        private Long idAuteur;
+
+        public static MouvementDto fromEntity(MouvementCaisse m) {
+            return MouvementDto.builder()
+                    .id(m.getId())
+                    .type(m.getType())
+                    .mode(m.getMode())
+                    .montant(m.getMontant())
+                    .nombreCheques(m.getNombreCheques())
+                    .motif(m.getMotif())
+                    .categorie(m.getCategorie())
+                    .destination(m.getDestination())
+                    .beneficiaire(m.getBeneficiaire())
+                    .reference(m.getReference())
+                    .date(m.getDateMouvement())
+                    .idAuteur(m.getIdAuteur())
+                    .build();
+        }
+    }
+
+    /**
+     * Ce que le caissier compte en fermant son tiroir.
+     *
+     * Comme a l'ouverture, les especes se deduisent du billetage ; le montant seul suffit quand
+     * on ne compte pas coupure par coupure.
+     */
+    @Data
+    @Builder
+    @NoArgsConstructor
+    @AllArgsConstructor
+    public static class ClotureDto {
+        private BigDecimal especes;
+        private List<LigneBilletageDto> billetage;
+        private Integer chequesNombre;
+        private BigDecimal chequesMontant;
+        private String commentaire;
+    }
+
+    /** Ce que le gerant recompte en recevant l'argent, et ce qu'il en dit. */
+    @Data
+    @Builder
+    @NoArgsConstructor
+    @AllArgsConstructor
+    public static class ValidationDto {
+        private BigDecimal especes;
+        private List<LigneBilletageDto> billetage;
+        private Integer chequesNombre;
+        private BigDecimal chequesMontant;
+        /** Obligatoire des qu'il y a un ecart : c'est l'explication qu'on relira. */
+        private String observation;
+    }
+
+    /** Les reglages de caisse du commerce. */
+    @Data
+    @Builder
+    @NoArgsConstructor
+    @AllArgsConstructor
+    public static class ReglagesDto {
+        private Boolean caisseObligatoire;
+        private BigDecimal seuilEcart;
+    }
+
     @Data
     @Builder
     @NoArgsConstructor
@@ -57,12 +147,18 @@ public final class SessionCaisseDtos {
         private Long idSite;
         private String nomSite;
         private Long idCaissier;
+        private String nomCaissier;
         private StatutSessionCaisse statut;
         private Instant ouverteLe;
         private BigDecimal fondOuverture;
         private List<LigneBilletageDto> billetageOuverture;
         private Instant clotureeLe;
         private Instant valideeLe;
+        private Long idValidateur;
+        private String nomValidateur;
+        /** Connus a la validation seulement. */
+        private BigDecimal ecartEspeces;
+        private BigDecimal ecartCheques;
 
         public static SessionDto fromEntity(SessionCaisse session, List<LigneBilletage> billetageOuverture) {
             return SessionDto.builder()
@@ -76,7 +172,95 @@ public final class SessionCaisseDtos {
                     .billetageOuverture(billetageOuverture.stream().map(LigneBilletageDto::fromEntity).toList())
                     .clotureeLe(session.getClotureeLe())
                     .valideeLe(session.getValideeLe())
+                    .idValidateur(session.getIdValidateur())
+                    .ecartEspeces(session.getEcartEspeces())
+                    .ecartCheques(session.getEcartCheques())
                     .build();
         }
+    }
+
+    /**
+     * Ce qu'un tiroir doit contenir d'un moyen de paiement, et ce qu'on y a trouve.
+     *
+     * Trois montants, deux personnes : le systeme dit ce qui est attendu, le caissier ce qu'il a
+     * compte, le gerant ce qu'il a recu. L'ecart officiel est recu moins attendu ; l'ecart de
+     * remise, recu moins declare, dit si un manque est apparu entre le tiroir et le gerant.
+     */
+    @Data
+    @Builder
+    @NoArgsConstructor
+    @AllArgsConstructor
+    public static class TiroirDto {
+        private ModeReglement mode;
+        /** Le fond d'ouverture ; zero pour les cheques. */
+        private BigDecimal fond;
+        private BigDecimal encaisse;
+        private long nombreEncaissements;
+        private BigDecimal sorties;
+        private BigDecimal versements;
+        private BigDecimal attendu;
+        /** Le nombre de cheques attendus ; nul pour les especes. */
+        private Integer nombreAttendu;
+
+        private BigDecimal declare;
+        private Integer nombreDeclare;
+        private BigDecimal recu;
+        private Integer nombreRecu;
+
+        /** Declare moins attendu : ce que le caissier a trouve dans son tiroir. */
+        private BigDecimal ecartCaissier;
+        /** Recu moins attendu : l'ecart officiel, constate par le gerant. */
+        private BigDecimal ecart;
+        /** Recu moins declare : ce qui a change entre le tiroir et la remise au gerant. */
+        private BigDecimal ecartRemise;
+    }
+
+    @Data
+    @Builder
+    @NoArgsConstructor
+    @AllArgsConstructor
+    public static class TotalParModeDto {
+        private ModeReglement mode;
+        private BigDecimal montant;
+        private long nombre;
+    }
+
+    /**
+     * Le rapport d'un tiroir : ce qui est entre, ce qui est sorti, ce qui devrait rester, ce
+     * qu'on a trouve.
+     *
+     * `aveugle` : le caissier qui consulte son propre tiroir encore ouvert ne voit ni les
+     * encaissements ni l'attendu. Il compterait sinon pour retrouver un chiffre, et l'ecart ne
+     * voudrait plus rien dire.
+     */
+    @Data
+    @Builder
+    @NoArgsConstructor
+    @AllArgsConstructor
+    public static class RapportDto {
+        private SessionDto session;
+        private boolean aveugle;
+
+        private TiroirDto especes;
+        private TiroirDto cheques;
+        /** Mobile money, virement, autre : ils ne sont pas dans le tiroir, on les rapproche d'un releve. */
+        private List<TotalParModeDto> autres;
+        /** Les bons d'achat recus : ils reglent des ventes, mais aucun argent n'entre. */
+        private TotalParModeDto bonsAchat;
+        /** Tout ce qui est entre, hors bons d'achat. */
+        private BigDecimal totalEncaisse;
+
+        private List<MouvementDto> mouvements;
+        private List<LigneBilletageDto> billetageCloture;
+        private List<LigneBilletageDto> billetageReception;
+        private String commentaireCloture;
+        private String observationValidation;
+
+        /**
+         * Ce qui est arrive dans le tiroir apres sa validation : une vente faite hors ligne,
+         * synchronisee plus tard. Le rapport valide ne bouge pas ; cet argent est montre a part.
+         */
+        private BigDecimal encaisseApresValidation;
+        private long nombreApresValidation;
     }
 }

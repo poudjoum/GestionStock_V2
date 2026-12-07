@@ -83,4 +83,18 @@ public interface ReglementRepository extends JpaRepository<Reglement, Long> {
     @Query("select r from Reglement r where r.dateReglement >= :debut and r.dateReglement < :fin " +
             "order by r.dateReglement desc")
     Page<Reglement> detail(@Param("debut") Instant debut, @Param("fin") Instant fin, Pageable pageable);
+
+    /** Ce qui est entre dans un tiroir, par moyen de paiement. */
+    @Query("select r.mode, coalesce(sum(r.montant), 0), count(r) from Reglement r "
+            + "where r.session.id = :idSession group by r.mode order by r.mode")
+    List<Object[]> totauxParModePourSession(@Param("idSession") Long idSession);
+
+    /**
+     * Ce qui est arrive dans un tiroir apres un instant — une vente faite hors ligne, synchronisee
+     * apres la validation. Les bons d'achat n'en sont pas : aucun argent n'est entre.
+     */
+    @Query("select coalesce(sum(r.montant), 0), count(r) from Reglement r where r.session.id = :idSession "
+            + "and r.creationDate > :apres "
+            + "and r.mode <> com.jumpy.tech.gestionstock.gestiondestock.entities.ModeReglement.BON_ACHAT")
+    List<Object[]> arrivesApres(@Param("idSession") Long idSession, @Param("apres") Instant apres);
 }

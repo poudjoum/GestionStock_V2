@@ -70,4 +70,8 @@ public class MouvementCaisse extends AbstractEntity {
 
     @Column(name = "id_auteur")
     private Long idAuteur;
+
+    /** Combien de cheques sortent ; nul pour des especes. */
+    @Column(name = "nombre_cheques")
+    private Integer nombreCheques;
 }

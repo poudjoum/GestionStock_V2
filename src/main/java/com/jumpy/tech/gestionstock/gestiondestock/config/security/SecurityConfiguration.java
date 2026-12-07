@@ -295,6 +295,18 @@ public class SecurityConfiguration {
                         // telephone : c'est au gerant de les appeler, pas au comptoir.
                         .requestMatchers(HttpMethod.GET, API + "/lots/*/rappel").hasAnyRole(ADMIN, MANAGER)
 
+                        // Les tiroirs de caisse. Valider, c'est constater l'ecart d'un autre :
+                        // le gerant ou l'administrateur. Regler la caisse — l'imposer pour vendre,
+                        // fixer le seuil d'alerte — revient a l'administrateur. Ouvrir, sortir de
+                        // l'argent et cloturer se font au comptoir : ceux qui vendent.
+                        .requestMatchers(HttpMethod.POST, API + "/caisse/sessions/*/validation")
+                            .hasAnyRole(ADMIN, MANAGER)
+                        .requestMatchers(HttpMethod.PUT, API + "/caisse/reglages").hasRole(ADMIN)
+                        .requestMatchers(HttpMethod.POST, API + "/caisse/sessions", API + "/caisse/sessions/courante/**")
+                            .hasAnyRole(ADMIN, MANAGER, CAISSIER)
+                        .requestMatchers(HttpMethod.DELETE, API + "/caisse/sessions/courante/mouvements/*")
+                            .hasAnyRole(ADMIN, MANAGER, CAISSIER)
+
                         // La recette du jour n'est pas une information pour tout le monde : la
                         // regle generale ouvre les lectures a tout compte connecte, ce qui
                         // montrerait le chiffre d'affaires au magasinier.
