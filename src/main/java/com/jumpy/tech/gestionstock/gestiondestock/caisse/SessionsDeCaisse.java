@@ -199,15 +199,18 @@ public class SessionsDeCaisse {
         Contenu contenu = contenu(session);
         BigDecimal disponible = demande.getMode() == ModeReglement.ESPECES
                 ? contenu.especesAttendues() : contenu.chequesAttendus();
+        // Le refus ne dit pas ce que le tiroir contient : celui qui sort l'argent est le caissier
+        // de ce tiroir, et lui donner le disponible, c'etait lui donner l'attendu avant sa
+        // cloture a l'aveugle.
         if (demande.getMontant().compareTo(disponible) > 0) {
             throw new InvalidEntityException("Le tiroir ne contient pas autant",
                     ErrorCodes.SESSION_CAISSE_NOT_VALID,
-                    List.of("Disponible en " + libelle(demande.getMode()) + " : " + formate(disponible)));
+                    List.of("Recomptez le tiroir avant de sortir cette somme"));
         }
         if (nombreCheques != null && nombreCheques > contenu.nombreChequesAttendus()) {
             throw new InvalidEntityException("Le tiroir ne contient pas autant de chèques",
                     ErrorCodes.SESSION_CAISSE_NOT_VALID,
-                    List.of("Chèques dans le tiroir : " + contenu.nombreChequesAttendus()));
+                    List.of("Recomptez les chèques avant de les sortir"));
         }
 
         MouvementCaisse mouvement = new MouvementCaisse();

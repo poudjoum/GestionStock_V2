@@ -256,7 +256,10 @@ class CycleDeCaisseTest extends AbstractIntegrationTest {
 
         assertThatThrownBy(() -> sessions.enregistrerMouvement(versement("55001", ModeReglement.ESPECES)))
                 .isInstanceOf(InvalidEntityException.class)
-                .hasMessageContaining("ne contient pas autant");
+                .hasMessageContaining("ne contient pas autant")
+                // Le refus ne trahit pas l'attendu au caissier, avant sa cloture a l'aveugle.
+                .satisfies(e -> assertThat(String.join(" ", ((InvalidEntityException) e).getErrors()))
+                        .doesNotContain("55").doesNotContain("000"));
         // Tout le contenu, en revanche, peut partir.
         assertThat(sessions.enregistrerMouvement(versement("55000", ModeReglement.ESPECES)).getId()).isNotNull();
     }
