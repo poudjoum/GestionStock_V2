@@ -216,11 +216,30 @@ export const MENU: EntreeDeMenu[] = [
     roles: ['ROLE_ADMIN', 'ROLE_MANAGER', 'ROLE_MAGASINIER'],
   },
   {
+    // Apres « Vendre » : le caissier doit continuer d'arriver sur le comptoir.
+    chemin: '/ma-caisse',
+    groupe: 'ventes',
+    libelle: 'Ma caisse',
+    icone: 'point_of_sale',
+    // Ouvrir son tiroir, noter ce qui en sort, le fermer : ceux qui vendent au comptoir.
+    roles: ['ROLE_ADMIN', 'ROLE_MANAGER', 'ROLE_CAISSIER'],
+  },
+  {
+    chemin: '/caisses',
+    groupe: 'ventes',
+    libelle: 'Contrôle des caisses',
+    icone: 'fact_check',
+    // Valider les tiroirs, lire le journal du jour : le bureau.
+    roles: ['ROLE_ADMIN', 'ROLE_MANAGER', 'ROLE_COMPTABLE'],
+  },
+  {
     chemin: '/caisse',
     groupe: 'ventes',
-    libelle: 'Caisse',
+    libelle: 'Recette',
     icone: 'account_balance_wallet',
-    roles: ['ROLE_ADMIN', 'ROLE_MANAGER', 'ROLE_CAISSIER', 'ROLE_COMPTABLE'],
+    // Ce qui est entre, par moyen de paiement. Plus pour le caissier : il y lisait ce que son
+    // tiroir devait contenir avant de le compter.
+    roles: ['ROLE_ADMIN', 'ROLE_MANAGER', 'ROLE_COMPTABLE'],
   },
   {
     chemin: '/campagnes',

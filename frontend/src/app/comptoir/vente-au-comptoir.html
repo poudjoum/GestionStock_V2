@@ -51,6 +51,14 @@
           </span>
         }
       </div>
+    } @else if (caisseFermee()) {
+      <div class="bandeau bandeau--danger" role="alert">
+        <mat-icon aria-hidden="true">lock</mat-icon>
+        <span>
+          <b>Votre caisse n’est pas ouverte.</b>
+          Le magasin exige une caisse ouverte pour vendre : <a routerLink="/ma-caisse">ouvrez-la ici</a>.
+        </span>
+      </div>
     } @else if (enAttente() > 0) {
       <div class="bandeau bandeau--info" role="status">
         <mat-icon aria-hidden="true">cloud_upload</mat-icon>
