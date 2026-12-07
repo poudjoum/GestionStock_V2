@@ -7,7 +7,7 @@ describe('groupesPour', () => {
 
   it('ne montre au caissier que ses groupes, sans groupe vide', () => {
     expect(noms(['ROLE_CAISSIER'])).toEqual([
-      ['Ventes', ['Vendre', 'Caisse']],
+      ['Ventes', ['Vendre', 'Ma caisse']],
       ['Clients et promos', ['Clients']],
     ]);
   });

@@ -16,6 +16,7 @@ import org.springframework.test.web.servlet.ResultMatcher;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /**
@@ -290,5 +291,59 @@ class SecuriteApiTest extends AbstractIntegrationTest {
                 .assertThat(resultat.getResponse().getStatus())
                 .as("la requete doit atteindre le controleur")
                 .isNotIn(401, 403);
+    }
+
+    // --- Les tiroirs de caisse ----------------------------------------------------------------
+
+    @Test
+    @WithMockUser(roles = "CAISSIER")
+    void le_caissier_ne_valide_pas_une_caisse() throws Exception {
+        mockMvc.perform(post(API + "/caisse/sessions/1/validation")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"especes\":0}"))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    @WithMockUser(roles = "MAGASINIER")
+    void le_magasinier_n_ouvre_pas_de_caisse() throws Exception {
+        mockMvc.perform(post(API + "/caisse/sessions")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"fond\":0}"))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    @WithMockUser(roles = "MAGASINIER")
+    void le_magasinier_ne_lit_pas_les_tiroirs() throws Exception {
+        mockMvc.perform(get(API + "/caisse/sessions"))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    @WithMockUser(roles = "MANAGER")
+    void le_gerant_ne_change_pas_les_reglages_de_caisse() throws Exception {
+        mockMvc.perform(put(API + "/caisse/reglages")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"caisseObligatoire\":true}"))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    @WithMockUser(roles = "CAISSIER")
+    void le_caissier_ne_lit_plus_la_recette_du_magasin() throws Exception {
+        // Il y lisait ce que son tiroir devait contenir : la cloture a l'aveugle n'en serait plus une.
+        mockMvc.perform(get(API + "/caisse/etat")).andExpect(status().isForbidden());
+        mockMvc.perform(get(API + "/caisse/reglements")).andExpect(status().isForbidden());
+        mockMvc.perform(get(API + "/caisse/journal")).andExpect(status().isForbidden());
+    }
+
+    @Test
+    @WithMockUser(roles = "CAISSIER")
+    void le_caissier_ne_ferme_pas_le_tiroir_d_un_autre() throws Exception {
+        mockMvc.perform(post(API + "/caisse/sessions/1/cloture")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"especes\":0}"))
+                .andExpect(status().isForbidden());
     }
 }

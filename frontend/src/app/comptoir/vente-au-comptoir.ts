@@ -48,6 +48,8 @@ import { codesDuGtin, Gs1, lireGs1 } from '../noyau/gs1';
 import { LotDto, Lots } from '../stock/lots.service';
 import { ConditionnementDto, fractionnable, libelleDeLigne, vendables } from '../noyau/conditionnements';
 import type { ArticleDto, ClientDto, EntrepriseDto } from '../noyau/api';
+import { RouterLink } from '@angular/router';
+import { CaisseSessions } from '../caisse/caisse.service';
 
 /** Les montants suivent la regle du serveur : deux decimales, au plus pres. */
 function arrondi(montant: number): number {
@@ -152,6 +154,7 @@ interface Instantane {
     MatProgressBarModule,
     Ticket,
     ScanCamera,
+    RouterLink,
   ],
   templateUrl: './vente-au-comptoir.html',
   styleUrl: './vente-au-comptoir.css',
@@ -430,7 +433,30 @@ export class VenteAuComptoir {
     return magasin?.tauxTva ?? 0;
   }
 
+  /**
+   * Le commerce exige un tiroir ouvert pour vendre, et celui de ce caissier ne l'est pas. Le dire
+   * avant le premier scan vaut mieux qu'un refus au moment d'encaisser, client devant soi. Hors
+   * ligne on ne sait pas, et l'on vend : la vente partira avec sa date et le serveur l'acceptera.
+   */
+  protected readonly caisseFermee = signal(false);
+  private readonly caisses = inject(CaisseSessions);
+
   constructor() {
+    this.caisses
+      .reglages()
+      .pipe(takeUntilDestroyed())
+      .subscribe({
+        next: (reglages) => {
+          if (reglages.caisseObligatoire) {
+            this.caisses.courante().subscribe({
+              next: (session) => this.caisseFermee.set(!session),
+              error: () => undefined,
+            });
+          }
+        },
+        error: () => undefined,
+      });
+
     // L'en-tete du magasin et son regime de TVA, des l'ouverture du comptoir : quand le client
     // attend son ticket, il est trop tard pour aller les chercher.
     this.magasinService

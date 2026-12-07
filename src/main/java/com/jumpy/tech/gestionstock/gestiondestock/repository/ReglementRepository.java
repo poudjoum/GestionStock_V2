@@ -14,6 +14,18 @@ import java.util.List;
 
 public interface ReglementRepository extends JpaRepository<Reglement, Long> {
 
+    /**
+     * Le montant d'un reglement tel qu'il pese dans le tiroir. Les especes a 5 F pres : la piece de
+     * 5 F est la plus petite en circulation, le caissier rend ou encaisse l'arrondi. Le cheque au
+     * franc pres : il est ecrit pour son montant, sans les centimes que la facture peut porter.
+     */
+    String MONTANT_AU_TIROIR = "case "
+            + "when r.mode = com.jumpy.tech.gestionstock.gestiondestock.entities.ModeReglement.ESPECES "
+            + "then round(r.montant / 5, 0) * 5 "
+            + "when r.mode = com.jumpy.tech.gestionstock.gestiondestock.entities.ModeReglement.CHEQUE "
+            + "then round(r.montant, 0) "
+            + "else r.montant end";
+
     List<Reglement> findAllByFactureIdOrderByDateReglementAsc(Long idFacture);
 
     /** Ce qui a ete encaisse sur une facture. `coalesce` : une facture sans reglement vaut zero. */
@@ -83,4 +95,37 @@ public interface ReglementRepository extends JpaRepository<Reglement, Long> {
     @Query("select r from Reglement r where r.dateReglement >= :debut and r.dateReglement < :fin " +
             "order by r.dateReglement desc")
     Page<Reglement> detail(@Param("debut") Instant debut, @Param("fin") Instant fin, Pageable pageable);
+
+    /**
+     * Ce qui est entre dans un tiroir, par moyen de paiement.
+     *
+     * Les especes et les cheques comptent pour ce qui a change de main : des francs entiers. La
+     * facture garde ses centimes (2 444,63 pour un ticket affiche a 2 445), mais le client a donne
+     * 2 445 et le tiroir les contient. Sommer les montants exacts creusait a chaque vente un ecart
+     * de centimes que le caissier ne pouvait pas compter. L'arrondi se fait vente par vente, comme
+     * au comptoir — pas sur le total.
+     */
+    @Query("select r.mode, coalesce(sum(" + MONTANT_AU_TIROIR + "), 0), count(r) from Reglement r "
+            + "where r.session.id = :idSession group by r.mode order by r.mode")
+    List<Object[]> totauxParModePourSession(@Param("idSession") Long idSession);
+
+    /**
+     * Ce qui est arrive dans un tiroir apres un instant — une vente faite hors ligne, synchronisee
+     * apres la validation. Les bons d'achat n'en sont pas : aucun argent n'est entre.
+     */
+    @Query("select coalesce(sum(" + MONTANT_AU_TIROIR + "), 0), count(r) from Reglement r "
+            + "where r.session.id = :idSession and r.creationDate > :apres "
+            + "and r.mode <> com.jumpy.tech.gestionstock.gestiondestock.entities.ModeReglement.BON_ACHAT")
+    List<Object[]> arrivesApres(@Param("idSession") Long idSession, @Param("apres") Instant apres);
+
+    /**
+     * Ce qui est entre sans tiroir sur une periode : les encaissements d'avant les sessions, ceux du
+     * bureau (virement, mobile money), ceux d'un caissier qui n'avait pas ouvert sa caisse.
+     */
+    @Query("select r.mode, coalesce(sum(r.montant), 0), count(r) from Reglement r "
+            + "where r.session is null and r.idEntreprise = :idEntreprise "
+            + "and (:idSite is null or r.facture.vente.site.id = :idSite) "
+            + "and r.dateReglement >= :debut and r.dateReglement < :fin group by r.mode order by r.mode")
+    List<Object[]> horsSession(@Param("idEntreprise") Long idEntreprise, @Param("idSite") Long idSite,
+                               @Param("debut") Instant debut, @Param("fin") Instant fin);
 }

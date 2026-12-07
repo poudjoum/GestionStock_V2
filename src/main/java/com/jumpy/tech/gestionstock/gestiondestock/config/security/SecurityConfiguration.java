@@ -295,6 +295,30 @@ public class SecurityConfiguration {
                         // telephone : c'est au gerant de les appeler, pas au comptoir.
                         .requestMatchers(HttpMethod.GET, API + "/lots/*/rappel").hasAnyRole(ADMIN, MANAGER)
 
+                        // Les tiroirs de caisse. Valider, c'est constater l'ecart d'un autre :
+                        // le gerant ou l'administrateur. Regler la caisse — l'imposer pour vendre,
+                        // fixer le seuil d'alerte — revient a l'administrateur. Ouvrir, sortir de
+                        // l'argent et cloturer se font au comptoir : ceux qui vendent.
+                        //
+                        // Le tiroir du caissier passe en premier : `/caisse/sessions/*/cloture`
+                        // couvre aussi `/caisse/sessions/courante/cloture`, et la regle du gerant,
+                        // lue avant, refusait au caissier de cloturer sa propre caisse.
+                        .requestMatchers(HttpMethod.POST, API + "/caisse/sessions", API + "/caisse/sessions/courante/**")
+                            .hasAnyRole(ADMIN, MANAGER, CAISSIER)
+                        .requestMatchers(HttpMethod.POST, API + "/caisse/sessions/*/validation",
+                                API + "/caisse/sessions/*/cloture")
+                            .hasAnyRole(ADMIN, MANAGER)
+                        // La recette du magasin et le journal des tiroirs : le caissier n'y lit
+                        // plus rien. Il y trouvait ce que son tiroir devait contenir, et la
+                        // cloture a l'aveugle n'aurait plus d'aveugle que le nom. Il garde la
+                        // lecture de ses propres tiroirs, que le service limite aux siens.
+                        .requestMatchers(HttpMethod.GET, API + "/caisse/etat", API + "/caisse/reglements",
+                                API + "/caisse/journal")
+                            .hasAnyRole(ADMIN, MANAGER, COMPTABLE)
+                        .requestMatchers(HttpMethod.PUT, API + "/caisse/reglages").hasRole(ADMIN)
+                        .requestMatchers(HttpMethod.DELETE, API + "/caisse/sessions/courante/mouvements/*")
+                            .hasAnyRole(ADMIN, MANAGER, CAISSIER)
+
                         // La recette du jour n'est pas une information pour tout le monde : la
                         // regle generale ouvre les lectures a tout compte connecte, ce qui
                         // montrerait le chiffre d'affaires au magasinier.

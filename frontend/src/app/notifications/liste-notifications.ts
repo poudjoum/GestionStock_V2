@@ -15,6 +15,8 @@ const ICONES: Record<string, string> = {
   STOCK_ALERTE: 'inventory_2',
   FACTURE_EMISE: 'receipt_long',
   COMPTE_CREE: 'person_add',
+  CAISSE_A_VALIDER: 'fact_check',
+  ECART_CAISSE: 'balance',
 };
 
 @Component({

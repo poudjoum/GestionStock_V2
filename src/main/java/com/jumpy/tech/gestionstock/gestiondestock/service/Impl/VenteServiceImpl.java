@@ -81,6 +81,7 @@ public class VenteServiceImpl implements VenteService {
     private final SiteCourant siteCourant;
 
     private final com.jumpy.tech.gestionstock.gestiondestock.stock.CoutsMoyens coutsMoyens;
+    private final com.jumpy.tech.gestionstock.gestiondestock.caisse.SessionsDeCaisse sessionsDeCaisse;
 
     public VenteServiceImpl(VenteRepository venteRepository, ArticleRepository articleRepository,
                             LigneVenteRepository ligneVenteRepository,
@@ -94,7 +95,9 @@ public class VenteServiceImpl implements VenteService {
                             PrixDuJour prixDuJour,
                             Conditionnements conditionnements,
                             SiteCourant siteCourant,
-                            com.jumpy.tech.gestionstock.gestiondestock.stock.CoutsMoyens coutsMoyens) {
+                            com.jumpy.tech.gestionstock.gestiondestock.stock.CoutsMoyens coutsMoyens,
+                            com.jumpy.tech.gestionstock.gestiondestock.caisse.SessionsDeCaisse sessionsDeCaisse) {
+        this.sessionsDeCaisse = sessionsDeCaisse;
         this.coutsMoyens = coutsMoyens;
         this.siteCourant = siteCourant;
         this.conditionnements = conditionnements;
@@ -248,6 +251,11 @@ public class VenteServiceImpl implements VenteService {
         // avait sur le poste, et la date envoyee ne fait donc foi que dans ce second cas.
         aEnregistrer.setDatevente(quand == null ? Instant.now() : quand);
         Site magasin = magasinDeLaVente(dto, quand);
+        // Au comptoir, on vend avec un tiroir ouvert si le commerce l'exige. Pas une vente
+        // synchronisee : elle a deja eu lieu, et la refuser la bloquerait dans la file du poste.
+        if (quand == null) {
+            sessionsDeCaisse.exigerTiroirOuvert(magasin);
+        }
         aEnregistrer.setSite(magasin);
         aEnregistrer.setSiteExpedition(magasin);
         aEnregistrer.setCodeTicket(codeDeTicket(dto.getCodeTicket()));

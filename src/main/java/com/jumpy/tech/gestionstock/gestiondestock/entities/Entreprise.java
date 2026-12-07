@@ -56,6 +56,16 @@ public class Entreprise extends AbstractEntity{
     /** Le taux applique par defaut aux articles qui n'en fixent pas un a eux. */
     @Column(name="taux_tva", nullable = false)
     private BigDecimal tauxTva;
+    /**
+     * Si l'on ne vend au comptoir, et n'encaisse especes ou cheque, qu'avec un tiroir ouvert.
+     * Faux tant que l'administrateur ne l'a pas active : l'imposer d'office bloquerait des
+     * caissiers qui n'ont jamais ouvert de caisse.
+     */
+    @Column(name="caisse_obligatoire", nullable = false)
+    private boolean caisseObligatoire;
+    /** Au-dela de cet ecart, la validation d'un tiroir previent l'administrateur. */
+    @Column(name="seuil_ecart_caisse", nullable = false)
+    private BigDecimal seuilEcartCaisse = BigDecimal.ZERO;
     /** Si les tickets de ce commerce rapportent des points de fidelite. */
     @Column(name="fidelite_active", nullable = false)
     private boolean fideliteActive = true;
