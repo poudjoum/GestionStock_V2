@@ -130,11 +130,19 @@ class ResumesParCourrielTest extends AbstractIntegrationTest {
                 .toList();
     }
 
+    /**
+     * Les resumes de la veille seuls. Le lundi part aussi celui de la semaine : compter tous les
+     * courriels faisait echouer ce test chaque lundi, selon le jour ou il tournait.
+     */
+    private List<Envoi> resumesDeLaVeille() {
+        return courriels().stream().filter(e -> e.getSujet().startsWith("Vos ventes du ")).toList();
+    }
+
     @Test
     void le_resume_de_la_veille_part_au_gerant_une_seule_fois() {
         resumes.envoyer(hier.plusDays(1));
 
-        assertThat(courriels()).singleElement().satisfies(e -> {
+        assertThat(resumesDeLaVeille()).singleElement().satisfies(e -> {
             assertThat(e.getDestination()).isEqualTo(adresseDuGerant);
             assertThat(e.getSujet()).startsWith("Vos ventes du ").endsWith(nomDuCommerce);
             assertThat(e.getCorps()).contains("Chiffre d'affaires HT : 2").contains("Boissons");
@@ -144,7 +152,7 @@ class ResumesParCourrielTest extends AbstractIntegrationTest {
 
         // Le serveur redemarre a 7 h 01 : rien ne repart.
         resumes.envoyer(hier.plusDays(1));
-        assertThat(courriels()).hasSize(1);
+        assertThat(resumesDeLaVeille()).hasSize(1);
     }
 
     @Test
