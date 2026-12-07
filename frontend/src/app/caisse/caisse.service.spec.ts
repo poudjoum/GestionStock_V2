@@ -18,6 +18,10 @@ describe('le billetage', () => {
     expect(new Set(COUPURES).size).toBe(COUPURES.length);
   });
 
+  it('s’arrête à la pièce de 5 F, la plus petite en circulation', () => {
+    expect(COUPURES.at(-1)).toBe(5);
+  });
+
   it('vaut zéro pour un tiroir vide', () => {
     expect(totalDe({})).toBe(0);
     expect(lignesDe({})).toEqual([]);

@@ -14,11 +14,17 @@ import java.util.List;
 
 public interface ReglementRepository extends JpaRepository<Reglement, Long> {
 
-    /** Le montant d'un reglement tel qu'il pese dans le tiroir : en francs entiers pour l'argent qu'on y range. */
-    String MONTANT_AU_TIROIR = "case when r.mode in ("
-            + "com.jumpy.tech.gestionstock.gestiondestock.entities.ModeReglement.ESPECES, "
-            + "com.jumpy.tech.gestionstock.gestiondestock.entities.ModeReglement.CHEQUE) "
-            + "then round(r.montant, 0) else r.montant end";
+    /**
+     * Le montant d'un reglement tel qu'il pese dans le tiroir. Les especes a 5 F pres : la piece de
+     * 5 F est la plus petite en circulation, le caissier rend ou encaisse l'arrondi. Le cheque au
+     * franc pres : il est ecrit pour son montant, sans les centimes que la facture peut porter.
+     */
+    String MONTANT_AU_TIROIR = "case "
+            + "when r.mode = com.jumpy.tech.gestionstock.gestiondestock.entities.ModeReglement.ESPECES "
+            + "then round(r.montant / 5, 0) * 5 "
+            + "when r.mode = com.jumpy.tech.gestionstock.gestiondestock.entities.ModeReglement.CHEQUE "
+            + "then round(r.montant, 0) "
+            + "else r.montant end";
 
     List<Reglement> findAllByFactureIdOrderByDateReglementAsc(Long idFacture);
 

@@ -131,8 +131,9 @@ export interface Comptage {
 /**
  * Les coupures du franc CFA, des plus grosses aux plus petites — l'ordre dans lequel on compte un
  * tiroir. Le billet et la piece de 500 sont une seule coupure : ils valent la meme chose.
+ * On s'arrete a 5 F : les pieces de 2 et de 1 F ne circulent plus dans les commerces au Cameroun.
  */
-export const COUPURES: number[] = [10000, 5000, 2000, 1000, 500, 200, 100, 50, 25, 10, 5, 2, 1];
+export const COUPURES: number[] = [10000, 5000, 2000, 1000, 500, 200, 100, 50, 25, 10, 5];
 
 /** Les quantites saisies, en lignes a envoyer : les coupures comptees a zero n'apprennent rien. */
 export function lignesDe(quantites: Record<number, number | null>): LigneBilletage[] {
