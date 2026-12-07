@@ -97,4 +97,15 @@ public interface ReglementRepository extends JpaRepository<Reglement, Long> {
             + "and r.creationDate > :apres "
             + "and r.mode <> com.jumpy.tech.gestionstock.gestiondestock.entities.ModeReglement.BON_ACHAT")
     List<Object[]> arrivesApres(@Param("idSession") Long idSession, @Param("apres") Instant apres);
+
+    /**
+     * Ce qui est entre sans tiroir sur une periode : les encaissements d'avant les sessions, ceux du
+     * bureau (virement, mobile money), ceux d'un caissier qui n'avait pas ouvert sa caisse.
+     */
+    @Query("select r.mode, coalesce(sum(r.montant), 0), count(r) from Reglement r "
+            + "where r.session is null and r.idEntreprise = :idEntreprise "
+            + "and (:idSite is null or r.facture.vente.site.id = :idSite) "
+            + "and r.dateReglement >= :debut and r.dateReglement < :fin group by r.mode order by r.mode")
+    List<Object[]> horsSession(@Param("idEntreprise") Long idEntreprise, @Param("idSite") Long idSite,
+                               @Param("debut") Instant debut, @Param("fin") Instant fin);
 }

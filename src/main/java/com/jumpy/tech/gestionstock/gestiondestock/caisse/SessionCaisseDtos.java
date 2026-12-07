@@ -263,4 +263,33 @@ public final class SessionCaisseDtos {
         private BigDecimal encaisseApresValidation;
         private long nombreApresValidation;
     }
+
+    /**
+     * Le rapport journalier : les tiroirs d'une journee, et leur somme.
+     *
+     * `totalEspeces` et `totalCheques` additionnent les tiroirs : l'attendu de tous, le declare
+     * de ceux qui sont clotures, le recu et l'ecart de ceux qui sont valides. `horsSession` : ce
+     * qui est entre ce jour-la sans tiroir — le bureau, ou un caissier sans caisse ouverte.
+     */
+    @Data
+    @Builder
+    @NoArgsConstructor
+    @AllArgsConstructor
+    public static class JournalDto {
+        private java.time.LocalDate jour;
+        /** Nul quand le journal couvre tous les magasins. */
+        private Long idSite;
+        private String nomSite;
+        private List<RapportDto> sessions;
+        private TiroirDto totalEspeces;
+        private TiroirDto totalCheques;
+        private List<TotalParModeDto> autres;
+        private TotalParModeDto bonsAchat;
+        private List<TotalParModeDto> horsSession;
+        /** Tout ce qui est entre dans la journee, tiroirs et hors tiroirs, hors bons d'achat. */
+        private BigDecimal totalEncaisse;
+        private int nombreSessions;
+        /** Ceux qui ne sont pas encore valides : le journal n'est definitif qu'a zero. */
+        private int nombreNonValidees;
+    }
 }

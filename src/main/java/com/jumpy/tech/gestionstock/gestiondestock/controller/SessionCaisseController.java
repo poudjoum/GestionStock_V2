@@ -1,6 +1,8 @@
 package com.jumpy.tech.gestionstock.gestiondestock.controller;
 
+import com.jumpy.tech.gestionstock.gestiondestock.caisse.JournalDeCaisse;
 import com.jumpy.tech.gestionstock.gestiondestock.caisse.SessionCaisseDtos.ClotureDto;
+import com.jumpy.tech.gestionstock.gestiondestock.caisse.SessionCaisseDtos.JournalDto;
 import com.jumpy.tech.gestionstock.gestiondestock.caisse.SessionCaisseDtos.MouvementDto;
 import com.jumpy.tech.gestionstock.gestiondestock.caisse.SessionCaisseDtos.OuvertureDto;
 import com.jumpy.tech.gestionstock.gestiondestock.caisse.SessionCaisseDtos.RapportDto;
@@ -12,6 +14,7 @@ import com.jumpy.tech.gestionstock.gestiondestock.entities.StatutSessionCaisse;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
+import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -22,6 +25,8 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+
+import java.time.LocalDate;
 
 import static com.jumpy.tech.gestionstock.gestiondestock.utils.Constants.APP_ROOT;
 
@@ -37,9 +42,11 @@ import static com.jumpy.tech.gestionstock.gestiondestock.utils.Constants.APP_ROO
 public class SessionCaisseController {
 
     private final SessionsDeCaisse sessions;
+    private final JournalDeCaisse journal;
 
-    public SessionCaisseController(SessionsDeCaisse sessions) {
+    public SessionCaisseController(SessionsDeCaisse sessions, JournalDeCaisse journal) {
         this.sessions = sessions;
+        this.journal = journal;
     }
 
     @PostMapping("/sessions")
@@ -86,6 +93,20 @@ public class SessionCaisseController {
     @PostMapping("/sessions/{id}/validation")
     public ResponseEntity<RapportDto> valider(@PathVariable Long id, @RequestBody ValidationDto demande) {
         return ResponseEntity.ok(sessions.valider(id, demande));
+    }
+
+    /** Le gerant ferme le tiroir d'un caissier parti sans le faire. */
+    @PostMapping("/sessions/{id}/cloture")
+    public ResponseEntity<RapportDto> cloturerALaPlace(@PathVariable Long id, @RequestBody ClotureDto demande) {
+        return ResponseEntity.ok(sessions.cloturerALaPlace(id, demande));
+    }
+
+    /** Le rapport journalier : `?jour=2026-12-07`, aujourd'hui sans date ; tous les magasins sans `idSite`. */
+    @GetMapping("/journal")
+    public ResponseEntity<JournalDto> journal(
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate jour,
+            @RequestParam(required = false) Long idSite) {
+        return ResponseEntity.ok(journal.journal(jour, idSite));
     }
 
     @GetMapping("/reglages")

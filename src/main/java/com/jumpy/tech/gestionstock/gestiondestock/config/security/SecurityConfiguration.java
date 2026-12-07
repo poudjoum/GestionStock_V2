@@ -299,8 +299,16 @@ public class SecurityConfiguration {
                         // le gerant ou l'administrateur. Regler la caisse — l'imposer pour vendre,
                         // fixer le seuil d'alerte — revient a l'administrateur. Ouvrir, sortir de
                         // l'argent et cloturer se font au comptoir : ceux qui vendent.
-                        .requestMatchers(HttpMethod.POST, API + "/caisse/sessions/*/validation")
+                        .requestMatchers(HttpMethod.POST, API + "/caisse/sessions/*/validation",
+                                API + "/caisse/sessions/*/cloture")
                             .hasAnyRole(ADMIN, MANAGER)
+                        // La recette du magasin et le journal des tiroirs : le caissier n'y lit
+                        // plus rien. Il y trouvait ce que son tiroir devait contenir, et la
+                        // cloture a l'aveugle n'aurait plus d'aveugle que le nom. Il garde la
+                        // lecture de ses propres tiroirs, que le service limite aux siens.
+                        .requestMatchers(HttpMethod.GET, API + "/caisse/etat", API + "/caisse/reglements",
+                                API + "/caisse/journal")
+                            .hasAnyRole(ADMIN, MANAGER, COMPTABLE)
                         .requestMatchers(HttpMethod.PUT, API + "/caisse/reglages").hasRole(ADMIN)
                         .requestMatchers(HttpMethod.POST, API + "/caisse/sessions", API + "/caisse/sessions/courante/**")
                             .hasAnyRole(ADMIN, MANAGER, CAISSIER)

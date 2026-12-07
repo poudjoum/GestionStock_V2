@@ -9,6 +9,8 @@ import com.jumpy.tech.gestionstock.gestiondestock.caisse.SessionCaisseDtos.Rappo
 import com.jumpy.tech.gestionstock.gestiondestock.caisse.SessionCaisseDtos.ReglagesDto;
 import com.jumpy.tech.gestionstock.gestiondestock.caisse.SessionCaisseDtos.SessionDto;
 import com.jumpy.tech.gestionstock.gestiondestock.caisse.SessionCaisseDtos.ValidationDto;
+import com.jumpy.tech.gestionstock.gestiondestock.caisse.JournalDeCaisse;
+import com.jumpy.tech.gestionstock.gestiondestock.caisse.SessionCaisseDtos.JournalDto;
 import com.jumpy.tech.gestionstock.gestiondestock.caisse.SessionsDeCaisse;
 import com.jumpy.tech.gestionstock.gestiondestock.config.security.service.UserDetailsImpl;
 import com.jumpy.tech.gestionstock.gestiondestock.dto.ArticleDto;
@@ -54,6 +56,8 @@ class CycleDeCaisseTest extends AbstractIntegrationTest {
 
     @Autowired
     private SessionsDeCaisse sessions;
+    @Autowired
+    private JournalDeCaisse journal;
     @Autowired
     private FactureService factureService;
     @Autowired
@@ -524,5 +528,105 @@ class CycleDeCaisseTest extends AbstractIntegrationTest {
         horsLigne.setEncaissement(ReglementDto.builder().montant(montant("5000")).mode(ModeReglement.ESPECES).build());
 
         assertThat(venteService.synchroniser(horsLigne).getId()).isNotNull();
+    }
+
+    // --- La cloture par le gerant -------------------------------------------------------------
+
+    @Test
+    void le_gerant_ferme_le_tiroir_d_un_caissier_parti() {
+        SessionDto session = ouvrirAvec50000();
+        vendre(ModeReglement.ESPECES);
+
+        connecte(gerant, ERole.ROLE_MANAGER);
+        RapportDto rapport = sessions.cloturerALaPlace(session.getId(), ClotureDto.builder()
+                .especes(montant("55000")).commentaire("Parti à 18 h").build());
+
+        assertThat(rapport.getSession().getStatut()).isEqualTo(StatutSessionCaisse.CLOTUREE);
+        assertThat(rapport.getCommentaireCloture()).startsWith("Clôturée par").endsWith("Parti à 18 h");
+        // Le caissier peut rouvrir le lendemain.
+        connecte(caissier, ERole.ROLE_CAISSIER);
+        assertThat(ouvrirAvec50000().getId()).isNotEqualTo(session.getId());
+    }
+
+    @Test
+    void un_caissier_ne_ferme_pas_le_tiroir_d_un_autre() {
+        SessionDto session = ouvrirAvec50000();
+
+        connecte(caissier + 10, ERole.ROLE_CAISSIER);
+        assertThatThrownBy(() -> sessions.cloturerALaPlace(session.getId(), clotureSansCheque("50000")))
+                .isInstanceOf(AccesRefuseException.class);
+    }
+
+    // --- Le journal du jour -------------------------------------------------------------------
+
+    @Test
+    void le_journal_du_jour_additionne_les_tiroirs_et_ce_qui_est_entre_sans() {
+        // Premier tiroir : valide, avec un manque de 1 000.
+        SessionDto premier = ouvrirAvec50000();
+        vendre(ModeReglement.ESPECES);
+        vendre(ModeReglement.MOBILE_MONEY);
+        sessions.cloturer(clotureSansCheque("55000"));
+        connecte(gerant, ERole.ROLE_MANAGER);
+        sessions.valider(premier.getId(), ValidationDto.builder().especes(montant("54000"))
+                .observation("Erreur de rendu").build());
+
+        // Second tiroir : encore ouvert.
+        connecte(caissier + 10, ERole.ROLE_CAISSIER);
+        sessions.ouvrir(OuvertureDto.builder().fond(montant("20000")).build());
+        vendre(ModeReglement.CHEQUE);
+
+        // Au bureau, sans tiroir : un virement.
+        connecte(administrateur, ERole.ROLE_ADMIN);
+        FactureDto facture = factureService.emettre(venteService.save(uneVente()).getId());
+        factureService.regler(facture.getId(),
+                ReglementDto.builder().montant(montant("5000")).mode(ModeReglement.VIREMENT).build());
+
+        connecte(gerant, ERole.ROLE_MANAGER);
+        JournalDto jour = journal.journal(null, null);
+
+        assertThat(jour.getNombreSessions()).isEqualTo(2);
+        assertThat(jour.getNombreNonValidees()).isEqualTo(1);
+        assertThat(jour.getTotalEspeces().getFond()).isEqualByComparingTo("70000");
+        assertThat(jour.getTotalEspeces().getEncaisse()).isEqualByComparingTo("5000");
+        assertThat(jour.getTotalEspeces().getAttendu()).isEqualByComparingTo("75000");
+        assertThat(jour.getTotalEspeces().getRecu()).isEqualByComparingTo("54000");
+        assertThat(jour.getTotalEspeces().getEcart()).isEqualByComparingTo("-1000");
+        assertThat(jour.getTotalCheques().getEncaisse()).isEqualByComparingTo("5000");
+        assertThat(jour.getAutres()).singleElement()
+                .satisfies(a -> assertThat(a.getMode()).isEqualTo(ModeReglement.MOBILE_MONEY));
+        assertThat(jour.getHorsSession()).singleElement().satisfies(h -> {
+            assertThat(h.getMode()).isEqualTo(ModeReglement.VIREMENT);
+            assertThat(h.getMontant()).isEqualByComparingTo("5000");
+        });
+        // Especes, cheque, mobile money dans les tiroirs, virement au bureau.
+        assertThat(jour.getTotalEncaisse()).isEqualByComparingTo("20000");
+    }
+
+    @Test
+    void le_journal_ne_compte_pas_les_tiroirs_d_un_autre_jour() {
+        ouvrirAvec50000();
+
+        connecte(gerant, ERole.ROLE_MANAGER);
+        JournalDto hier = journal.journal(java.time.LocalDate.now(java.time.ZoneId.of("Africa/Douala")).minusDays(1), null);
+
+        assertThat(hier.getNombreSessions()).isZero();
+        assertThat(hier.getTotalEncaisse()).isEqualByComparingTo("0");
+    }
+
+    @Test
+    void le_caissier_ne_lit_pas_le_journal() {
+        assertThatThrownBy(() -> journal.journal(null, null)).isInstanceOf(AccesRefuseException.class);
+    }
+
+    @Test
+    void le_gerant_qui_tient_une_caisse_lit_quand_meme_le_journal_complet() {
+        connecte(gerant, ERole.ROLE_MANAGER);
+        ouvrirAvec50000();
+        vendre(ModeReglement.ESPECES);
+
+        JournalDto jour = journal.journal(null, null);
+
+        assertThat(jour.getTotalEspeces().getAttendu()).isEqualByComparingTo("55000");
+        assertThat(jour.getTotalEncaisse()).isEqualByComparingTo("5000");
     }
 }

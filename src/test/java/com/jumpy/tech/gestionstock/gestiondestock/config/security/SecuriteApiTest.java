@@ -328,4 +328,22 @@ class SecuriteApiTest extends AbstractIntegrationTest {
                         .content("{\"caisseObligatoire\":true}"))
                 .andExpect(status().isForbidden());
     }
+
+    @Test
+    @WithMockUser(roles = "CAISSIER")
+    void le_caissier_ne_lit_plus_la_recette_du_magasin() throws Exception {
+        // Il y lisait ce que son tiroir devait contenir : la cloture a l'aveugle n'en serait plus une.
+        mockMvc.perform(get(API + "/caisse/etat")).andExpect(status().isForbidden());
+        mockMvc.perform(get(API + "/caisse/reglements")).andExpect(status().isForbidden());
+        mockMvc.perform(get(API + "/caisse/journal")).andExpect(status().isForbidden());
+    }
+
+    @Test
+    @WithMockUser(roles = "CAISSIER")
+    void le_caissier_ne_ferme_pas_le_tiroir_d_un_autre() throws Exception {
+        mockMvc.perform(post(API + "/caisse/sessions/1/cloture")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"especes\":0}"))
+                .andExpect(status().isForbidden());
+    }
 }

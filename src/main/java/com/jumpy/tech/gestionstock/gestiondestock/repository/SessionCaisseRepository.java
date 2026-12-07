@@ -42,4 +42,12 @@ public interface SessionCaisseRepository extends JpaRepository<SessionCaisse, Lo
                                    @Param("idSite") Long idSite,
                                    @Param("idCaissier") Long idCaissier,
                                    Pageable pageable);
+
+    /** Les tiroirs ouverts dans une journee, magasin par magasin, dans l'ordre ou ils ont ouvert. */
+    @Query("select s from SessionCaisse s where s.idEntreprise = :idEntreprise"
+            + " and (:idSite is null or s.site.id = :idSite)"
+            + " and s.ouverteLe >= :debut and s.ouverteLe < :fin"
+            + " order by s.site.nom, s.ouverteLe")
+    List<SessionCaisse> ouvertesEntre(@Param("idEntreprise") Long idEntreprise, @Param("idSite") Long idSite,
+                                      @Param("debut") Instant debut, @Param("fin") Instant fin);
 }

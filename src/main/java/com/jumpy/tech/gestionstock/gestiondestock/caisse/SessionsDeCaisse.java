@@ -254,7 +254,33 @@ public class SessionsDeCaisse {
      */
     @Transactional
     public RapportDto cloturer(ClotureDto demande) {
-        SessionCaisse session = maSession().orElseThrow(this::pasDeCaisseOuverte);
+        return clore(maSession().orElseThrow(this::pasDeCaisseOuverte), demande, null);
+    }
+
+    /**
+     * Le gerant ferme le tiroir d'un caissier parti sans le faire.
+     *
+     * Le tiroir resterait sinon ouvert pour toujours : son caissier ne pourrait plus en ouvrir
+     * un autre, et l'argent de la journee n'aurait pas de rapport. Le gerant compte a sa place, et
+     * le commentaire le dit.
+     */
+    @Transactional
+    public RapportDto cloturerALaPlace(Long idSession, ClotureDto demande) {
+        if (!cloisonnement.aLeRole(ERole.ROLE_ADMIN) && !cloisonnement.aLeRole(ERole.ROLE_MANAGER)) {
+            throw new AccesRefuseException("Seul un gérant ou l'administrateur clôture la caisse d'un autre",
+                    ErrorCodes.SESSION_CAISSE_NOT_VALID);
+        }
+        SessionCaisse session = session(idSession);
+        if (session.getStatut() != StatutSessionCaisse.OUVERTE) {
+            throw new InvalidEntityException("Cette caisse est déjà clôturée", ErrorCodes.SESSION_CAISSE_NOT_VALID);
+        }
+        Long gerant = cloisonnement.utilisateurCourant();
+        String mention = Objects.equals(gerant, session.getIdCaissier()) ? null
+                : "Clôturée par " + nomDe(gerant) + " en l'absence du caissier.";
+        return clore(session, demande, mention);
+    }
+
+    private RapportDto clore(SessionCaisse session, ClotureDto demande, String mention) {
         List<LigneBilletageDto> billetage = billetageValide(demande == null ? null : demande.getBilletage());
         BigDecimal especes = montantCompte(demande == null ? null : demande.getEspeces(), billetage,
                 "Les espèces comptées");
@@ -266,7 +292,9 @@ public class SessionsDeCaisse {
         session.setEspecesDeclarees(especes);
         session.setChequesDeclaresNombre(cheques.nombre());
         session.setChequesDeclaresMontant(cheques.montant());
-        session.setCommentaireCloture(texte(demande == null ? null : demande.getCommentaire()));
+        String commentaire = texte(demande == null ? null : demande.getCommentaire());
+        session.setCommentaireCloture(mention == null ? commentaire
+                : commentaire == null ? mention : mention + " " + commentaire);
         session = sessionRepository.save(session);
         enregistrerBilletage(session, MomentBilletage.CLOTURE, billetage);
 
@@ -540,10 +568,21 @@ public class SessionsDeCaisse {
     }
 
     private RapportDto rapport(SessionCaisse session) {
+        return rapport(session, session.getStatut() == StatutSessionCaisse.OUVERTE
+                && Objects.equals(session.getIdCaissier(), cloisonnement.utilisateurCourant()));
+    }
+
+    /**
+     * Le rapport d'une session deja chargee, pour une lecture de gestion : jamais a l'aveugle. Le
+     * journal du jour en assemble plusieurs, et n'est ouvert qu'a ceux qui voient tous les tiroirs.
+     */
+    RapportDto rapportDeGestion(SessionCaisse session) {
+        return rapport(session, false);
+    }
+
+    private RapportDto rapport(SessionCaisse session, boolean aveugle) {
         Contenu contenu = contenu(session);
         boolean validee = session.getStatut() == StatutSessionCaisse.VALIDEE;
-        boolean aveugle = session.getStatut() == StatutSessionCaisse.OUVERTE
-                && Objects.equals(session.getIdCaissier(), cloisonnement.utilisateurCourant());
 
         // Une caisse validee se lit sur ses chiffres figes ; les autres, sur ce qui est en base.
         BigDecimal especesAttendues = validee ? session.getEspecesAttendues() : contenu.especesAttendues();
@@ -703,7 +742,7 @@ public class SessionsDeCaisse {
     }
 
     private static String lien(SessionCaisse session) {
-        return "/caisse/sessions/" + session.getId();
+        return "/caisses/" + session.getId();
     }
 
     private static String texte(String valeur) {
