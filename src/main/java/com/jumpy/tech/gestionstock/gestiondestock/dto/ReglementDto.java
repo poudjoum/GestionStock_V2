@@ -19,6 +19,9 @@ public class ReglementDto {
     private BigDecimal montant;
     private ModeReglement mode;
     private String reference;
+    /** Le tiroir ou l'argent est entre ; nul hors session. Lu seulement, jamais pris d'une demande. */
+    private Long idSessionCaisse;
+    private Long idCaissier;
 
     public static ReglementDto fromEntity(Reglement reglement) {
         if (reglement == null) {
@@ -32,6 +35,8 @@ public class ReglementDto {
                 .montant(reglement.getMontant())
                 .mode(reglement.getMode())
                 .reference(reglement.getReference())
+                .idSessionCaisse(reglement.getSession() == null ? null : reglement.getSession().getId())
+                .idCaissier(reglement.getIdCaissier())
                 .build();
     }
 }

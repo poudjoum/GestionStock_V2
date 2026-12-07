@@ -1,5 +1,6 @@
 package com.jumpy.tech.gestionstock.gestiondestock.service.Impl;
 
+import com.jumpy.tech.gestionstock.gestiondestock.caisse.SessionsDeCaisse;
 import com.jumpy.tech.gestionstock.gestiondestock.config.security.Cloisonnement;
 import com.jumpy.tech.gestionstock.gestiondestock.dto.FactureDto;
 import com.jumpy.tech.gestionstock.gestiondestock.dto.ReglementDto;
@@ -62,6 +63,7 @@ public class FactureServiceImpl implements FactureService {
     private final Cloisonnement cloisonnement;
     private final NotificationService notifications;
     private final PaiementParBon paiementParBon;
+    private final SessionsDeCaisse sessionsDeCaisse;
 
     public FactureServiceImpl(FactureRepository factureRepository,
                               LigneFactureRepository ligneFactureRepository,
@@ -71,7 +73,9 @@ public class FactureServiceImpl implements FactureService {
                               ReglementRepository reglementRepository,
                               Cloisonnement cloisonnement,
                               NotificationService notifications,
-                              PaiementParBon paiementParBon) {
+                              PaiementParBon paiementParBon,
+                              SessionsDeCaisse sessionsDeCaisse) {
+        this.sessionsDeCaisse = sessionsDeCaisse;
         this.notifications = notifications;
         this.paiementParBon = paiementParBon;
         this.entrepriseRepository = entrepriseRepository;
@@ -451,6 +455,10 @@ public class FactureServiceImpl implements FactureService {
         // reglement deplacerait une recette d'un exercice a l'autre.
         reglement.setDateReglement(Instant.now());
         reglement.setIdEntreprise(facture.getIdEntreprise());
+        // L'argent tombe dans le tiroir ouvert de celui qui encaisse, s'il en a un ici.
+        Long caissier = cloisonnement.utilisateurCourant();
+        reglement.setIdCaissier(caissier);
+        reglement.setSession(sessionsDeCaisse.pourEncaissementImmediat(caissier, siteDe(facture)));
 
         log.info("Reglement de {} sur la facture {} ({})",
                 reglement.getMontant(), facture.getNumero(), demande.getMode());
@@ -498,11 +506,22 @@ public class FactureServiceImpl implements FactureService {
             // a compte le soir.
             reglement.setDateReglement(quand);
             reglement.setIdEntreprise(facture.getIdEntreprise());
+            // Le vendeur a recu l'argent au comptoir : c'est son tiroir de ce moment-la, meme
+            // ferme depuis, qui l'a contenu.
+            Long vendeur = facture.getVente() == null ? null : facture.getVente().getIdVendeur();
+            reglement.setIdCaissier(vendeur);
+            reglement.setSession(sessionsDeCaisse.pourEncaissementDate(vendeur, siteDe(facture), quand));
             reglementRepository.save(reglement);
             log.info("Vente synchronisee {} : {} encaisses sur la facture {} au {}",
                     idVente, reglement.getMontant(), facture.getNumero(), quand);
         }
         return findByVente(idVente);
+    }
+
+    /** Le magasin dont la caisse encaisse la facture : celui de sa vente. */
+    private static Long siteDe(Facture facture) {
+        Vente vente = facture.getVente();
+        return vente == null || vente.getSite() == null ? null : vente.getSite().getId();
     }
 
     @Override

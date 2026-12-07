@@ -49,4 +49,16 @@ public class Reglement extends AbstractEntity {
 
     @Column(name = "id_entreprise")
     private Long idEntreprise;
+
+    /**
+     * Le tiroir dans lequel l'argent est entre. Nul pour les encaissements d'avant les sessions,
+     * ou recus par quelqu'un qui n'avait pas de caisse ouverte.
+     */
+    @ManyToOne
+    @JoinColumn(name = "id_session_caisse")
+    private SessionCaisse session;
+
+    /** Qui a recu l'argent : le vendeur pour une vente du comptoir, sinon celui qui encaisse. */
+    @Column(name = "id_caissier")
+    private Long idCaissier;
 }
