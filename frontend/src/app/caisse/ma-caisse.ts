@@ -1,6 +1,6 @@
-import { Component, OnInit, computed, inject, signal } from '@angular/core';
+import { Component, OnInit, computed, inject, signal, viewChild } from '@angular/core';
 import { DatePipe, DecimalPipe } from '@angular/common';
-import { FormsModule } from '@angular/forms';
+import { FormsModule, NgModel } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { MatButtonModule } from '@angular/material/button';
 import { MatButtonToggleModule } from '@angular/material/button-toggle';
@@ -100,11 +100,11 @@ type Etape = 'chargement' | 'ouverture' | 'ouverte' | 'cloture' | 'cloturee';
           <div class="grid items-start gap-4 lg:grid-cols-2">
             <gs-section titre="Sortie ou versement" description="Tout argent qui quitte le tiroir, avec sa justification.">
               <div class="grid gap-3">
-                <mat-button-toggle-group [value]="type()" (change)="type.set($event.value)" aria-label="Nature">
+                <mat-button-toggle-group class="justify-self-start" [value]="type()" (change)="type.set($event.value)" aria-label="Nature">
                   <mat-button-toggle value="SORTIE">Dépense</mat-button-toggle>
                   <mat-button-toggle value="VERSEMENT">Versement</mat-button-toggle>
                 </mat-button-toggle-group>
-                <mat-button-toggle-group [value]="mode()" (change)="mode.set($event.value)" aria-label="Moyen">
+                <mat-button-toggle-group class="justify-self-start" [value]="mode()" (change)="mode.set($event.value)" aria-label="Moyen">
                   <mat-button-toggle value="ESPECES">Espèces</mat-button-toggle>
                   <mat-button-toggle value="CHEQUE">Chèques</mat-button-toggle>
                 </mat-button-toggle-group>
@@ -121,7 +121,7 @@ type Etape = 'chargement' | 'ouverture' | 'ouverte' | 'cloture' | 'cloturee';
                   }
                 </div>
                 @if (type() === 'VERSEMENT') {
-                  <mat-button-toggle-group [value]="destination()" (change)="destination.set($event.value)" aria-label="Destination">
+                  <mat-button-toggle-group class="justify-self-start" [value]="destination()" (change)="destination.set($event.value)" aria-label="Destination">
                     @for (d of destinations; track d.valeur) {
                       <mat-button-toggle [value]="d.valeur">{{ d.libelle }}</mat-button-toggle>
                     }
@@ -137,7 +137,7 @@ type Etape = 'chargement' | 'ouverture' | 'ouverte' | 'cloture' | 'cloturee';
                 }
                 <mat-form-field appearance="outline" subscriptSizing="dynamic">
                   <mat-label>Motif</mat-label>
-                  <input matInput required [ngModel]="motif()" (ngModelChange)="motif.set($event)"
+                  <input matInput required #champMotif="ngModel" [ngModel]="motif()" (ngModelChange)="motif.set($event)"
                          [placeholder]="type() === 'VERSEMENT' ? 'Dépôt de midi' : 'Taxi pour la livraison'" />
                 </mat-form-field>
                 <div class="flex gap-3">
@@ -276,6 +276,8 @@ export class MaCaisse implements OnInit {
   protected readonly destination = signal<Destination | null>('BANQUE');
   protected readonly categorie = signal('');
   protected readonly motif = signal('');
+  /** Le champ motif, remis a neuf apres chaque enregistrement pour ne pas s'afficher en erreur. */
+  private readonly champMotif = viewChild<NgModel>('champMotif');
   protected readonly beneficiaire = signal('');
   protected readonly reference = signal('');
   protected readonly mouvementPret = computed(
@@ -349,6 +351,7 @@ export class MaCaisse implements OnInit {
       this.mouvements.update((liste) => [...liste, enregistre]);
       this.montant.set(null);
       this.motif.set('');
+      this.champMotif()?.control.markAsUntouched();
       this.beneficiaire.set('');
       this.reference.set('');
       this.categorie.set('');

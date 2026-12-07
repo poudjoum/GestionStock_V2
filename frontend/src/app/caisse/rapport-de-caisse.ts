@@ -183,6 +183,9 @@ import { TableauTiroirs } from './tableau-tiroirs';
                   <mat-label>Observation{{ ecartEspeces() !== 0 || ecartCheques() !== 0 ? ' (obligatoire)' : '' }}</mat-label>
                   <textarea matInput rows="3" [ngModel]="observation()" (ngModelChange)="observation.set($event)"></textarea>
                 </mat-form-field>
+                @if (erreurAction(); as m) {
+                  <p class="message-erreur" role="alert"><mat-icon aria-hidden="true">error_outline</mat-icon><span>{{ m }}</span></p>
+                }
                 <div class="flex justify-end">
                   <button mat-flat-button [disabled]="envoi()" (click)="valider()">
                     <mat-icon>verified</mat-icon> Valider la caisse
@@ -214,6 +217,9 @@ import { TableauTiroirs } from './tableau-tiroirs';
                   <mat-label>Commentaire</mat-label>
                   <textarea matInput rows="2" [ngModel]="observation()" (ngModelChange)="observation.set($event)"></textarea>
                 </mat-form-field>
+                @if (erreurAction(); as m) {
+                  <p class="message-erreur" role="alert"><mat-icon aria-hidden="true">error_outline</mat-icon><span>{{ m }}</span></p>
+                }
                 <div class="flex justify-end">
                   <button mat-flat-button [disabled]="envoi()" (click)="cloturerALaPlace()">
                     <mat-icon>lock</mat-icon> Clôturer avec {{ totalCompte() | number: '1.0-0' }} F
@@ -255,6 +261,8 @@ export class RapportDeCaisse implements OnInit {
   protected readonly chargement = signal(true);
   protected readonly envoi = signal(false);
   protected readonly erreur = signal<string | null>(null);
+  /** Le refus d'une validation ou d'une cloture, affiche sous le formulaire qui l'a provoque. */
+  protected readonly erreurAction = signal<string | null>(null);
 
   protected readonly libelles = LIBELLE_STATUT;
   protected readonly tons = TON_STATUT;
@@ -348,7 +356,7 @@ export class RapportDeCaisse implements OnInit {
 
   private envoyer(requete: import('rxjs').Observable<RapportCaisse>, message: string): void {
     this.envoi.set(true);
-    this.erreur.set(null);
+    this.erreurAction.set(null);
     requete.subscribe({
       next: (r) => {
         this.rapport.set(r);
@@ -362,7 +370,7 @@ export class RapportDeCaisse implements OnInit {
       },
       error: (e) => {
         this.envoi.set(false);
-        this.erreur.set(messageDErreur(e, 'L’opération n’a pas abouti.'));
+        this.erreurAction.set(messageDErreur(e, 'L’opération n’a pas abouti.'));
       },
     });
   }
