@@ -265,6 +265,31 @@ class CycleDeCaisseTest extends AbstractIntegrationTest {
     }
 
     @Test
+    void les_centimes_d_une_facture_ne_creusent_pas_d_ecart_dans_le_tiroir() {
+        // Une facture TTC a des centimes (2 050 HT a 19,25 % font 2 444,63) ; le client donne
+        // 2 445 F, et c'est ce que le tiroir contient. Le mobile money, lui, garde son montant exact.
+        SessionDto session = ouvrirAvec50000();
+        FactureDto facture = factureService.emettre(venteService.save(uneVente()).getId());
+        factureService.regler(facture.getId(), ReglementDto.builder()
+                .montant(montant("2444.63")).mode(ModeReglement.ESPECES).build());
+        factureService.regler(facture.getId(), ReglementDto.builder()
+                .montant(montant("2555.37")).mode(ModeReglement.MOBILE_MONEY).build());
+
+        sessions.cloturer(clotureSansCheque("52445"));
+        connecte(gerant, ERole.ROLE_MANAGER);
+        RapportDto rapport = sessions.valider(session.getId(), ValidationDto.builder()
+                .billetage(List.of(coupure("10000", 5), coupure("2000", 1), coupure("200", 2),
+                        coupure("25", 1), coupure("10", 2)))
+                .build());
+
+        assertThat(rapport.getEspeces().getEncaisse()).isEqualByComparingTo("2445");
+        assertThat(rapport.getEspeces().getAttendu()).isEqualByComparingTo("52445");
+        assertThat(rapport.getEspeces().getEcart()).isEqualByComparingTo("0");
+        assertThat(rapport.getAutres()).singleElement()
+                .satisfies(autre -> assertThat(autre.getMontant()).isEqualByComparingTo("2555.37"));
+    }
+
+    @Test
     void le_mobile_money_ne_sort_pas_du_tiroir() {
         ouvrirAvec50000();
 
