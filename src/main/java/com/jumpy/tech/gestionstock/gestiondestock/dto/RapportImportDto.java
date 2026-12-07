@@ -49,11 +49,20 @@ public record RapportImportDto(
      * Le numero est celui du tableur, en-tete compris : c'est celui que le commercant lit dans la
      * marge de son fichier. Renvoyer un index a partir de zero l'obligerait a compter.
      *
-     * @param ligne  numero de ligne tel qu'il s'affiche dans le tableur
+     * @param ligne  numero de ligne tel qu'il s'affiche dans le tableur ; 0 pour un message qui
+     *               porte sur une feuille entiere
      * @param code   le code lu, quand il y en a un — c'est par lui qu'on retrouve la ligne
      * @param raison ce qui manque ou ce qui ne va pas, dit en francais
      */
     public record LigneRefuseeDto(int ligne, String code, String raison) {
+    }
+
+    /** Le meme rapport, augmente d'un avertissement — sur une feuille entiere, la ligne vaut 0. */
+    public RapportImportDto avecAvertissement(LigneRefuseeDto avertissement) {
+        List<LigneRefuseeDto> tous = new java.util.ArrayList<>(avertissements);
+        tous.add(avertissement);
+        return new RapportImportDto(simulation, lues, creees, modifiees, refusees, conditionnements,
+                stocksInitiaux, List.copyOf(tous));
     }
 
     /** Rien n'a ete ecrit, et rien ne le sera : le fichier ne portait aucune ligne. */

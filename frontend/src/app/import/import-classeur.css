@@ -30,6 +30,17 @@
   background: var(--gs-accent-doux);
 }
 
+/* Pendant un import : le fichier en cours reste celui de l'ecran. */
+.depot--inactif {
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+
+.depot--inactif:hover {
+  border-color: var(--gs-trait-fort);
+  background: none;
+}
+
 .depot mat-icon {
   width: 40px;
   height: 40px;

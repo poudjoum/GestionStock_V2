@@ -181,9 +181,31 @@ public class ImportArticleServiceImpl implements ImportArticleService {
                 int premiere = premiereLigneDeDonnees(feuille, correspondance.ligneEntete());
                 Colonnes colonnes = colonnes(correspondance.colonnes());
                 CodesAttribues codes = colonnes.code() == null ? new CodesAttribues(entreprise) : null;
-                // Pas de feuille Conditionnements ici : elle renvoie aux codes du fichier, et un
-                // classeur qui n'a pas suivi le modele n'en a pas — ou pas encore.
-                return parcourir(feuille, premiere, calcul, entreprise, simulation, colonnes, codes, new HashMap<>());
+                Map<String, UniteMesure> importes = new HashMap<>();
+                RapportImportDto articles = parcourir(feuille, premiere, calcul, entreprise, simulation,
+                        colonnes, codes, importes);
+
+                // Un modele dont on a retouche un en-tete arrive ici avec sa feuille
+                // Conditionnements : la laisser de cote sans le dire ferait perdre les cartons.
+                Sheet conditionnements = feuilleConditionnements(classeur, feuille);
+                if (conditionnements == null || sansDonnees(conditionnements, calcul)) {
+                    return articles;
+                }
+                // Lue si elle peut l'etre ; sinon dite, et jamais bloquante : les articles, justes,
+                // entrent quand meme. Refuser tout le fichier pour la seconde feuille d'un classeur
+                // qui n'a pas suivi le modele serait punir le cas que cet ecran doit accueillir.
+                String probleme = codes != null
+                        ? "sans colonne de code, ses lignes ne peuvent pas désigner les articles. "
+                                + "Indiquez la colonne du code pour l'importer"
+                        : !conditionnementsAuModele(conditionnements, calcul)
+                                ? "ses colonnes ne sont pas celles du modèle (" + String.join(", ", COLONNES_CONDITIONNEMENTS)
+                                        + "). Corrigez-les pour importer les conditionnements"
+                                : null;
+                if (probleme == null) {
+                    return parcourirConditionnements(conditionnements, calcul, entreprise, simulation, importes, articles);
+                }
+                // Ligne 0 : le message porte sur une feuille, pas sur une ligne de la feuille des articles.
+                return articles.avecAvertissement(new LigneRefuseeDto(0, null, "Feuille Conditionnements ignorée : " + probleme));
             }
 
             Sheet feuille = classeur.getSheetAt(0);
@@ -196,7 +218,7 @@ public class ImportArticleServiceImpl implements ImportArticleService {
             RapportImportDto articles = parcourir(feuille, entete.getRowNum() + 1, calcul, entreprise, simulation,
                     colonnes, null, importes);
 
-            Sheet conditionnements = feuilleConditionnements(classeur);
+            Sheet conditionnements = feuilleConditionnements(classeur, feuille);
             if (conditionnements == null) {
                 return articles;
             }
@@ -294,11 +316,25 @@ public class ImportArticleServiceImpl implements ImportArticleService {
 
             // Sans colonne de code, la designation en tient lieu : le code est celui de l'article
             // deja au catalogue sous ce nom, ou un nouveau. Le meme fichier rejoue retrouve donc
-            // les memes codes, et la simulation annonce ceux que l'ecriture posera.
+            // les memes codes, et la simulation annonce ceux que l'ecriture posera. Un article
+            // nouveau ne recoit le sien qu'une fois sa ligne acceptee : une ligne refusee, puis
+            // corrigee, prend alors le code que le premier rapport n'avait annonce a personne.
+            String designationLue = codes == null ? null : texte(cellule(ligne, colonnes.designation()), calcul);
             String code = codes == null
                     ? texte(cellule(ligne, colonnes.code()), calcul)
-                    : codes.pour(texte(cellule(ligne, colonnes.designation()), calcul));
+                    : codes.provisoire(designationLue);
+            // Le code que le rapport montre pour cette ligne : aucun tant qu'il n'est pas sur — ni
+            // pour un article nouveau, ni pour un nom que portent plusieurs articles du catalogue,
+            // dont montrer l'un dirait qu'il a ete choisi.
+            boolean ambigu = codes != null && codes.ambigu(designationLue);
+            String codeAffiche = codes != null && (codes.estProvisoire(code) || ambigu) ? "" : code;
             String refus = raisonDeRefus(ligne, calcul, code, dejaVus, numero, colonnes, codes != null);
+            if (refus == null && ambigu) {
+                // Deux articles du catalogue repondent a ce nom : mettre a jour l'un plutot que
+                // l'autre, ce serait choisir au hasard a la place du commercant.
+                refus = "Plusieurs articles du catalogue portent cette désignation : "
+                        + "ajoutez une colonne de code pour dire lequel mettre à jour";
+            }
             String saisieUnite = lire(ligne, colonnes.unite(), calcul);
             UniteMesure unite = saisieUnite.isEmpty() ? null : unite(saisieUnite);
             if (refus == null && !saisieUnite.isEmpty() && unite == null) {
@@ -324,20 +360,23 @@ public class ImportArticleServiceImpl implements ImportArticleService {
                 }
             }
             if (refus != null) {
-                refusees.add(new LigneRefuseeDto(numero, code.isEmpty() ? null : code, refus));
+                refusees.add(new LigneRefuseeDto(numero, codeAffiche.isEmpty() ? null : codeAffiche, refus));
                 continue;
             }
 
-            Optional<Article> existant =
-                    articleRepository.findArticleByCodeArticleAndIdEntreprise(code, entreprise);
+            Optional<Article> existant = codes != null && codes.estProvisoire(code) ? Optional.empty()
+                    : articleRepository.findArticleByCodeArticleAndIdEntreprise(code, entreprise);
             // Sans unite dans le fichier, celle de l'article reste : un reimport ne remet pas le
             // riz a la piece.
             UniteMesure retenue = unite != null ? unite
                     : existant.map(Article::getUniteBase).orElse(UniteMesure.PIECE);
             if (stock != null && !retenue.isFractionnable() && stock.stripTrailingZeros().scale() > 0) {
-                refusees.add(new LigneRefuseeDto(numero, code,
+                refusees.add(new LigneRefuseeDto(numero, codeAffiche.isEmpty() ? null : codeAffiche,
                         "L'article se compte à la pièce : le stock initial est un nombre entier"));
                 continue;
+            }
+            if (codes != null && codes.estProvisoire(code)) {
+                code = codes.attribuer(designationLue);
             }
             dejaVus.put(code, numero);
             importes.put(code, retenue);
@@ -582,10 +621,18 @@ public class ImportArticleServiceImpl implements ImportArticleService {
                     : enTeteProbable(feuille, calcul);
             if (entete == null) {
                 return new ApercuClasseurDto(feuilles, rang, ligneEntete == null ? 0 : ligneEntete, 0,
-                        List.of(), Map.of(), conforme);
+                        List.of(), Map.of(), conforme, derniereLigne(feuille));
             }
 
+            // Une colonne remplie sans titre, a droite du dernier en-tete, reste une colonne : sans
+            // elle dans la liste, un prix saisi la ne pourrait pas etre choisi.
             int largeur = Math.max(entete.getLastCellNum(), 0);
+            for (int index = entete.getRowNum() + 1; index <= feuille.getLastRowNum(); index++) {
+                Row ligne = feuille.getRow(index);
+                if (ligne != null) {
+                    largeur = Math.max(largeur, ligne.getLastCellNum());
+                }
+            }
             List<List<String>> exemples = new ArrayList<>();
             for (int c = 0; c < largeur; c++) {
                 exemples.add(new ArrayList<>());
@@ -603,7 +650,7 @@ public class ImportArticleServiceImpl implements ImportArticleService {
                         continue;
                     }
                     remplie = true;
-                    if (c < largeur && exemples.get(c).size() < EXEMPLES) {
+                    if (exemples.get(c).size() < EXEMPLES) {
                         exemples.get(c).add(valeur.length() > 40 ? valeur.substring(0, 40) + "…" : valeur);
                     }
                 }
@@ -626,7 +673,7 @@ public class ImportArticleServiceImpl implements ImportArticleService {
             }
 
             return new ApercuClasseurDto(feuilles, rang, entete.getRowNum() + 1, lignes,
-                    List.copyOf(colonnes), proposition(cles), conforme);
+                    List.copyOf(colonnes), proposition(cles), conforme, derniereLigne(feuille));
 
         } catch (IOException | RuntimeException echec) {
             if (echec instanceof InvalidEntityException connue) {
@@ -651,6 +698,11 @@ public class ImportArticleServiceImpl implements ImportArticleService {
         return texte(cellule, calcul);
     }
 
+    /** La derniere ligne de la feuille, numerotee comme dans le tableur ; 0 pour une feuille vide. */
+    private static int derniereLigne(Sheet feuille) {
+        return feuille.getPhysicalNumberOfRows() == 0 ? 0 : feuille.getLastRowNum() + 1;
+    }
+
     /** Le classeur suit-il deja le modele ? C'est le test que fait l'import sans correspondance. */
     private boolean conforme(Sheet premiere, FormulaEvaluator calcul) {
         Row entete = EnTeteDeClasseur.trouver(premiere, cellule -> texte(cellule, calcul), COLONNES.get(0));
@@ -666,33 +718,119 @@ public class ImportArticleServiceImpl implements ImportArticleService {
     }
 
     /**
-     * La ligne d'en-tete la plus probable : parmi les dix du haut, celle qui a le plus de cellules
-     * remplies. Un bandeau de titre fusionne n'en a qu'une, l'en-tete en a une par colonne.
+     * La ligne d'en-tete la plus probable, parmi les onze premieres lignes non vides.
+     *
+     * Chaque ligne recoit un score : +1 par texte, -1 par nombre — un nombre saisi en texte
+     * (« 1 500 », « 10/11/2026 ») compte comme nombre —, et +2 par libelle qu'on sait lire comme
+     * un champ (« Désignation », « Prix d'achat », « Stock minimum »…). Un bandeau de titre n'a
+     * qu'un texte ; une ligne de donnees a ses prix et ses quantites, qui la font reculer ; l'en-tete
+     * a ses titres, et les titres connus le distinguent meme quand certains sont chiffres
+     * (contenances, annees). Le meilleur score l'emporte, le plus haut a egalite.
+     *
+     * Si aucune ligne n'a un score positif, on n'a rien reconnu : la ligne la plus remplie, comme
+     * avant, plutot qu'un apercu sans colonnes. L'ecran la fait de toute facon confirmer.
      */
     private Row enTeteProbable(Sheet feuille, FormulaEvaluator calcul) {
         if (feuille.getPhysicalNumberOfRows() == 0) {
             return null;
         }
+        Set<String> libellesConnus = new java.util.HashSet<>();
+        SYNONYMES.values().forEach(libellesConnus::addAll);
+
         Row meilleure = null;
-        int plein = 0;
-        int premiere = feuille.getFirstRowNum();
-        for (int index = premiere; index <= Math.min(feuille.getLastRowNum(), premiere + LIGNES_D_EN_TETE); index++) {
+        int meilleurScore = 0;
+        Row plusRemplie = null;
+        int plusDeCellules = 0;
+        // Les lignes vides ne comptent pas parmi les dix : des lignes seulement mises en forme en
+        // haut de feuille ne doivent pas repousser l'en-tete hors d'atteinte.
+        int examinees = 0;
+        for (int index = feuille.getFirstRowNum(); index <= feuille.getLastRowNum()
+                && examinees <= LIGNES_D_EN_TETE; index++) {
             Row ligne = feuille.getRow(index);
             if (ligne == null) {
                 continue;
             }
+            int score = 0;
             int remplies = 0;
             for (int c = 0; c < Math.max(ligne.getLastCellNum(), 0); c++) {
-                if (!texte(ligne.getCell(c), calcul).isEmpty()) {
-                    remplies++;
+                Cell cellule = ligne.getCell(c);
+                String valeur = texte(cellule, calcul);
+                if (valeur.isEmpty()) {
+                    continue;
+                }
+                remplies++;
+                if (estUnNombre(cellule, calcul) || seLitCommeUnNombre(valeur)) {
+                    score--;
+                } else {
+                    score += libellesConnus.contains(EnTeteDeClasseur.cle(valeur)) ? 3 : 1;
                 }
             }
-            if (remplies > plein) {
-                plein = remplies;
+            if (remplies == 0) {
+                continue;
+            }
+            examinees++;
+            if (score > meilleurScore) {
+                meilleurScore = score;
                 meilleure = ligne;
             }
+            if (remplies > plusDeCellules) {
+                plusDeCellules = remplies;
+                plusRemplie = ligne;
+            }
         }
-        return meilleure;
+        return meilleure != null ? meilleure : plusRemplie;
+    }
+
+    /** « 1 500,50 », « -3 », « 10/11/2026 » : ce qu'un tableur laisse en texte et qui est un nombre ou une date. */
+    private static boolean seLitCommeUnNombre(String valeur) {
+        String brut = valeur.replace(" ", "").replace("\u00A0", "").replace("\u202F", "");
+        return brut.matches("[-+]?\\d+([.,]\\d+)?%?")
+                || brut.matches("\\d{1,4}[/.-]\\d{1,2}[/.-]\\d{1,4}");
+    }
+
+    private boolean estUnNombre(Cell cellule, FormulaEvaluator calcul) {
+        if (cellule == null) {
+            return false;
+        }
+        CellType type = cellule.getCellType() == CellType.FORMULA
+                ? calcul.evaluateFormulaCell(cellule)
+                : cellule.getCellType();
+        return type == CellType.NUMERIC;
+    }
+
+    /**
+     * Une feuille Conditionnements sans rien sous son en-tete : laissee vide, comme le modele la
+     * remet. Un en-tete renomme ne la rend pas vide : l'en-tete n'etant pas reconnu, tout ce qui
+     * suit la premiere ligne remplie compte, et la feuille est alors signalee, pas oubliee.
+     */
+    private boolean sansDonnees(Sheet feuille, FormulaEvaluator calcul) {
+        Row entete = EnTeteDeClasseur.trouver(feuille, cellule -> texte(cellule, calcul),
+                COLONNES_CONDITIONNEMENTS.get(0));
+        if (entete == null) {
+            return true;
+        }
+        for (int index = entete.getRowNum() + 1; index <= feuille.getLastRowNum(); index++) {
+            Row ligne = feuille.getRow(index);
+            if (ligne != null && !videSur(ligne, calcul, Math.max(ligne.getLastCellNum(), 0))) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /** L'en-tete de la feuille Conditionnements est-il celui du modele ? C'est ce qu'exige sa lecture. */
+    private boolean conditionnementsAuModele(Sheet feuille, FormulaEvaluator calcul) {
+        Row entete = EnTeteDeClasseur.trouver(feuille, cellule -> texte(cellule, calcul),
+                COLONNES_CONDITIONNEMENTS.get(0));
+        if (entete == null) {
+            return false;
+        }
+        for (int colonne = 0; colonne < COLONNES_CONDITIONNEMENTS.size(); colonne++) {
+            if (!COLONNES_CONDITIONNEMENTS.get(colonne).equals(EnTeteDeClasseur.cle(texte(entete.getCell(colonne), calcul)))) {
+                return false;
+            }
+        }
+        return true;
     }
 
     /** Champ par champ, la premiere colonne dont l'en-tete dit ce champ ; une colonne ne sert qu'une fois. */
@@ -776,7 +914,11 @@ public class ImportArticleServiceImpl implements ImportArticleService {
     private final class CodesAttribues {
 
         private static final String PREFIXE = "ART-";
+        /** Un caractere qu'aucun code saisi ne porte : le repere provisoire ne se confond avec rien. */
+        private static final String PROVISOIRE = "\u0000";
         private final Map<String, String> parDesignation = new HashMap<>();
+        /** Les designations que portent plusieurs articles du catalogue. */
+        private final Set<String> ambigues = new java.util.HashSet<>();
         private final Set<String> pris = new java.util.HashSet<>();
         private int suivant = 1;
 
@@ -787,7 +929,10 @@ public class ImportArticleServiceImpl implements ImportArticleService {
                 }
                 pris.add(article.getCodeArticle());
                 if (article.getDesignation() != null) {
-                    parDesignation.putIfAbsent(cleDeDesignation(article.getDesignation()), article.getCodeArticle());
+                    String cle = cleDeDesignation(article.getDesignation());
+                    if (parDesignation.putIfAbsent(cle, article.getCodeArticle()) != null) {
+                        ambigues.add(cle);
+                    }
                 }
                 if (article.getCodeArticle().matches(PREFIXE + "\\d{1,9}")) {
                     suivant = Math.max(suivant, Integer.parseInt(article.getCodeArticle().substring(PREFIXE.length())) + 1);
@@ -795,12 +940,32 @@ public class ImportArticleServiceImpl implements ImportArticleService {
             }
         }
 
-        /** Le code de cet article ; vide si la designation l'est. */
-        String pour(String designation) {
+        /** Vrai si plusieurs articles du catalogue repondent a cette designation. */
+        boolean ambigu(String designation) {
+            return ambigues.contains(cleDeDesignation(designation));
+        }
+
+        /**
+         * Le code connu de cet article — au catalogue, ou deja attribue plus haut dans le fichier —,
+         * sinon un repere provisoire tire de sa designation, qui sert a reconnaitre une seconde
+         * ligne du meme article ; vide si la designation l'est.
+         */
+        String provisoire(String designation) {
             String cle = cleDeDesignation(designation);
             if (cle.isEmpty()) {
                 return "";
             }
+            String connu = parDesignation.get(cle);
+            return connu != null ? connu : PROVISOIRE + cle;
+        }
+
+        boolean estProvisoire(String code) {
+            return code.startsWith(PROVISOIRE);
+        }
+
+        /** Le code d'un article nouveau, attribue une fois sa ligne acceptee. */
+        String attribuer(String designation) {
+            String cle = cleDeDesignation(designation);
             return parDesignation.computeIfAbsent(cle, nouvelle -> {
                 String code;
                 do {
@@ -821,9 +986,15 @@ public class ImportArticleServiceImpl implements ImportArticleService {
 
     // --- la feuille des conditionnements ------------------------------------------------------
 
-    private Sheet feuilleConditionnements(Workbook classeur) {
-        for (int i = 1; i < classeur.getNumberOfSheets(); i++) {
-            if (FEUILLE_CONDITIONNEMENTS.equals(EnTeteDeClasseur.cle(classeur.getSheetName(i)))) {
+    /**
+     * La feuille Conditionnements, cherchee partout sauf dans celle des articles : avec le modele,
+     * les articles sont en premiere feuille ; avec une correspondance, ils peuvent etre n'importe ou,
+     * et les conditionnements avant eux.
+     */
+    private Sheet feuilleConditionnements(Workbook classeur, Sheet articles) {
+        for (int i = 0; i < classeur.getNumberOfSheets(); i++) {
+            if (classeur.getSheetAt(i) != articles
+                    && FEUILLE_CONDITIONNEMENTS.equals(EnTeteDeClasseur.cle(classeur.getSheetName(i)))) {
                 return classeur.getSheetAt(i);
             }
         }
