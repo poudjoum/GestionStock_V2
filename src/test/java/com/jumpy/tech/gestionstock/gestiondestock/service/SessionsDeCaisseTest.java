@@ -69,12 +69,12 @@ class SessionsDeCaisseTest extends AbstractIntegrationTest {
 
     @BeforeEach
     void uneEntrepriseEtUnArticle() {
-        idEntreprise = entrepriseService.save(EntrepriseDto.builder()
+        idEntreprise = sansCaisseObligatoire(entrepriseService.save(EntrepriseDto.builder()
                 .nom("Entreprise " + UUID.randomUUID())
                 .registreCommerce("RC-" + UUID.randomUUID())
                 .email("contact" + UUID.randomUUID() + "@exemple.test")
                 .tel("690000000")
-                .build()).getId();
+                .build())).getId();
         caissier = ThreadLocalRandom.current().nextLong(1_000_000L, Long.MAX_VALUE);
         connecte(caissier);
 

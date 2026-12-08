@@ -74,12 +74,12 @@ class EtatDeCaisseTest extends AbstractIntegrationTest {
     }
 
     private Long creerEntreprise() {
-        return entrepriseService.save(EntrepriseDto.builder()
+        return sansCaisseObligatoire(entrepriseService.save(EntrepriseDto.builder()
                 .nom("Entreprise " + UUID.randomUUID())
                 .registreCommerce("RC-" + UUID.randomUUID())
                 .email("contact" + UUID.randomUUID() + "@exemple.test")
                 .tel("690000000")
-                .build()).getId();
+                .build())).getId();
     }
 
     private void connecteChez(Long idEntreprise) {

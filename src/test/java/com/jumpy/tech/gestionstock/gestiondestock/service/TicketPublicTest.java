@@ -70,13 +70,13 @@ class TicketPublicTest extends AbstractIntegrationTest {
 
     @BeforeEach
     void unMagasinEtDeuxArticles() {
-        idEntreprise = entrepriseService.save(EntrepriseDto.builder()
+        idEntreprise = sansCaisseObligatoire(entrepriseService.save(EntrepriseDto.builder()
                 .nom("Quincaillerie du Port")
                 .registreCommerce("RC-" + UUID.randomUUID())
                 .email("contact" + UUID.randomUUID() + "@exemple.test")
                 .tel("690000000")
                 .assujettieTva(false)
-                .build()).getId();
+                .build())).getId();
         connecte(idEntreprise);
         CategoryDto categorie = categoryService.save(CategoryDto.builder()
                 .codeCategorie("CAT-" + UUID.randomUUID()).designation("Divers").build());

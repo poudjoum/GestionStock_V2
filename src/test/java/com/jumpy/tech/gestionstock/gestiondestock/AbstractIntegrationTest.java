@@ -1,6 +1,9 @@
 package com.jumpy.tech.gestionstock.gestiondestock;
 
+import com.jumpy.tech.gestionstock.gestiondestock.dto.EntrepriseDto;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
 import org.testcontainers.containers.PostgreSQLContainer;
 
@@ -28,5 +31,17 @@ public abstract class AbstractIntegrationTest {
 
     static {
         POSTGRES.start();
+    }
+
+    @Autowired
+    private JdbcTemplate jdbcDuSocle;
+
+    /**
+     * Leve l'obligation d'un tiroir ouvert pour vendre, active d'office sur tout commerce. Pour les
+     * tests qui ne portent pas sur les tiroirs : ils vendent sans en ouvrir.
+     */
+    protected EntrepriseDto sansCaisseObligatoire(EntrepriseDto entreprise) {
+        jdbcDuSocle.update("update entreprise set caisse_obligatoire = false where id = ?", entreprise.getId());
+        return entreprise;
     }
 }

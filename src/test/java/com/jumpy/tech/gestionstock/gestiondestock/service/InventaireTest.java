@@ -62,12 +62,12 @@ class InventaireTest extends AbstractIntegrationTest {
 
     @BeforeEach
     void unMagasinDeDeuxArticles() {
-        Long idEntreprise = entrepriseService.save(EntrepriseDto.builder()
+        Long idEntreprise = sansCaisseObligatoire(entrepriseService.save(EntrepriseDto.builder()
                 .nom("Quincaillerie " + UUID.randomUUID())
                 .registreCommerce("RC-" + UUID.randomUUID())
                 .email("contact" + UUID.randomUUID() + "@exemple.test")
                 .tel("690000000")
-                .build()).getId();
+                .build())).getId();
         connecteChez(idEntreprise);
 
         categorie = categoryService.save(CategoryDto.builder()

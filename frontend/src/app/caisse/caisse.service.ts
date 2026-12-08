@@ -57,6 +57,16 @@ export interface Mouvement {
   idAuteur?: number;
 }
 
+/** Une vente encaissee dans mon tiroir : de quoi la retrouver, sans total. */
+export interface Encaissement {
+  id: number;
+  date: string;
+  numeroFacture?: string;
+  client?: string;
+  mode: ModeReglement;
+  montant: number;
+}
+
 /** Ce qu'un tiroir doit contenir d'un moyen de paiement, et ce qu'on y a trouve. */
 export interface Tiroir {
   mode: ModeReglement;
@@ -181,6 +191,11 @@ export class CaisseSessions {
 
   ouvrir(fond: number | undefined, billetage: LigneBilletage[]): Observable<SessionCaisse> {
     return this.http.post<SessionCaisse>(`${API}/sessions`, { fond, billetage });
+  }
+
+  /** Les ventes encaissees dans mon tiroir ouvert, les plus recentes d'abord. */
+  mesEncaissements(): Observable<Encaissement[]> {
+    return this.http.get<Encaissement[]>(`${API}/sessions/courante/encaissements`);
   }
 
   mouvement(mouvement: Mouvement): Observable<Mouvement> {

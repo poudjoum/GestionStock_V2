@@ -3,6 +3,7 @@ package com.jumpy.tech.gestionstock.gestiondestock.caisse;
 import com.jumpy.tech.gestionstock.gestiondestock.entities.DestinationVersement;
 import com.jumpy.tech.gestionstock.gestiondestock.entities.LigneBilletage;
 import com.jumpy.tech.gestionstock.gestiondestock.entities.ModeReglement;
+import com.jumpy.tech.gestionstock.gestiondestock.entities.Reglement;
 import com.jumpy.tech.gestionstock.gestiondestock.entities.MouvementCaisse;
 import com.jumpy.tech.gestionstock.gestiondestock.entities.SessionCaisse;
 import com.jumpy.tech.gestionstock.gestiondestock.entities.StatutSessionCaisse;
@@ -50,6 +51,36 @@ public final class SessionCaisseDtos {
     public static class OuvertureDto {
         private BigDecimal fond;
         private List<LigneBilletageDto> billetage;
+    }
+
+    /**
+     * Un encaissement entre dans le tiroir du caissier, tel qu'il le voit pendant la journee :
+     * pour retrouver une vente, pas pour faire ses comptes. La liste ne porte aucun total — la
+     * cloture reste a l'aveugle.
+     */
+    @Data
+    @Builder
+    @NoArgsConstructor
+    @AllArgsConstructor
+    public static class EncaissementDto {
+        private Long id;
+        private Instant date;
+        private String numeroFacture;
+        private String client;
+        private ModeReglement mode;
+        private BigDecimal montant;
+
+        public static EncaissementDto fromEntity(Reglement r) {
+            return EncaissementDto.builder()
+                    .id(r.getId())
+                    .date(r.getDateReglement())
+                    .numeroFacture(r.getFacture() == null ? null : r.getFacture().getNumero())
+                    .client(r.getFacture() == null || r.getFacture().getClient() == null ? null
+                            : r.getFacture().getClient().getNom())
+                    .mode(r.getMode())
+                    .montant(r.getMontant())
+                    .build();
+        }
     }
 
     /**
