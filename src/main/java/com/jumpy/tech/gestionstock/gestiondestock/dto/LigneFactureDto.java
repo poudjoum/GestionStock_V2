@@ -1,12 +1,16 @@
 package com.jumpy.tech.gestionstock.gestiondestock.dto;
 
 import com.jumpy.tech.gestionstock.gestiondestock.entities.LigneFacture;
+import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
+import lombok.NoArgsConstructor;
 
 import java.math.BigDecimal;
 
 @Builder
+@NoArgsConstructor
+@AllArgsConstructor
 @Data
 public class LigneFactureDto {
 

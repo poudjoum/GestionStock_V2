@@ -1,10 +1,14 @@
 package com.jumpy.tech.gestionstock.gestiondestock.dto;
 
 import com.jumpy.tech.gestionstock.gestiondestock.entities.Adresse;
+import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
+import lombok.NoArgsConstructor;
 
 @Builder
+@NoArgsConstructor
+@AllArgsConstructor
 @Data
 
 public class AdresseDto {

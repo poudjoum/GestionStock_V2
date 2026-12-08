@@ -27,6 +27,12 @@ spring:
        # requete en production.
        ddl-auto: validate
      open-in-view: false
+   # Jackson 3, arrive avec Spring Boot 4, change plusieurs reglages par defaut : un `null` envoye
+   # pour un champ primitif y devient une erreur, les proprietes sortent triees par ordre
+   # alphabetique. Les reglages de Jackson 2 gardent au JSON echange avec le front et le mobile la
+   # forme qu'il avait.
+   jackson:
+     use-jackson2-defaults: true
    flyway:
      enabled: true
      locations: classpath:db/migration

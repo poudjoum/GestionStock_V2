@@ -2,13 +2,17 @@ package com.jumpy.tech.gestionstock.gestiondestock.dto;
 
 import com.jumpy.tech.gestionstock.gestiondestock.entities.Notification;
 import com.jumpy.tech.gestionstock.gestiondestock.entities.TypeNotification;
+import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
+import lombok.NoArgsConstructor;
 
 import java.time.Instant;
 
 /** Une notification telle que le front la lit. Le destinataire n'y figure pas : c'est le lecteur. */
 @Builder
+@NoArgsConstructor
+@AllArgsConstructor
 @Data
 public class NotificationDto {
 

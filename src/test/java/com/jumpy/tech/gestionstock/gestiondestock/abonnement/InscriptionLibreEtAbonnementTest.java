@@ -1,7 +1,7 @@
 package com.jumpy.tech.gestionstock.gestiondestock.abonnement;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 import com.jumpy.tech.gestionstock.gestiondestock.AbstractIntegrationTest;
 import com.jumpy.tech.gestionstock.gestiondestock.abonnement.AbonnementDtos.InscriptionFaiteDto;
 import com.jumpy.tech.gestionstock.gestiondestock.abonnement.AbonnementDtos.InscriptionLibreDto;
@@ -21,7 +21,7 @@ import com.jumpy.tech.gestionstock.gestiondestock.repository.UtilisateurReposito
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.MediaType;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;

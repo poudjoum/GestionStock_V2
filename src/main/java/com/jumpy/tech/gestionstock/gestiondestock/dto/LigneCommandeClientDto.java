@@ -2,12 +2,16 @@ package com.jumpy.tech.gestionstock.gestiondestock.dto;
 
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.jumpy.tech.gestionstock.gestiondestock.entities.LigneCmndeClient;
+import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
+import lombok.NoArgsConstructor;
 
 import java.math.BigDecimal;
 @Data
 @Builder
+@NoArgsConstructor
+@AllArgsConstructor
 public class LigneCommandeClientDto {
     private Long id;
     private ArticleDto article;

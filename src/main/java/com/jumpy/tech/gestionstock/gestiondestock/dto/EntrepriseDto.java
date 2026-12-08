@@ -2,13 +2,17 @@ package com.jumpy.tech.gestionstock.gestiondestock.dto;
 
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.jumpy.tech.gestionstock.gestiondestock.entities.Entreprise;
+import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
+import lombok.NoArgsConstructor;
 
 import java.math.BigDecimal;
 import java.util.List;
 
 @Builder
+@NoArgsConstructor
+@AllArgsConstructor
 @Data
 public class EntrepriseDto {
 
