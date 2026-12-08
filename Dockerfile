@@ -4,7 +4,7 @@
 # L'ancienne version enchainait deux `FROM` dans le meme fichier — le premier, un Ubuntu lancant
 # `top`, ne servait a rien — et partait de `OpenJDK:17-jre-alpine`, qui n'existe pas : l'image
 # n'a jamais pu etre construite.
-FROM maven:3.9-eclipse-temurin-17 AS build
+FROM maven:3.10.0-eclipse-temurin-27 AS build
 WORKDIR /build
 
 # Les dependances d'abord, seules : tant que pom.xml ne change pas, Docker reutilise cette couche
