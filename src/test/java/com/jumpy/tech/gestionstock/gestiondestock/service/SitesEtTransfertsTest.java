@@ -88,12 +88,12 @@ class SitesEtTransfertsTest extends AbstractIntegrationTest {
 
     @BeforeEach
     void unMagasinEtUnEntrepot() {
-        idEntreprise = entrepriseService.save(EntrepriseDto.builder()
+        idEntreprise = sansCaisseObligatoire(entrepriseService.save(EntrepriseDto.builder()
                 .nom("Grossiste " + UUID.randomUUID())
                 .registreCommerce("RC-" + UUID.randomUUID())
                 .email("contact" + UUID.randomUUID() + "@exemple.test")
                 .tel("690000000")
-                .build()).getId();
+                .build())).getId();
         gerant();
         magasin = siteService.mesSites().getActif();
         entrepot = siteService.creer(SiteDto.builder().nom("Dépôt Bonabéri").type(TypeSite.ENTREPOT).build()).getId();

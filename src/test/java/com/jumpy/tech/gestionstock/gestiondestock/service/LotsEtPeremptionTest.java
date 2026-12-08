@@ -80,12 +80,12 @@ class LotsEtPeremptionTest extends AbstractIntegrationTest {
 
     @BeforeEach
     void unYaourtSuiviParLot() {
-        idEntreprise = entrepriseService.save(EntrepriseDto.builder()
+        idEntreprise = sansCaisseObligatoire(entrepriseService.save(EntrepriseDto.builder()
                 .nom("Superette " + UUID.randomUUID())
                 .registreCommerce("RC-" + UUID.randomUUID())
                 .email("contact" + UUID.randomUUID() + "@exemple.test")
                 .tel("690000000")
-                .build()).getId();
+                .build())).getId();
         connecte();
         magasin = siteService.mesSites().getActif();
         entrepot = siteService.creer(SiteDto.builder().nom("Dépôt").type(TypeSite.ENTREPOT).build()).getId();

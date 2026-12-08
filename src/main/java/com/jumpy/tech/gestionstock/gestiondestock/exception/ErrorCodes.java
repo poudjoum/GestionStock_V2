@@ -63,7 +63,9 @@ public enum ErrorCodes {
     /** Trop d'inscriptions depuis la meme adresse : un robot plutot qu'un commercant. */
     INSCRIPTIONS_TROP_NOMBREUSES(22400),
     /** Trop d'echecs de connexion : le compte ou le poste est freine un quart d'heure. */
-    TROP_DE_TENTATIVES(22500)
+    TROP_DE_TENTATIVES(22500),
+    SESSION_CAISSE_NOT_FOUND(23000),
+    SESSION_CAISSE_NOT_VALID(23100)
 
     ;
 

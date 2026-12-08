@@ -195,9 +195,37 @@ export const routes: Routes = [
         loadComponent: () => import('./factures/liste-factures').then((m) => m.ListeFactures),
       },
       {
+        // La recette du magasin : plus pour le caissier, qui y lisait ce que son tiroir devait
+        // contenir avant de le compter. Le serveur la lui refuse aussi.
         path: 'caisse',
-        canActivate: [gardeRoles('ROLE_ADMIN', 'ROLE_MANAGER', 'ROLE_CAISSIER', 'ROLE_COMPTABLE')],
+        canActivate: [gardeRoles('ROLE_ADMIN', 'ROLE_MANAGER', 'ROLE_COMPTABLE')],
         loadComponent: () => import('./caisse/etat-de-caisse').then((m) => m.EtatDeCaisse),
+      },
+      {
+        // Son tiroir : l'ouvrir, y noter les sorties, le fermer. Ceux qui vendent au comptoir.
+        path: 'ma-caisse',
+        canActivate: [gardeRoles('ROLE_ADMIN', 'ROLE_MANAGER', 'ROLE_CAISSIER')],
+        loadComponent: () => import('./caisse/ma-caisse').then((m) => m.MaCaisse),
+      },
+      {
+        // Les tiroirs vus du bureau : les valider, lire le journal du jour.
+        path: 'caisses',
+        canActivate: [gardeRoles('ROLE_ADMIN', 'ROLE_MANAGER', 'ROLE_COMPTABLE')],
+        loadComponent: () =>
+          import('./caisse/controle-des-caisses').then((m) => m.ControleDesCaisses),
+      },
+      {
+        // Avant `caisses/:id`, qui le prendrait pour un identifiant.
+        path: 'caisses/journal',
+        canActivate: [gardeRoles('ROLE_ADMIN', 'ROLE_MANAGER', 'ROLE_COMPTABLE')],
+        loadComponent: () => import('./caisse/journal-de-caisse').then((m) => m.JournalDeCaisse),
+      },
+      {
+        // Le rapport d'un tiroir. Le caissier y lit les siens, ouverts depuis une notification ;
+        // le serveur ne lui rend que ceux-la.
+        path: 'caisses/:id',
+        canActivate: [gardeRoles('ROLE_ADMIN', 'ROLE_MANAGER', 'ROLE_COMPTABLE', 'ROLE_CAISSIER')],
+        loadComponent: () => import('./caisse/rapport-de-caisse').then((m) => m.RapportDeCaisse),
       },
       {
         path: 'sites',

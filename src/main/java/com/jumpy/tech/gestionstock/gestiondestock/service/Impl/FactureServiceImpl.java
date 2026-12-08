@@ -1,5 +1,6 @@
 package com.jumpy.tech.gestionstock.gestiondestock.service.Impl;
 
+import com.jumpy.tech.gestionstock.gestiondestock.caisse.SessionsDeCaisse;
 import com.jumpy.tech.gestionstock.gestiondestock.config.security.Cloisonnement;
 import com.jumpy.tech.gestionstock.gestiondestock.dto.FactureDto;
 import com.jumpy.tech.gestionstock.gestiondestock.dto.ReglementDto;
@@ -10,6 +11,7 @@ import com.jumpy.tech.gestionstock.gestiondestock.entities.Facture;
 import com.jumpy.tech.gestionstock.gestiondestock.entities.LigneFacture;
 import com.jumpy.tech.gestionstock.gestiondestock.entities.LigneVente;
 import com.jumpy.tech.gestionstock.gestiondestock.entities.Reglement;
+import com.jumpy.tech.gestionstock.gestiondestock.entities.SessionCaisse;
 import com.jumpy.tech.gestionstock.gestiondestock.entities.Vente;
 import com.jumpy.tech.gestionstock.gestiondestock.exception.EntityNotFoundException;
 import com.jumpy.tech.gestionstock.gestiondestock.exception.ErrorCodes;
@@ -62,6 +64,7 @@ public class FactureServiceImpl implements FactureService {
     private final Cloisonnement cloisonnement;
     private final NotificationService notifications;
     private final PaiementParBon paiementParBon;
+    private final SessionsDeCaisse sessionsDeCaisse;
 
     public FactureServiceImpl(FactureRepository factureRepository,
                               LigneFactureRepository ligneFactureRepository,
@@ -71,7 +74,9 @@ public class FactureServiceImpl implements FactureService {
                               ReglementRepository reglementRepository,
                               Cloisonnement cloisonnement,
                               NotificationService notifications,
-                              PaiementParBon paiementParBon) {
+                              PaiementParBon paiementParBon,
+                              SessionsDeCaisse sessionsDeCaisse) {
+        this.sessionsDeCaisse = sessionsDeCaisse;
         this.notifications = notifications;
         this.paiementParBon = paiementParBon;
         this.entrepriseRepository = entrepriseRepository;
@@ -426,6 +431,12 @@ public class FactureServiceImpl implements FactureService {
             throw new InvalidEntityException("Cette facture est déjà réglée",
                     ErrorCodes.VENTE_NOT_VALID);
         }
+        // L'argent tombe dans le tiroir ouvert de celui qui encaisse, s'il en a un ici. Verifie
+        // avant tout : un bon ne doit pas etre consomme pour un encaissement refuse ensuite.
+        Long caissier = cloisonnement.utilisateurCourant();
+        SessionCaisse tiroir = sessionsDeCaisse.pourEncaissementImmediat(caissier, siteDe(facture));
+        sessionsDeCaisse.verifierEncaissement(facture.getIdEntreprise(), demande.getMode(), tiroir);
+
         Reglement reglement = new Reglement();
         if (parBon) {
             // Le bon regle au plus le reste a payer, et se consomme en entier.
@@ -451,6 +462,8 @@ public class FactureServiceImpl implements FactureService {
         // reglement deplacerait une recette d'un exercice a l'autre.
         reglement.setDateReglement(Instant.now());
         reglement.setIdEntreprise(facture.getIdEntreprise());
+        reglement.setIdCaissier(caissier);
+        reglement.setSession(tiroir);
 
         log.info("Reglement de {} sur la facture {} ({})",
                 reglement.getMontant(), facture.getNumero(), demande.getMode());
@@ -498,11 +511,23 @@ public class FactureServiceImpl implements FactureService {
             // a compte le soir.
             reglement.setDateReglement(quand);
             reglement.setIdEntreprise(facture.getIdEntreprise());
+            // Le vendeur a recu l'argent au comptoir : c'est son tiroir de ce moment-la, meme
+            // ferme depuis, qui l'a contenu.
+            Long vendeur = facture.getVente() == null ? null : facture.getVente().getIdVendeur();
+            reglement.setIdCaissier(vendeur);
+            reglement.setSession(sessionsDeCaisse.pourEncaissementDate(vendeur, siteDe(facture), quand));
             reglementRepository.save(reglement);
+            sessionsDeCaisse.signalerSiTardif(reglement);
             log.info("Vente synchronisee {} : {} encaisses sur la facture {} au {}",
                     idVente, reglement.getMontant(), facture.getNumero(), quand);
         }
         return findByVente(idVente);
+    }
+
+    /** Le magasin dont la caisse encaisse la facture : celui de sa vente. */
+    private static Long siteDe(Facture facture) {
+        Vente vente = facture.getVente();
+        return vente == null || vente.getSite() == null ? null : vente.getSite().getId();
     }
 
     @Override

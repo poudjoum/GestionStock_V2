@@ -70,12 +70,12 @@ class RapportPertesTest extends AbstractIntegrationTest {
 
     @BeforeEach
     void unArticleAchete500() {
-        Long idEntreprise = entrepriseService.save(EntrepriseDto.builder()
+        Long idEntreprise = sansCaisseObligatoire(entrepriseService.save(EntrepriseDto.builder()
                 .nom("Superette " + UUID.randomUUID())
                 .registreCommerce("RC-" + UUID.randomUUID())
                 .email("contact" + UUID.randomUUID() + "@exemple.test")
                 .tel("690000000")
-                .build()).getId();
+                .build())).getId();
         UserDetailsImpl principal = new UserDetailsImpl(1L, "gerant", "g@exemple.test", "x", idEntreprise,
                 List.of(new SimpleGrantedAuthority(ERole.ROLE_ADMIN.name())));
         principal.setIdsSites(Set.of());
