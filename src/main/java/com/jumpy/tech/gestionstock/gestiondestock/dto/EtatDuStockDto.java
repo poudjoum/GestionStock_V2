@@ -1,7 +1,9 @@
 package com.jumpy.tech.gestionstock.gestiondestock.dto;
 
+import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
+import lombok.NoArgsConstructor;
 
 import java.math.BigDecimal;
 
@@ -12,6 +14,8 @@ import java.math.BigDecimal;
  * ce qui dort en rayon.
  */
 @Builder
+@NoArgsConstructor
+@AllArgsConstructor
 @Data
 public class EtatDuStockDto {
 

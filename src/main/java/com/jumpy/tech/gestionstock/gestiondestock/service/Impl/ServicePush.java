@@ -1,7 +1,7 @@
 package com.jumpy.tech.gestionstock.gestiondestock.service.Impl;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.ObjectMapper;
 import com.jumpy.tech.gestionstock.gestiondestock.entities.AbonnementPush;
 import com.jumpy.tech.gestionstock.gestiondestock.entities.Envoi;
 import com.jumpy.tech.gestionstock.gestiondestock.repository.AbonnementPushRepository;
@@ -126,7 +126,7 @@ public class ServicePush {
                 "url", StringUtils.hasText(lien) ? lien : "/notifications"))));
         try {
             return json.writeValueAsString(Map.of("notification", notification));
-        } catch (JsonProcessingException e) {
+        } catch (JacksonException e) {
             throw new IllegalStateException("Message push impossible a ecrire", e);
         }
     }

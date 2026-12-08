@@ -1,8 +1,8 @@
 package com.jumpy.tech.gestionstock.gestiondestock.controller;
 
 import com.jumpy.tech.gestionstock.gestiondestock.controller.api.ImportArticleControllerApi;
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.ObjectMapper;
 import com.jumpy.tech.gestionstock.gestiondestock.dto.ApercuClasseurDto;
 import com.jumpy.tech.gestionstock.gestiondestock.dto.CorrespondanceImportDto;
 import com.jumpy.tech.gestionstock.gestiondestock.dto.RapportImportDto;
@@ -52,7 +52,7 @@ public class ImportArticleController implements ImportArticleControllerApi {
         }
         try {
             return json.readValue(correspondance, CorrespondanceImportDto.class);
-        } catch (JsonProcessingException illisible) {
+        } catch (JacksonException illisible) {
             throw new InvalidEntityException("Correspondance des colonnes illisible", ErrorCodes.IMPORT_NOT_VALID);
         }
     }

@@ -2,8 +2,10 @@ package com.jumpy.tech.gestionstock.gestiondestock.dto;
 
 import com.jumpy.tech.gestionstock.gestiondestock.entities.StatutStock;
 import com.jumpy.tech.gestionstock.gestiondestock.entities.UniteMesure;
+import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
+import lombok.NoArgsConstructor;
 
 import java.math.BigDecimal;
 import java.util.List;
@@ -16,6 +18,8 @@ import java.util.List;
  * un avoir.
  */
 @Builder
+@NoArgsConstructor
+@AllArgsConstructor
 @Data
 public class LigneInventaireDto {
 

@@ -1,8 +1,10 @@
 package com.jumpy.tech.gestionstock.gestiondestock.dto;
 
 import com.jumpy.tech.gestionstock.gestiondestock.entities.ModeReglement;
+import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
+import lombok.NoArgsConstructor;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -16,6 +18,8 @@ import java.util.List;
  * comptent en nombre. Un total global, seul, ne se controle contre rien.
  */
 @Builder
+@NoArgsConstructor
+@AllArgsConstructor
 @Data
 public class EtatDeCaisseDto {
 

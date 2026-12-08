@@ -2,8 +2,10 @@ package com.jumpy.tech.gestionstock.gestiondestock.dto;
 
 import com.fasterxml.jackson.annotation.JsonProperty;
 import com.jumpy.tech.gestionstock.gestiondestock.entities.Utilisateur;
+import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
+import lombok.NoArgsConstructor;
 
 import java.time.Instant;
 import java.util.HashSet;
@@ -11,6 +13,8 @@ import java.util.List;
 import java.util.stream.Collectors;
 
 @Builder
+@NoArgsConstructor
+@AllArgsConstructor
 @Data
 
 public class UserDto {

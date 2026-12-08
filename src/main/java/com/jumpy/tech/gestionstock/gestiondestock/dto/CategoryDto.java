@@ -2,12 +2,16 @@ package com.jumpy.tech.gestionstock.gestiondestock.dto;
 
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.jumpy.tech.gestionstock.gestiondestock.entities.Category;
+import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
+import lombok.NoArgsConstructor;
 
 import java.util.List;
 
 @Builder
+@NoArgsConstructor
+@AllArgsConstructor
 @Data
 public class CategoryDto {
 
