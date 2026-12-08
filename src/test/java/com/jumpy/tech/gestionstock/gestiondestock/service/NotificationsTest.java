@@ -73,12 +73,12 @@ class NotificationsTest extends AbstractIntegrationTest {
 
     @BeforeEach
     void uneMaisonEtDeuxEmployes() {
-        idEntreprise = entrepriseService.save(EntrepriseDto.builder()
+        idEntreprise = sansCaisseObligatoire(entrepriseService.save(EntrepriseDto.builder()
                 .nom("Quincaillerie " + UUID.randomUUID())
                 .registreCommerce("RC-" + UUID.randomUUID())
                 .email("contact" + UUID.randomUUID() + "@exemple.test")
                 .tel("690000000")
-                .build()).getId();
+                .build())).getId();
 
         connecte("amorceur", null, ERole.ROLE_SUPER_ADMIN);
         magasinier = creerCompte(ERole.ROLE_MAGASINIER);

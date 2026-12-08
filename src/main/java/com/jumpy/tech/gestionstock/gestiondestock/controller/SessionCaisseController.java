@@ -2,6 +2,7 @@ package com.jumpy.tech.gestionstock.gestiondestock.controller;
 
 import com.jumpy.tech.gestionstock.gestiondestock.caisse.JournalDeCaisse;
 import com.jumpy.tech.gestionstock.gestiondestock.caisse.SessionCaisseDtos.ClotureDto;
+import com.jumpy.tech.gestionstock.gestiondestock.caisse.SessionCaisseDtos.EncaissementDto;
 import com.jumpy.tech.gestionstock.gestiondestock.caisse.SessionCaisseDtos.JournalDto;
 import com.jumpy.tech.gestionstock.gestiondestock.caisse.SessionCaisseDtos.MouvementDto;
 import com.jumpy.tech.gestionstock.gestiondestock.caisse.SessionCaisseDtos.OuvertureDto;
@@ -25,6 +26,7 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+import java.util.List;
 
 import java.time.LocalDate;
 
@@ -59,6 +61,12 @@ public class SessionCaisseController {
     public ResponseEntity<SessionDto> courante() {
         return sessions.maSessionOuverte().map(ResponseEntity::ok)
                 .orElseGet(() -> ResponseEntity.noContent().build());
+    }
+
+    /** Les ventes encaissees dans mon tiroir, sans total : la cloture reste a l'aveugle. */
+    @GetMapping("/sessions/courante/encaissements")
+    public ResponseEntity<List<EncaissementDto>> mesEncaissements() {
+        return ResponseEntity.ok(sessions.mesEncaissements());
     }
 
     @PostMapping("/sessions/courante/mouvements")

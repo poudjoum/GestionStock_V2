@@ -10,12 +10,14 @@ import { MatInputModule } from '@angular/material/input';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { EnTetePage, EtatVide, Section, Statut } from '../design';
 import { messageDErreur } from '../noyau/erreurs';
+import { libelleDuMode } from '../noyau/reglements';
 import { Billetage } from './billetage';
 import {
   CATEGORIES_DE_SORTIE,
   CaisseSessions,
   DESTINATIONS,
   Destination,
+  Encaissement,
   Mouvement,
   RapportCaisse,
   SessionCaisse,
@@ -194,6 +196,29 @@ type Etape = 'chargement' | 'ouverture' | 'ouverte' | 'cloture' | 'cloturee';
               }
             </gs-section>
           </div>
+
+          <!-- Les ventes du tiroir, une par une et sans total : la cloture reste a l'aveugle. -->
+          <gs-section titre="Mes ventes du jour" class="mt-4 block"
+                      [description]="encaissements().length + (encaissements().length > 1 ? ' encaissements' : ' encaissement') + ' dans ce tiroir.'">
+            @if (encaissements().length === 0) {
+              <gs-etat-vide icone="point_of_sale" titre="Aucune vente" texte="Les ventes encaissées dans votre tiroir s’affichent ici." />
+            } @else {
+              <table class="gs-tableau w-full">
+                <thead><tr><th>Heure</th><th>Facture</th><th>Client</th><th>Moyen</th><th class="gs-num">Montant</th></tr></thead>
+                <tbody>
+                  @for (e of encaissements(); track e.id) {
+                    <tr>
+                      <td class="nombre">{{ e.date | date: 'HH:mm' }}</td>
+                      <td class="code">{{ e.numeroFacture ?? '—' }}</td>
+                      <td>{{ e.client ?? 'Client comptoir' }}</td>
+                      <td>{{ libelleDuMode(e.mode) }}</td>
+                      <td class="gs-num valeur">{{ e.montant | number: '1.0-0' }} F</td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            }
+          </gs-section>
         }
 
         @case ('cloture') {
@@ -260,6 +285,7 @@ export class MaCaisse implements OnInit {
   protected readonly etape = signal<Etape>('chargement');
   protected readonly session = signal<SessionCaisse | null>(null);
   protected readonly mouvements = signal<Mouvement[]>([]);
+  protected readonly encaissements = signal<Encaissement[]>([]);
   protected readonly dernierRapport = signal<RapportCaisse | null>(null);
   protected readonly envoi = signal(false);
   protected readonly erreur = signal<string | null>(null);
@@ -295,6 +321,7 @@ export class MaCaisse implements OnInit {
   protected readonly destinations = DESTINATIONS;
   protected readonly categories = CATEGORIES_DE_SORTIE;
   protected readonly libelleDestination = libelleDestination;
+  protected readonly libelleDuMode = libelleDuMode;
 
   ngOnInit(): void {
     this.charger();
@@ -306,6 +333,7 @@ export class MaCaisse implements OnInit {
         this.session.set(session);
         if (session) {
           this.chargerMouvements(session.id);
+          this.chargerEncaissements();
           this.etape.set('ouverte');
         } else {
           this.etape.set('ouverture');
@@ -315,6 +343,13 @@ export class MaCaisse implements OnInit {
         this.erreur.set(messageDErreur(e, 'Votre caisse n’a pas pu être chargée.'));
         this.etape.set('ouverture');
       },
+    });
+  }
+
+  private chargerEncaissements(): void {
+    this.service.mesEncaissements().subscribe({
+      next: (liste) => this.encaissements.set(liste),
+      error: () => this.encaissements.set([]),
     });
   }
 
@@ -330,6 +365,7 @@ export class MaCaisse implements OnInit {
     this.envoyer(this.service.ouvrir(billetage.length ? undefined : 0, billetage), (session) => {
       this.session.set(session);
       this.mouvements.set([]);
+      this.encaissements.set([]);
       this.etape.set('ouverte');
       this.snack.open('Caisse ouverte.', 'Fermer', { duration: 3000 });
     });

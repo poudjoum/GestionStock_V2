@@ -58,11 +58,11 @@ public class Entreprise extends AbstractEntity{
     private BigDecimal tauxTva;
     /**
      * Si l'on ne vend au comptoir, et n'encaisse especes ou cheque, qu'avec un tiroir ouvert.
-     * Faux tant que l'administrateur ne l'a pas active : l'imposer d'office bloquerait des
-     * caissiers qui n'ont jamais ouvert de caisse.
+     * Vrai d'office : une vente hors de tout tiroir echappe au controle du gerant. L'administrateur
+     * peut le desactiver dans le controle des caisses.
      */
     @Column(name="caisse_obligatoire", nullable = false)
-    private boolean caisseObligatoire;
+    private boolean caisseObligatoire = true;
     /** Au-dela de cet ecart, la validation d'un tiroir previent l'administrateur. */
     @Column(name="seuil_ecart_caisse", nullable = false)
     private BigDecimal seuilEcartCaisse = BigDecimal.ZERO;

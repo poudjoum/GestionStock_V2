@@ -2,6 +2,7 @@ package com.jumpy.tech.gestionstock.gestiondestock.service;
 
 import com.jumpy.tech.gestionstock.gestiondestock.AbstractIntegrationTest;
 import com.jumpy.tech.gestionstock.gestiondestock.caisse.SessionCaisseDtos.ClotureDto;
+import com.jumpy.tech.gestionstock.gestiondestock.caisse.SessionCaisseDtos.EncaissementDto;
 import com.jumpy.tech.gestionstock.gestiondestock.caisse.SessionCaisseDtos.LigneBilletageDto;
 import com.jumpy.tech.gestionstock.gestiondestock.caisse.SessionCaisseDtos.MouvementDto;
 import com.jumpy.tech.gestionstock.gestiondestock.caisse.SessionCaisseDtos.OuvertureDto;
@@ -507,9 +508,50 @@ class CycleDeCaisseTest extends AbstractIntegrationTest {
     }
 
     @Test
-    void par_defaut_on_vend_sans_caisse_ouverte() {
-        assertThat(sessions.reglages().getCaisseObligatoire()).isFalse();
+    void par_defaut_on_ne_vend_pas_sans_caisse_ouverte() {
+        assertThat(sessions.reglages().getCaisseObligatoire()).isTrue();
+        assertThatThrownBy(() -> venteService.save(uneVente()))
+                .isInstanceOf(InvalidEntityException.class)
+                .hasMessageContaining("Ouvrez votre caisse");
+    }
+
+    @Test
+    void desactivee_par_l_administrateur_on_vend_sans_caisse_ouverte() {
+        connecte(administrateur, ERole.ROLE_ADMIN);
+        sessions.modifierReglages(new ReglagesDto(false, null));
+        connecte(caissier, ERole.ROLE_CAISSIER);
         vendre(ModeReglement.ESPECES);
+    }
+
+    @Test
+    void le_gerant_non_plus_ne_vend_pas_sans_tiroir_ouvert() {
+        connecte(gerant, ERole.ROLE_MANAGER);
+        assertThatThrownBy(() -> venteService.save(uneVente()))
+                .isInstanceOf(InvalidEntityException.class)
+                .hasMessageContaining("Ouvrez votre caisse");
+
+        ouvrirAvec50000();
+        vendre(ModeReglement.ESPECES);
+    }
+
+    @Test
+    void le_caissier_voit_ses_ventes_une_par_une() {
+        ouvrirAvec50000();
+        vendre(ModeReglement.ESPECES);
+        vendre(ModeReglement.MOBILE_MONEY);
+
+        assertThat(sessions.mesEncaissements())
+                .hasSize(2)
+                .allSatisfy(e -> {
+                    assertThat(e.getNumeroFacture()).isNotBlank();
+                    assertThat(e.getMontant()).isEqualByComparingTo("5000");
+                })
+                .extracting(EncaissementDto::getMode)
+                .containsExactlyInAnyOrder(ModeReglement.ESPECES, ModeReglement.MOBILE_MONEY);
+
+        // Un autre caissier, sans tiroir, ne voit rien.
+        connecte(caissier + 10, ERole.ROLE_CAISSIER);
+        assertThat(sessions.mesEncaissements()).isEmpty();
     }
 
     @Test
@@ -603,9 +645,9 @@ class CycleDeCaisseTest extends AbstractIntegrationTest {
         sessions.ouvrir(OuvertureDto.builder().fond(montant("20000")).build());
         vendre(ModeReglement.CHEQUE);
 
-        // Au bureau, sans tiroir : un virement.
-        connecte(administrateur, ERole.ROLE_ADMIN);
+        // Une vente au comptoir, reglee au bureau, sans tiroir : un virement.
         FactureDto facture = factureService.emettre(venteService.save(uneVente()).getId());
+        connecte(administrateur, ERole.ROLE_ADMIN);
         factureService.regler(facture.getId(),
                 ReglementDto.builder().montant(montant("5000")).mode(ModeReglement.VIREMENT).build());
 

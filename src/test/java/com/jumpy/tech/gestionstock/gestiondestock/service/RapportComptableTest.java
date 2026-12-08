@@ -76,12 +76,12 @@ class RapportComptableTest extends AbstractIntegrationTest {
 
     @BeforeEach
     void deuxArticles() {
-        idEntreprise = entrepriseService.save(EntrepriseDto.builder()
+        idEntreprise = sansCaisseObligatoire(entrepriseService.save(EntrepriseDto.builder()
                 .nom("Épicerie Akwa " + UUID.randomUUID().toString().substring(0, 6))
                 .registreCommerce("RC-" + UUID.randomUUID())
                 .email("contact" + UUID.randomUUID() + "@exemple.test")
                 .tel("690000000")
-                .build()).getId();
+                .build())).getId();
         UserDetailsImpl principal = new UserDetailsImpl(1L, "comptable", "c@exemple.test", "x", idEntreprise,
                 List.of(new SimpleGrantedAuthority(ERole.ROLE_ADMIN.name())));
         principal.setIdsSites(Set.of());

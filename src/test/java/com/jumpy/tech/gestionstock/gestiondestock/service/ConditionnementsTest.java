@@ -87,12 +87,12 @@ class ConditionnementsTest extends AbstractIntegrationTest {
     void unMagasinQuiVendAuCartonEtALaBouteille() {
         // Chaque test a son entreprise : les codes-barres sont uniques par entreprise, et le meme
         // EAN sert a tous les tests.
-        idEntreprise = entrepriseService.save(EntrepriseDto.builder()
+        idEntreprise = sansCaisseObligatoire(entrepriseService.save(EntrepriseDto.builder()
                 .nom("Entreprise " + UUID.randomUUID())
                 .registreCommerce("RC-" + UUID.randomUUID())
                 .email("contact" + UUID.randomUUID() + "@exemple.test")
                 .tel("690000000")
-                .build()).getId();
+                .build())).getId();
         connecte();
         category = categoryService.save(CategoryDto.builder()
                 .codeCategorie("CAT-" + UUID.randomUUID()).designation("Boissons").build());

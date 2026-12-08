@@ -1,6 +1,7 @@
 package com.jumpy.tech.gestionstock.gestiondestock.caisse;
 
 import com.jumpy.tech.gestionstock.gestiondestock.caisse.SessionCaisseDtos.ClotureDto;
+import com.jumpy.tech.gestionstock.gestiondestock.caisse.SessionCaisseDtos.EncaissementDto;
 import com.jumpy.tech.gestionstock.gestiondestock.caisse.SessionCaisseDtos.LigneBilletageDto;
 import com.jumpy.tech.gestionstock.gestiondestock.caisse.SessionCaisseDtos.MouvementDto;
 import com.jumpy.tech.gestionstock.gestiondestock.caisse.SessionCaisseDtos.OuvertureDto;
@@ -151,6 +152,19 @@ public class SessionsDeCaisse {
     /** Le tiroir ouvert du caissier connecte, s'il en a un. */
     public Optional<SessionDto> maSessionOuverte() {
         return maSession().map(s -> enDto(s, billetage(s, MomentBilletage.OUVERTURE)));
+    }
+
+    /**
+     * Les ventes encaissees dans le tiroir ouvert du caissier connecte, une par une et sans total :
+     * de quoi retrouver un ticket, pas de quoi connaitre ce que le tiroir doit contenir.
+     */
+    @Transactional(readOnly = true)
+    public List<EncaissementDto> mesEncaissements() {
+        return maSession()
+                .map(s -> reglementRepository.findAllBySessionIdOrderByDateReglementDesc(s.getId()).stream()
+                        .map(EncaissementDto::fromEntity)
+                        .toList())
+                .orElse(List.of());
     }
 
     // --- Les sorties et les versements -------------------------------------------------------

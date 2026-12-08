@@ -303,13 +303,13 @@ class CampagnesTest extends AbstractIntegrationTest {
     }
 
     private Long magasin(String nom) {
-        return entrepriseService.save(EntrepriseDto.builder()
+        return sansCaisseObligatoire(entrepriseService.save(EntrepriseDto.builder()
                 .nom(nom)
                 .registreCommerce("RC-" + UUID.randomUUID())
                 .email("contact" + UUID.randomUUID() + "@exemple.test")
                 .tel("690000000")
                 .assujettieTva(false)
-                .build()).getId();
+                .build())).getId();
     }
 
     private void connecte(Long entreprise) {

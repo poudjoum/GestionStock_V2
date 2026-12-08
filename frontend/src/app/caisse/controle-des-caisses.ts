@@ -103,7 +103,7 @@ type Filtre = StatutSession | 'TOUTES';
           @if (reglages(); as r) {
             <div class="grid gap-4 md:grid-cols-2">
               <mat-slide-toggle [ngModel]="r.caisseObligatoire" (ngModelChange)="obligatoire.set($event)">
-                Exiger une caisse ouverte pour vendre et encaisser espèces ou chèques
+                Exiger une caisse ouverte pour vendre et encaisser espèces ou chèques (tous les comptes, gérant compris)
               </mat-slide-toggle>
               <mat-form-field appearance="outline" subscriptSizing="dynamic">
                 <mat-label>Prévenir au-delà d’un écart de (F)</mat-label>

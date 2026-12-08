@@ -99,12 +99,14 @@ public interface ReglementRepository extends JpaRepository<Reglement, Long> {
     /**
      * Ce qui est entre dans un tiroir, par moyen de paiement.
      *
-     * Les especes et les cheques comptent pour ce qui a change de main : des francs entiers. La
-     * facture garde ses centimes (2 444,63 pour un ticket affiche a 2 445), mais le client a donne
-     * 2 445 et le tiroir les contient. Sommer les montants exacts creusait a chaque vente un ecart
-     * de centimes que le caissier ne pouvait pas compter. L'arrondi se fait vente par vente, comme
-     * au comptoir — pas sur le total.
+     * Les especes et les cheques comptent pour ce qui a change de main (voir MONTANT_AU_TIROIR). La
+     * facture garde ses centimes (2 443,40), mais le client a donne 2 445 et le tiroir les
+     * contient. Sommer les montants exacts creusait a chaque vente un ecart que le caissier ne
+     * pouvait pas compter. L'arrondi se fait vente par vente, comme au comptoir — pas sur le total.
      */
+    /** Les encaissements d'un tiroir, les plus recents d'abord. */
+    List<Reglement> findAllBySessionIdOrderByDateReglementDesc(Long idSession);
+
     @Query("select r.mode, coalesce(sum(" + MONTANT_AU_TIROIR + "), 0), count(r) from Reglement r "
             + "where r.session.id = :idSession group by r.mode order by r.mode")
     List<Object[]> totauxParModePourSession(@Param("idSession") Long idSession);
