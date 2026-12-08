@@ -1,6 +1,6 @@
 # Construction en deux temps, comme pour l'API : la machine qui construit n'a pas a ressembler a
 # celle qui execute. Le serveur n'a pas Node — il n'a que Docker, et c'est suffisant.
-FROM node:24-alpine AS build
+FROM node:26-alpine AS build
 WORKDIR /build
 
 # Les dependances d'abord, seules : tant que package-lock.json ne change pas, Docker reutilise
