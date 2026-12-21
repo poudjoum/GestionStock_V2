@@ -26,7 +26,7 @@
         -->
         <jjwt.version>0.13.0</jjwt.version>
         <!-- springdoc 3.x : la ligne alignee sur Spring Boot 4. -->
-        <springdoc.version>3.2.1</springdoc.version>
+        <springdoc.version>3.3.0</springdoc.version>
     </properties>
     <dependencies>
         <dependency>
