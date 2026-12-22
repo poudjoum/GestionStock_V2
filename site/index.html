@@ -113,7 +113,7 @@
               <p>Les articles d’un côté, le ticket de l’autre, et la monnaie à rendre déjà calculée.</p>
               <ul>
                 <li>Le stock restant s’affiche à côté du prix : la caisse ne vend pas ce qui manque</li>
-                <li>Espèces, Mobile Money, virement, chèque, bon d’achat</li>
+                <li>Espèces, Mobile Money, Xen, virement, chèque, bon d’achat</li>
                 <li>Ticket imprimé sur rouleau de 80 mm, avec son QR</li>
                 <li><strong>Sans internet</strong>, la vente continue et part plus tard</li>
               </ul>
@@ -199,6 +199,50 @@
                 <li>Installable comme une application, sur PC ou téléphone</li>
               </ul>
             </article>
+          </div>
+        </div>
+      </section>
+
+      <!-- Le paiement par QR. Pas de surface : la section prolonge les fonctionnalites. -->
+      <section class="section" id="xen" style="padding-top: 0">
+        <div class="conteneur deux-colonnes">
+          <div>
+            <span class="etiquette">Paiement avec Xen</span>
+            <h2>Le client scanne, il paie, la facture est réglée</h2>
+            <p class="introduction">
+              Xen est un portefeuille sur téléphone. La caisse affiche un QR code, votre client le
+              scanne avec son application Xen et accepte. Le caissier n’a rien d’autre à taper.
+            </p>
+            <ul class="points">
+              <li>
+                <span class="pastille-icone"><svg aria-hidden="true"><use href="/images/icones.svg?v=2#qr" /></svg></span>
+                <div><strong>Le bon montant, à chaque fois</strong><span>Le client voit la somme exacte sur son téléphone avant d’accepter. Pas d’erreur de frappe, pas de monnaie à chercher.</span></div>
+              </li>
+              <li>
+                <span class="pastille-icone"><svg aria-hidden="true"><use href="/images/icones.svg?v=2#coche" /></svg></span>
+                <div><strong>Payé, c’est vraiment payé</strong><span>La facture passe à « réglée » seulement quand Xen confirme. Une capture d’écran montrée au comptoir ne suffit pas.</span></div>
+              </li>
+              <li>
+                <span class="pastille-icone"><svg aria-hidden="true"><use href="/images/icones.svg?v=2#telephone" /></svg></span>
+                <div><strong>L’argent sur le compte du commerce</strong><span>Le gérant suit le solde et chaque paiement, et lui seul peut retirer l’argent.</span></div>
+              </li>
+            </ul>
+            <p class="precision">
+              Xen retient 1 % par paiement, à la charge du commerce. Il faut internet, et le client doit avoir
+              l’application. <a href="https://xen.jumpy-tech.uk/decouvrir/">Découvrir Xen</a>
+            </p>
+          </div>
+
+          <!-- L'ecran du caissier, dessine : le QR est une icone, il ne se scanne pas. -->
+          <div class="maquette maquette--claire" role="img" aria-label="La caisse affiche un QR code Xen de 85 100 F, puis confirme que la facture est réglée.">
+            <div class="maquette-barre" aria-hidden="true"><span></span><span></span><span></span></div>
+            <div class="maquette-sites maquette-xen" aria-hidden="true">
+              <p class="maquette-titre">Payer avec Xen</p>
+              <strong>85 100 F</strong>
+              <svg><use href="/images/icones.svg?v=2#qr" /></svg>
+              <span>Dans l’application Xen, touchez « Scanner pour payer »</span>
+              <div class="maquette-net"><b>Paiement reçu</b><i>Facture réglée</i></div>
+            </div>
           </div>
         </div>
       </section>

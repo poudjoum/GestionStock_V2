@@ -215,12 +215,37 @@
               <tbody>
                 <tr><td>Espèces</td><td>L’écran propose les montants qu’un client tend vraisemblablement (5 000, 10 000, l’arrondi au millier supérieur…) et calcule la monnaie à rendre.</td></tr>
                 <tr><td>Mobile Money</td><td>Orange Money, MTN MoMo : enregistré comme tel dans l’état de caisse.</td></tr>
+                <tr><td>Xen</td><td>Le client scanne le QR code affiché par la caisse et paie avec son téléphone. Expliqué juste après.</td></tr>
                 <tr><td>Virement, chèque</td><td>Pour les clients entreprises, souvent avec une facture nominative.</td></tr>
                 <tr><td>Bon d’achat</td><td>Le bon d’un client de l’application, saisi <strong>avant</strong> le moyen de paiement : tapez son code ou lisez son QR à la douchette. Il se déduit d’abord, le client paie le reste. Il ne rend pas la monnaie, et ne se lit qu’avec le réseau.</td></tr>
               </tbody>
             </table>
           </div>
           <p>Pour une facture au nom d’un client — une entreprise, une vente à crédit —, choisissez le client avant d’encaisser. Une vente de comptoir ordinaire n’en a pas besoin.</p>
+          <h3>Faire payer avec Xen</h3>
+          <p>
+            Xen est un portefeuille sur téléphone. Le client doit avoir
+            <a href="https://xen.jumpy-tech.uk/decouvrir/">l’application Xen</a> et assez d’argent dessus.
+          </p>
+          <p>
+            <strong>Une seule fois, l’administrateur</strong> ouvre <strong>Réglages › Compte Xen</strong>,
+            donne son numéro Xen et touche <strong>Activer Xen</strong>. L’argent des ventes arrive sur le
+            compte du commerce, et ce numéro est le seul à pouvoir le retirer.
+          </p>
+          <ol>
+            <li>Au moment d’encaisser, choisissez <strong>Xen</strong> : la caisse affiche un QR code.</li>
+            <li>Le client ouvre son application, touche <strong>Scanner pour payer</strong>, puis accepte.</li>
+            <li>L’écran se ferme tout seul et la facture est réglée. Ne donnez la marchandise qu’à ce moment-là.</li>
+          </ol>
+          <figure class="capture">
+            <img src="/images/payer-xen.webp" alt="La caisse affiche le QR code Xen et attend le paiement du client" width="1400" height="875" loading="lazy" />
+            <figcaption>La caisse attend que le client accepte. Articles et montant inventés, ce QR code ne fait rien payer.</figcaption>
+          </figure>
+          <p>
+            Le QR code reste valable dix minutes. Le client change d’avis ? Annulez-le, puis choisissez un
+            autre moyen de paiement. Xen retient 1 % par paiement, à la charge du commerce. Sans internet,
+            ce moyen de paiement n’est pas disponible.
+          </p>
           <h3>Le ticket</h3>
           <p>
             Le ticket s’imprime sur un rouleau de 80 mm. Il porte <strong>toujours</strong> un QR

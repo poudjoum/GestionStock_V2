@@ -1280,6 +1280,22 @@ kbd {
   font: 700 17px / 1.2 var(--police-titre);
 }
 
+/* L'ecran du QR : tout est centre, comme a la caisse. */
+.maquette-xen {
+  justify-items: center;
+  text-align: center;
+}
+.maquette-xen > strong {
+  font-size: 2rem;
+  line-height: 1.1;
+}
+.maquette-xen > svg {
+  width: 9rem;
+  height: 9rem;
+}
+.maquette-xen > .maquette-net {
+  width: 100%;
+}
 .maquette-tuiles {
   display: grid;
   grid-template-columns: repeat(2, 1fr);
