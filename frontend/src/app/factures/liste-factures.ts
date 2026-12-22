@@ -10,6 +10,7 @@ import {
 } from '@angular/core';
 import { DatePipe, DecimalPipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
+import { ActivatedRoute } from '@angular/router';
 import { MatButtonModule } from '@angular/material/button';
 import { MatButtonToggleModule } from '@angular/material/button-toggle';
 import { MatFormFieldModule } from '@angular/material/form-field';
@@ -77,6 +78,7 @@ export class ListeFactures implements OnInit {
   private readonly service = inject(Factures);
   private readonly magasinService = inject(Entreprise);
   private readonly destruction = inject(DestroyRef);
+  private readonly route = inject(ActivatedRoute);
   private readonly session = inject(Session);
   private readonly snack = inject(MatSnackBar);
   private readonly frappe = new Subject<string>();
@@ -157,6 +159,11 @@ export class ListeFactures implements OnInit {
   }
 
   ngOnInit(): void {
+    // Depuis une commande servie : sa facture s'ouvre, qu'elle soit ou non dans la page affichee.
+    const demandee = Number(this.route.snapshot.queryParamMap.get('facture'));
+    if (demandee) {
+      this.ouvrir({ id: demandee });
+    }
     this.charger();
     this.xen.chargerEtat();
     // Le compte de l'onglet « À encaisser », meme quand on ouvre la liste sur un autre filtre.

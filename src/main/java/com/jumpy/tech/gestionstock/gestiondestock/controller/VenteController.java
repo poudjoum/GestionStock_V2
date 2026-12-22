@@ -77,6 +77,16 @@ public class VenteController implements VenteControllerApi {
     }
 
     @Override
+    public ResponseEntity<List<com.jumpy.tech.gestionstock.gestiondestock.dto.VenteDeCommandeDto>> facturesDeCommande(Long idCommandeClient) {
+        return ResponseEntity.ok(venteService.facturesDeCommande(idCommandeClient));
+    }
+
+    @Override
+    public ResponseEntity<List<com.jumpy.tech.gestionstock.gestiondestock.dto.VenteDeCommandeDto>> facturerCommande(Long idCommandeClient) {
+        return ResponseEntity.ok(venteService.facturerCommande(idCommandeClient));
+    }
+
+    @Override
     public ResponseEntity<VenteDto> annuler(Long idVente) {
         return ResponseEntity.ok(venteService.annuler(idVente));
     }

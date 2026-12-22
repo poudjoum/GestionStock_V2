@@ -183,6 +183,43 @@
           }
         </section>
 
+        @if (livraisons().length) {
+          <section class="carte p-4">
+            <h2 class="gs-etiquette mb-2 mt-0">Paiement</h2>
+            @if (!nonFacturees()) {
+              <p class="nombre m-0 text-3xl font-medium">{{ resteAPayer() | number: '1.0-0' }} F</p>
+              <p class="mb-2 mt-1 text-xs opacity-60">{{ resteAPayer() > 0 ? 'reste à encaisser, TVA comprise' : 'Tout est payé' }}</p>
+            }
+            <ul class="m-0 list-none p-0">
+              @for (l of livraisons(); track l.idVente) {
+                <li class="grid gap-2 border-t py-3" style="border-color: var(--mat-sys-outline-variant)">
+                  @if (l.facture; as f) {
+                    <span class="flex flex-wrap items-center gap-2">
+                      <span class="min-w-0 flex-1">
+                        <span class="block text-sm font-medium">{{ f.numero }}</span>
+                        <span class="nombre block text-xs opacity-60">Servie le {{ l.date | date: 'd MMM' }} · {{ f.totalTtc | number: '1.0-0' }} F</span>
+                      </span>
+                      <gs-statut [ton]="pastilleDeFacture(f).ton" [icone]="pastilleDeFacture(f).icone">{{ pastilleDeFacture(f).libelle }}</gs-statut>
+                    </span>
+                    @if (peutEncaisser()) {
+                      @if (!f.annulee && (f.resteAPayer ?? 0) > 0) {
+                        <a mat-flat-button routerLink="/factures" [queryParams]="{ facture: f.id }"><mat-icon>payments</mat-icon> Encaisser</a>
+                      } @else {
+                        <a mat-button routerLink="/factures" [queryParams]="{ facture: f.id }">Voir la facture</a>
+                      }
+                    }
+                  } @else {
+                    <span class="text-sm">Servie le {{ l.date | date: 'd MMM' }}, sans facture. Créez-la pour noter le paiement du client.</span>
+                  }
+                </li>
+              }
+            </ul>
+            @if (nonFacturees()) {
+              <button mat-flat-button class="w-full" [disabled]="envoi()" (click)="facturer()"><mat-icon>receipt_long</mat-icon> Créer la facture</button>
+            }
+          </section>
+        }
+
         @if (brouillon()) {
           <section class="carte p-4">
             <p class="gs-etiquette m-0">Total HT</p>
@@ -213,7 +250,7 @@
               <mat-icon>local_shipping</mat-icon>
               {{ envoi() ? 'Enregistrement…' : 'Servir' }}
             </button>
-            <p class="mt-2 text-center text-xs opacity-60">Une vente est créée ; la marchandise sort du site qui livre.</p>
+            <p class="mt-2 text-center text-xs opacity-60">La marchandise sort du site qui livre, et la facture à encaisser est créée.</p>
 
             @if (etat() === 'VALIDEE') {
               <button mat-button class="mt-2 w-full" [disabled]="envoi()" (click)="changerEtat('ANNULEE')">

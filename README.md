@@ -159,6 +159,14 @@ Le client de la commande devient celui de la vente : la lecture n'a ensuite qu'u
 suivre, que la vente vienne du comptoir ou d'une commande. La facture porte le nom du client
 lorsqu'il est connu, et reste anonyme sinon — c'est le ticket de caisse, pas une anomalie.
 
+Servir emet la facture, dans la meme transaction : sans elle, la livraison n'apparaissait nulle
+part parmi ce qu'il reste a encaisser. Une commande servie en deux fois a donc deux factures.
+
+```
+GET  /gestiondestock/v1/commandes-clients/{id}/factures   # les livraisons, leur facture, le reste du
+POST /gestiondestock/v1/commandes-clients/{id}/factures   # facture les livraisons d'avant, une seule fois
+```
+
 ### Vendre sans reseau
 
 Une vente faite sur un poste hors ligne s'envoie a la reconnexion. Elle est **un fait a constater,

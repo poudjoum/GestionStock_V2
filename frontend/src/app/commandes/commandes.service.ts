@@ -8,6 +8,13 @@ import type { Page } from '../noyau/api';
 export type CommandeClientDto = components['schemas']['CommandeClientDto'];
 export type LigneCommandeClientDto = components['schemas']['LigneCommandeClientDto'];
 export type VenteDto = components['schemas']['VenteDto'];
+export type FactureDto = components['schemas']['FactureDto'];
+/** Une livraison et sa facture ; nulle quand elle date d'avant la facturation d'office. */
+export interface Livraison {
+  idVente: number;
+  date: string;
+  facture: FactureDto | null;
+}
 export type EtatCommande = NonNullable<CommandeClientDto['etat']>;
 
 const RACINE = `${environnement.api}/gestiondestock/v1/commandes-clients`;
@@ -69,6 +76,16 @@ export class CommandesClients {
   /** Sert ce qui est demande, ligne par ligne ; une liste vide sert tout le reliquat. */
   servir(id: number, lignes: { idLigne: number; quantite: number }[]): Observable<VenteDto> {
     return this.http.post<VenteDto>(`${RACINE}/${id}/vente-partielle`, lignes);
+  }
+
+  /** Les livraisons de la commande, et ce qui reste a encaisser sur chacune. */
+  livraisons(id: number): Observable<Livraison[]> {
+    return this.http.get<Livraison[]>(`${RACINE}/${id}/factures`);
+  }
+
+  /** Facture les livraisons d'avant la facturation d'office. */
+  facturer(id: number): Observable<Livraison[]> {
+    return this.http.post<Livraison[]>(`${RACINE}/${id}/factures`, null);
   }
 
   /** On cesse de devoir le reliquat au client. Le motif est exige. */

@@ -41,4 +41,7 @@ public interface VenteRepository extends JpaRepository<Vente,Long> {
     java.util.List<Object[]> ventesParEntreprise();
 
     boolean existsByIdEntrepriseAndAnnuleeFalse(Long idEntreprise);
+
+    /** Les livraisons d'une commande, dans l'ordre. Une vente annulee n'en est plus une. */
+    List<Vente> findAllByCommandeClientIdAndAnnuleeFalseOrderById(Long idCommandeClient);
 }

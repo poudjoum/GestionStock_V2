@@ -74,6 +74,12 @@ public interface VenteService {
      */
     VenteDto servirCommandeClient(Long idCommandeClient, List<LigneReceptionDto> partiel);
 
+    /** Les livraisons de la commande et leurs factures. */
+    List<com.jumpy.tech.gestionstock.gestiondestock.dto.VenteDeCommandeDto> facturesDeCommande(Long idCommandeClient);
+
+    /** Facture celles qui ne le sont pas encore. */
+    List<com.jumpy.tech.gestionstock.gestiondestock.dto.VenteDeCommandeDto> facturerCommande(Long idCommandeClient);
+
     /**
      * Annule une vente et remet sa marchandise en magasin.
      *

@@ -525,6 +525,8 @@ public class VenteServiceImpl implements VenteService {
                         "Aucune commande client avec l'identifiant " + idCommandeClient + " n'a été trouvée",
                         ErrorCodes.COMMANDE_CLIENT_NOT_FOUND));
 
+        cloisonnement.verifierAcces(commande.getIdEntreprise(), "commande client", idCommandeClient);
+
         // Une commande deja servie en partie se sert encore : c'est tout l'interet du service
         // partiel, le reliquat part quand la marchandise arrive.
         if (commande.getEtat() != EtatCommande.VALIDEE
@@ -610,9 +612,42 @@ public class VenteServiceImpl implements VenteService {
         commande.setEtat(toutServi ? EtatCommande.LIVREE : EtatCommande.PARTIELLEMENT_LIVREE);
         commandeClientRepository.save(commande);
 
+        // Livree, donc due : sans facture, le client n'apparaissait nulle part parmi ce qu'il reste a
+        // encaisser, et son paiement n'avait ou se noter. Une facture par livraison, dans la meme
+        // transaction.
+        factureService.emettre(enregistree.getId());
+
         log.info("Commande client {} servie par la vente {} ({})",
                 idCommandeClient, enregistree.getId(), commande.getEtat());
         return VenteDto.fromEntity(enregistree);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<com.jumpy.tech.gestionstock.gestiondestock.dto.VenteDeCommandeDto> facturesDeCommande(Long idCommandeClient) {
+        return livraisons(idCommandeClient).stream()
+                .map(vente -> new com.jumpy.tech.gestionstock.gestiondestock.dto.VenteDeCommandeDto(vente.getId(), vente.getDatevente(),
+                        factureRepository.existsByVenteId(vente.getId())
+                                ? factureService.findByVente(vente.getId()) : null))
+                .toList();
+    }
+
+    @Override
+    @Transactional
+    public List<com.jumpy.tech.gestionstock.gestiondestock.dto.VenteDeCommandeDto> facturerCommande(Long idCommandeClient) {
+        livraisons(idCommandeClient).stream().map(Vente::getId)
+                .filter(idVente -> !factureRepository.existsByVenteId(idVente))
+                .forEach(factureService::emettre);
+        return facturesDeCommande(idCommandeClient);
+    }
+
+    private List<Vente> livraisons(Long idCommandeClient) {
+        CommandeClient commande = commandeClientRepository.findById(idCommandeClient)
+                .orElseThrow(() -> new EntityNotFoundException(
+                        "Aucune commande client avec l'identifiant " + idCommandeClient + " n'a été trouvée",
+                        ErrorCodes.COMMANDE_CLIENT_NOT_FOUND));
+        cloisonnement.verifierAcces(commande.getIdEntreprise(), "commande client", idCommandeClient);
+        return venteRepository.findAllByCommandeClientIdAndAnnuleeFalseOrderById(idCommandeClient);
     }
 
     /**

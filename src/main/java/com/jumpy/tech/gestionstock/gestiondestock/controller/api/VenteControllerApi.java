@@ -91,6 +91,14 @@ public interface VenteControllerApi {
     ResponseEntity<VenteDto> servirPartiellement(@PathVariable Long idCommandeClient,
                                                  @RequestBody List<LigneReceptionDto> partiel);
 
+    /** Les livraisons d'une commande et leurs factures : ce que le client doit encore dessus. */
+    @GetMapping(path = APP_ROOT+"/commandes-clients/{idCommandeClient}/factures")
+    ResponseEntity<List<com.jumpy.tech.gestionstock.gestiondestock.dto.VenteDeCommandeDto>> facturesDeCommande(@PathVariable Long idCommandeClient);
+
+    /** Facture les livraisons qui ne le sont pas : celles d'avant la facturation d'office. */
+    @PostMapping(path = APP_ROOT+"/commandes-clients/{idCommandeClient}/factures")
+    ResponseEntity<List<com.jumpy.tech.gestionstock.gestiondestock.dto.VenteDeCommandeDto>> facturerCommande(@PathVariable Long idCommandeClient);
+
     /** Annule la vente et remet sa marchandise en magasin. La vente reste lisible. */
     @PostMapping(path = APP_ROOT+"/ventes/{idVente}/annulation")
     ResponseEntity<VenteDto> annuler(@PathVariable Long idVente);

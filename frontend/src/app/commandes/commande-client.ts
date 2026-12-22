@@ -1,7 +1,7 @@
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { DatePipe, DecimalPipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-import { ActivatedRoute, Router } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { MatButtonModule } from '@angular/material/button';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
@@ -10,13 +10,14 @@ import { MatSelectModule } from '@angular/material/select';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { Subject, debounceTime, distinctUntilChanged, switchMap } from 'rxjs';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { CommandeClientDto, CommandesClients, EtatCommande, LigneCommandeClientDto } from './commandes.service';
+import { CommandeClientDto, CommandesClients, EtatCommande, LigneCommandeClientDto, Livraison } from './commandes.service';
 import { statutDeCommandeClient } from './statuts';
 import { Catalogue } from '../catalogue/catalogue.service';
 import { Repertoire, Tiers } from '../repertoire/repertoire.service';
 import { Session } from '../noyau/session';
 import { Sites } from '../noyau/sites';
 import { messageDErreur } from '../noyau/erreurs';
+import { statutDeFacture } from '../noyau/statuts';
 import { ConditionnementDto, libelleDeLigne, vendables } from '../noyau/conditionnements';
 import type { components } from '../api/schema';
 import { Statut } from '../design';
@@ -61,6 +62,7 @@ interface LigneAServir {
     MatIconModule,
     MatInputModule,
     MatSelectModule,
+    RouterLink,
     Statut,
   ],
   templateUrl: './commande-client.html',
@@ -103,6 +105,18 @@ export class CommandeClient implements OnInit {
   private readonly choixExpedition = signal<number | null>(null);
   protected readonly siteExpedition = computed(
     () => this.choixExpedition() ?? this.commande()?.idSiteExpedition ?? this.sitesService.actif()?.id ?? null,
+  );
+
+  /** Ce qui est deja parti chez le client, facture par facture. */
+  protected readonly livraisons = signal<Livraison[]>([]);
+  protected readonly pastilleDeFacture = statutDeFacture;
+  protected readonly nonFacturees = computed(() => this.livraisons().some((l) => !l.facture));
+  protected readonly resteAPayer = computed(() =>
+    this.livraisons().reduce((s, l) => s + (l.facture?.annulee ? 0 : Number(l.facture?.resteAPayer ?? 0)), 0),
+  );
+  /** Le magasinier sert sans encaisser : l'ecran des factures ne lui est pas ouvert. */
+  protected readonly peutEncaisser = computed(() =>
+    this.session.roles().some((r) => r === 'ROLE_ADMIN' || r === 'ROLE_MANAGER'),
   );
 
   protected readonly cloture = signal(false);
@@ -347,13 +361,34 @@ export class CommandeClient implements OnInit {
     this.service.servir(id, lignes).subscribe({
       next: (vente) => {
         this.envoi.set(false);
-        this.snack.open(`Servi : la vente ${vente.code ?? ''} est enregistrée.`, 'Fermer', { duration: 5000 });
+        this.snack.open(`Servi : la facture de ${vente.code ?? 'la commande'} est créée.`, 'Fermer', { duration: 5000 });
         this.charger(id);
       },
       error: (echec: unknown) => {
         this.envoi.set(false);
         // « Stock insuffisant à « Dépôt » : 3 disponibles » — le serveur dit quoi et ou.
         this.erreur.set(messageDErreur(echec, 'La commande n’a pas pu être servie.'));
+      },
+    });
+  }
+
+  /** Les commandes servies avant que la facture ne se cree toute seule. */
+  protected facturer(): void {
+    const id = this.commande()?.id;
+    if (!id || this.envoi()) {
+      return;
+    }
+    this.envoi.set(true);
+    this.erreur.set(null);
+    this.service.facturer(id).subscribe({
+      next: (livraisons) => {
+        this.envoi.set(false);
+        this.livraisons.set(livraisons);
+        this.snack.open('Facture créée : vous pouvez encaisser.', 'Fermer', { duration: 4000 });
+      },
+      error: (echec: unknown) => {
+        this.envoi.set(false);
+        this.erreur.set(messageDErreur(echec, 'La facture n’a pas pu être créée.'));
       },
     });
   }
@@ -390,6 +425,10 @@ export class CommandeClient implements OnInit {
     this.service.detail(id).subscribe({
       next: (commande) => {
         this.commande.set(commande);
+        this.service.livraisons(id).subscribe({
+          next: (livraisons) => this.livraisons.set(livraisons),
+          error: () => this.livraisons.set([]),
+        });
         this.code.set(commande.code ?? '');
         const c = commande.client;
         this.client.set(c ? { id: c.id, nom: c.nom ?? '', prenom: c.prenoms ?? '', mail: '', tel: c.numTel ?? '' } : null);

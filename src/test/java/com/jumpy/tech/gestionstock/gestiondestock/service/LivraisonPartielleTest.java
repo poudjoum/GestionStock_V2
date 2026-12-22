@@ -2,6 +2,10 @@ package com.jumpy.tech.gestionstock.gestiondestock.service;
 
 import com.jumpy.tech.gestionstock.gestiondestock.AbstractIntegrationTest;
 import com.jumpy.tech.gestionstock.gestiondestock.dto.ArticleDto;
+import com.jumpy.tech.gestionstock.gestiondestock.dto.FactureDto;
+import com.jumpy.tech.gestionstock.gestiondestock.dto.ReglementDto;
+import com.jumpy.tech.gestionstock.gestiondestock.dto.VenteDeCommandeDto;
+import com.jumpy.tech.gestionstock.gestiondestock.entities.ModeReglement;
 import com.jumpy.tech.gestionstock.gestiondestock.dto.CategoryDto;
 import com.jumpy.tech.gestionstock.gestiondestock.dto.ClientDto;
 import com.jumpy.tech.gestionstock.gestiondestock.dto.CommandeClientDto;
@@ -38,6 +42,10 @@ class LivraisonPartielleTest extends AbstractIntegrationTest {
     private CommandeClientService commandeClientService;
     @Autowired
     private VenteService venteService;
+    @Autowired
+    private FactureService factureService;
+    @Autowired
+    private org.springframework.jdbc.core.JdbcTemplate jdbc;
     @Autowired
     private ArticleService articleService;
     @Autowired
@@ -218,6 +226,50 @@ class LivraisonPartielleTest extends AbstractIntegrationTest {
         assertThat(mvtStkService.stockReelArticle(idArticle)).isEqualByComparingTo("90");
         assertThat(commandeClientService.findById(commande.getId()).getEtat())
                 .isEqualTo(EtatCommande.LIVREE);
+    }
+
+    @Test
+    void chaque_livraison_a_sa_facture_a_encaisser() {
+        mvtStkService.entreeStock(MvtStkDto.builder()
+                .article(ArticleDto.builder().Id(idArticle).build())
+                .quantite(new BigDecimal("100")).build());
+        CommandeClientDto commande = commandeClientDe("10");
+        assertThat(venteService.facturesDeCommande(commande.getId())).isEmpty();
+        Long idLigne = commandeClientService.lignes(commande.getId()).get(0).getId();
+        venteService.servirCommandeClient(commande.getId(), List.of(reception(idLigne, "3")));
+        venteService.servirCommandeClient(commande.getId());
+
+        List<VenteDeCommandeDto> livraisons = venteService.facturesDeCommande(commande.getId());
+        assertThat(livraisons).hasSize(2);
+        assertThat(livraisons.get(0).facture().getTotalHt()).isEqualByComparingTo("3000");
+        assertThat(livraisons.get(1).facture().getTotalHt()).isEqualByComparingTo("7000");
+
+        FactureDto premiere = livraisons.get(0).facture();
+        factureService.regler(premiere.getId(), ReglementDto.builder()
+                .montant(premiere.getTotalTtc()).mode(ModeReglement.VIREMENT).build());
+        livraisons = venteService.facturesDeCommande(commande.getId());
+        assertThat(livraisons.get(0).facture().getResteAPayer()).isEqualByComparingTo("0");
+        assertThat(livraisons.get(1).facture().getResteAPayer())
+                .isEqualByComparingTo(livraisons.get(1).facture().getTotalTtc());
+    }
+
+    @Test
+    void une_livraison_d_avant_se_facture_apres_coup_une_seule_fois() {
+        mvtStkService.entreeStock(MvtStkDto.builder()
+                .article(ArticleDto.builder().Id(idArticle).build())
+                .quantite(new BigDecimal("100")).build());
+        CommandeClientDto commande = commandeClientDe("10");
+        Long idVente = venteService.servirCommandeClient(commande.getId()).getId();
+        // L'etat laisse par les versions precedentes : une vente, sans facture.
+        jdbc.update("delete from ligne_facture where id_facture in (select id from facture where id_vente = ?)", idVente);
+        jdbc.update("delete from facture where id_vente = ?", idVente);
+
+        assertThat(venteService.facturesDeCommande(commande.getId())).singleElement()
+                .satisfies(l -> assertThat(l.facture()).isNull());
+        String numero = venteService.facturerCommande(commande.getId()).get(0).facture().getNumero();
+        assertThat(venteService.facturerCommande(commande.getId())).singleElement()
+                .satisfies(l -> assertThat(l.facture().getNumero()).isEqualTo(numero));
+        assertThat(mvtStkService.stockReelArticle(idArticle)).isEqualByComparingTo("90");
     }
 
     @Test

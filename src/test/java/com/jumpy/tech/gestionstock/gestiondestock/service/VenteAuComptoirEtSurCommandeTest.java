@@ -188,7 +188,7 @@ class VenteAuComptoirEtSurCommandeTest extends AbstractIntegrationTest {
         CommandeClientDto commande = commandeValidee(client(), "4");
         VenteDto vente = venteService.servirCommandeClient(commande.getId());
 
-        FactureDto facture = factureService.emettre(vente.getId());
+        FactureDto facture = factureService.findByVente(vente.getId());
 
         assertThat(facture.getNomClient()).isEqualTo("Mballa Jeanne");
         assertThat(facture.getIdClient()).isEqualTo(commande.getClient().getId());
