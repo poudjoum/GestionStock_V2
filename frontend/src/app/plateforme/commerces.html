@@ -235,6 +235,17 @@
                 >
                   <mat-icon class="!h-5 !w-5 !text-xl">badge</mat-icon>
                 </button>
+                <button
+                  mat-icon-button
+                  [disabled]="enCours() !== null"
+                  (click)="basculerFiscalite(c)"
+                  [attr.aria-pressed]="c.fiscaliteActive"
+                  [style.color]="c.fiscaliteActive ? 'var(--gs-succes)' : null"
+                  aria-label="Option Impôts et bilans"
+                  [matTooltip]="c.fiscaliteActive ? 'Impôts et bilans : ouverts. Fermer l’option' : 'Impôts et bilans : fermés. Ouvrir l’option'"
+                >
+                  <mat-icon class="!h-5 !w-5 !text-xl">account_balance</mat-icon>
+                </button>
                 @if (c.suspendue) {
                   <button
                     mat-icon-button

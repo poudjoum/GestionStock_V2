@@ -75,7 +75,13 @@ public enum ErrorCodes {
     EMPLOYE_NOT_FOUND(25100),
     EMPLOYE_NOT_VALID(25200),
     PAIE_NOT_FOUND(25300),
-    PAIE_NOT_VALID(25400)
+    PAIE_NOT_VALID(25400),
+    /** L'option Impots et bilans n'est pas ouverte a ce commerce. */
+    FISCALITE_FERMEE(26000),
+    DEPENSE_NOT_FOUND(26100),
+    DEPENSE_NOT_VALID(26200),
+    DECLARATION_NOT_FOUND(26300),
+    DECLARATION_NOT_VALID(26400)
 
     ;
 

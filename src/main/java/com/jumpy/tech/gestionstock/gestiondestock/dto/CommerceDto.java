@@ -48,5 +48,7 @@ public record CommerceDto(
         /** Le jour de l'inscription. */
         Instant inscritLe,
         /** L'option RH et paie est ouverte. */
-        boolean rhPaieActive) {
+        boolean rhPaieActive,
+        /** L'option Impots et bilans est ouverte. */
+        boolean fiscaliteActive) {
 }

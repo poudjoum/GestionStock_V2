@@ -1,0 +1,76 @@
+<div class="page">
+  <gs-en-tete-page titre="Bilan" sousTitre="Ce que votre commerce a vendu, dépensé et gagné.">
+    <button mat-stroked-button [disabled]="envoi() || !bilan()" (click)="telecharger()"><mat-icon>download</mat-icon> Excel pour le comptable</button>
+  </gs-en-tete-page>
+
+      @if (erreur(); as m) {
+        <p class="message-erreur mb-4" role="alert"><mat-icon aria-hidden="true">error_outline</mat-icon><span>{{ m }}</span></p>
+      }
+
+  <div class="mb-4 flex flex-wrap items-center gap-3">
+    <gs-selecteur aria-label="Période" [options]="periodes" [valeur]="periode()" (valeurChange)="choisir($event)" />
+    <div class="flex items-center">
+      <button mat-icon-button (click)="deplacer(-1)" aria-label="Période précédente"><mat-icon>chevron_left</mat-icon></button>
+      <strong class="min-w-40 text-center first-letter:uppercase">{{ nom() }}</strong>
+      <button mat-icon-button [disabled]="derniere()" (click)="deplacer(1)" aria-label="Période suivante"><mat-icon>chevron_right</mat-icon></button>
+    </div>
+    @if (bilan()?.enCours) {
+      <span class="text-sm" style="color: var(--gs-encre-3)">Période en cours : les nombres changent encore.</span>
+    }
+  </div>
+
+  @if (bilan(); as b) {
+    <app-alertes-fiscales [alertes]="b.alertes" />
+    <div class="mb-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+      <gs-tuile libelle="Ventes" icone="point_of_sale" [valeur]="valeur('VENTES')" unite="F" [detail]="evolution('VENTES')" />
+      <gs-tuile libelle="Marge" icone="trending_up" [valeur]="valeur('MARGE')" unite="F" detail="Vos ventes, moins le prix d’achat" />
+      <gs-tuile libelle="Dépenses, salaires et pertes" icone="receipt_long" [valeur]="charges()" unite="F" detail="Ce qu’a coûté le commerce" />
+      <gs-tuile libelle="Bénéfice estimé" icone="savings" [valeur]="valeur('RESULTAT')" unite="F" [ton]="valeur('RESULTAT') < 0 ? 'danger' : 'normal'"
+                [detail]="valeur('RESULTAT') < 0 ? 'Avant impôt. Le commerce a perdu de l’argent' : 'Avant impôt'" />
+    </div>
+
+    <gs-section class="mb-4" titre="Le détail" description="On part des ventes, on retire ce qu’elles ont coûté, il reste le bénéfice.">
+      <div class="overflow-x-auto">
+        <table class="w-full text-sm">
+          <thead>
+            <tr style="color: var(--gs-encre-3)">
+              <th class="py-2 text-left font-medium"><span class="sr-only">Poste</span></th>
+              <th class="px-2 py-2 text-right font-medium">Total</th>
+              <th class="py-2 pl-2 text-right font-medium">{{ nomPrecedent() }}</th>
+              @if (b.mois.length > 1) {
+                @for (m of b.mois; track m) { <th class="px-2 py-2 text-right font-medium first-letter:uppercase">{{ mois(m) }}</th> }
+              }
+            </tr>
+          </thead>
+          <tbody>
+            @for (p of b.postes; track p.code) {
+              <tr class="border-t" style="border-color: var(--gs-trait)" [class.font-semibold]="p.total">
+                <td class="min-w-44 py-2">{{ p.total ? '' : '− ' }}{{ p.libelle }}</td>
+                <td class="nombre whitespace-nowrap px-2 py-2 text-right">{{ p.montant | number }}</td>
+                <td class="nombre whitespace-nowrap py-2 pl-2 text-right" style="color: var(--gs-encre-3)">{{ p.precedent | number }}</td>
+                @if (b.mois.length > 1) {
+                  @for (v of p.parMois; track $index) { <td class="nombre whitespace-nowrap px-2 py-2 text-right">{{ v | number }}</td> }
+                }
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    </gs-section>
+
+    @if (b.horsResultat.length) {
+      <gs-section class="mb-4" titre="Pour information" description="Ces sommes ne changent pas le bénéfice ci-dessus.">
+        <dl class="grid max-w-xl gap-2 text-sm">
+          @for (p of b.horsResultat; track p.code) {
+            <div class="flex justify-between gap-4"><dt>{{ p.libelle }}</dt><dd class="nombre whitespace-nowrap">{{ p.montant | number }} F</dd></div>
+          }
+        </dl>
+      </gs-section>
+    }
+    <p class="text-sm" style="color: var(--gs-encre-3)">
+      Ce bilan vous aide à gérer. Il ne remplace pas le bilan officiel que votre comptable dépose aux impôts : donnez-lui le classeur Excel, il y trouvera de quoi le préparer.
+    </p>
+  } @else if (!erreur()) {
+    <div class="squelette h-64"></div>
+  }
+</div>

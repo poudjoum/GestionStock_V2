@@ -119,7 +119,8 @@ public class PlateformeServiceImpl implements PlateformeService {
                         entreprise.isActivee(),
                         entreprise.getFormule(),
                         entreprise.getCreationDate(),
-                        entreprise.isRhPaieActive());
+                        entreprise.isRhPaieActive(),
+                        entreprise.isFiscaliteActive());
                 })
                 // Ceux qui attendent l'activation d'abord : c'est le geste du jour. Puis ceux qui
                 // decrochent : ce sont ceux a rappeler. A urgence egale, le plus gros chiffre du
@@ -226,6 +227,16 @@ public class PlateformeServiceImpl implements PlateformeService {
         entreprise.setRhPaieActive(active);
         entrepriseRepository.save(entreprise);
         log.info("Commerce {} : option RH et paie {}", entreprise.getNom(), active ? "ouverte" : "fermée");
+        return relire(idEntreprise);
+    }
+
+    @Override
+    @Transactional
+    public CommerceDto ouvrirFiscalite(Long idEntreprise, boolean active) {
+        Entreprise entreprise = commerce(idEntreprise);
+        entreprise.setFiscaliteActive(active);
+        entrepriseRepository.save(entreprise);
+        log.info("Commerce {} : option Impôts et bilans {}", entreprise.getNom(), active ? "ouverte" : "fermée");
         return relire(idEntreprise);
     }
 

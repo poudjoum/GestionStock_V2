@@ -245,6 +245,16 @@ export class Commerces implements OnInit {
     );
   }
 
+  /** L'option Impots et bilans, independante de la precedente. */
+  protected basculerFiscalite(commerce: CommerceDto): void {
+    const active = !commerce.fiscaliteActive;
+    this.agir(commerce, this.service.ouvrirFiscalite(commerce.id!, active), (rendu) =>
+      active
+        ? `Impôts et bilans ouverts pour ${rendu.nom}.`
+        : `Impôts et bilans fermés pour ${rendu.nom}. Ses dépenses et ses déclarations sont gardées.`,
+    );
+  }
+
   /**
    * Le tronc commun de ces actions : marquer la ligne, remplacer ce que le serveur rend, dire
    * ce qui vient de se passer.

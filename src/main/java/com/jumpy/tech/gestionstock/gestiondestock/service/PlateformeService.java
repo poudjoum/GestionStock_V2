@@ -51,6 +51,9 @@ public interface PlateformeService {
     /** Ouvre ou ferme l'option RH et paie. Fermee, elle garde ses dossiers et ses bulletins. */
     CommerceDto ouvrirRhPaie(Long idEntreprise, boolean active);
 
+    /** Ouvre ou ferme l'option Impots et bilans. Fermee, elle garde ses depenses et ses declarations. */
+    CommerceDto ouvrirFiscalite(Long idEntreprise, boolean active);
+
     /** Un commerce, tel que le tableau de bord le montre. */
     CommerceDto fiche(Long idEntreprise);
 }

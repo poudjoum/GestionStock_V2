@@ -56,6 +56,20 @@ describe('l’option RH et paie', () => {
   });
 });
 
+describe('l’option Impôts et bilans', () => {
+  const impots = (roles: Parameters<typeof groupesPour>[0], option: boolean) =>
+    groupesPour(roles, true, option)
+      .find((g) => g.id === 'impots')
+      ?.entrees.map((e) => e.chemin);
+
+  it('ne dépend pas de celle de la paie, et ne montre rien au gérant', () => {
+    expect(impots(['ROLE_ADMIN'], false)).toBeUndefined();
+    expect(impots(['ROLE_ADMIN'], true)).toEqual(['/bilan', '/depenses', '/declarations']);
+    expect(impots(['ROLE_COMPTABLE'], true)).toEqual(['/bilan', '/depenses', '/declarations']);
+    expect(impots(['ROLE_MANAGER'], true)).toBeUndefined();
+  });
+});
+
 describe('accueilPour', () => {
   it('garde à chaque rôle son écran d’arrivée', () => {
     expect(accueilPour(['ROLE_SUPER_ADMIN'])).toBe('/commerces');

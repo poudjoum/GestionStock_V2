@@ -788,6 +788,37 @@ La liste des beneficiaires se transmet a l'administration fiscale : elle n'est p
 - Ni indemnite de licenciement, ni solde de tout compte.
 - L'impot sur un revenu exceptionnel (article 65 bis) n'est pas calcule a part.
 
+## Impots et bilans
+
+Le mode d'emploi illustre, ecrit pour les commercants : [docs/guide-impots-et-bilans.md](docs/guide-impots-et-bilans.md).
+Ici, la note technique (paquet `fiscal/`, migration V49).
+
+Une **option** a part, fermee par defaut, sans lien avec celle de la paie : `403 FISCALITE_FERMEE` tant
+que l'editeur ne l'a pas ouverte. Reservee a l'administrateur et au comptable, parce que la masse des
+salaires s'y lit ; revenir sur une declaration notee faite revient a l'administrateur seul.
+
+- **`LecteurChiffres`** lit tout, mois par mois et tous sites confondus. Les ventes sont celles de
+  « Ventes et marge » (hors taxe, au jour de la vente), la TVA celle de « Comptabilite » (au jour de la
+  facture). Une vente sans facture compte dans les ventes et pas dans la TVA : l'ecran le signale.
+- **`CalculFiscal`** porte les regles, sans base ni date du jour ; les articles du Code general des
+  impots, edition 2026, y sont cites. Un changement de loi se fait ici, et se redeploie.
+- **`/declarations`** se recalcule a chaque lecture. Notee faite, une declaration est recopiee avec ses
+  lignes et ne bouge plus ; si les chiffres changent ensuite, `montantActuel` montre l'ecart. Les TVA
+  se notent dans l'ordre, puisque le credit d'un mois passe au suivant.
+- **`/depenses`** : la part de TVA recuperable et son mois (`mois_tva`) s'ecrivent avec la depense. Une
+  facture retrouvee apres la declaration de son mois se deduit au premier mois encore ouvert, et une
+  depense dont la TVA est declaree ne se modifie plus.
+- **`/bilan`** : ventes, cout des ventes, demarque, depenses, sorties de caisse, salaires des paies
+  validees. Les marchandises comptent quand elles se vendent, jamais quand elles s'achetent ; le
+  materiel n'est pas amorti. Ce n'est pas le bilan OHADA.
+
+Deux choix que la loi ne tranche pas : la part trimestrielle de l'IGS (un quart du tarif au rythme de
+l'annee, solde au quatrieme trimestre) et l'impot du mois dans le bilan (2,2 % au reel, un douzieme du
+tarif a l'IGS). Ne sont pas traites : le solde de l'impot sur les benefices, les marges administrees,
+les retenues a la source des clients, la facturation electronique de l'administration.
+
+Tests : `CalculFiscalTest`, `ImpotsEtBilansTest`.
+
 ## Tests
 
 ```bash

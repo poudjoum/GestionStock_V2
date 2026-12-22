@@ -61,4 +61,9 @@ public interface PlateformeApi {
     @PostMapping(value = APP_ROOT + "/plateforme/commerces/{idCommerce}/rh-paie",
             produces = MediaType.APPLICATION_JSON_VALUE)
     ResponseEntity<CommerceDto> ouvrirRhPaie(@PathVariable Long idCommerce, @RequestParam boolean active);
+
+    @Operation(summary = "Ouvre ou ferme l'option Impôts et bilans d'un commerce")
+    @PostMapping(value = APP_ROOT + "/plateforme/commerces/{idCommerce}/fiscalite",
+            produces = MediaType.APPLICATION_JSON_VALUE)
+    ResponseEntity<CommerceDto> ouvrirFiscalite(@PathVariable Long idCommerce, @RequestParam boolean active);
 }

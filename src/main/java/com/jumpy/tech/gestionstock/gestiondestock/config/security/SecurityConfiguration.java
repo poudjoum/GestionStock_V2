@@ -363,6 +363,11 @@ public class SecurityConfiguration {
                         // personnel. Rouvrir une paie validee revient a l'administrateur seul.
                         .requestMatchers(HttpMethod.POST, API + "/paie/periodes/*/reouverture").hasRole(ADMIN)
                         .requestMatchers(API + "/paie/**").hasAnyRole(ADMIN, COMPTABLE)
+                        // Les impots et le bilan, ou se lit la masse des salaires : memes portes que la
+                        // paie. Revenir sur une declaration notee faite, l'administrateur seul.
+                        .requestMatchers(HttpMethod.GET, API + "/fiscal/etat").access(personnel)
+                        .requestMatchers(HttpMethod.DELETE, API + "/fiscal/declarations/*").hasRole(ADMIN)
+                        .requestMatchers(API + "/fiscal/**").hasAnyRole(ADMIN, COMPTABLE)
 
                         // Ses propres notifications : chacun lit et marque les siennes. Sans
                         // cette ligne, la regle PATCH generique reserverait la lecture d'une

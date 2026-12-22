@@ -311,6 +311,27 @@ export const routes: Routes = [
         canActivate: [gardeRoles('ROLE_ADMIN', 'ROLE_COMPTABLE')],
         loadComponent: () => import('./paie/periode').then((m) => m.PeriodePaie),
       },
+      // Les impots et le bilan : l'autre option, ouverte de la meme facon.
+      {
+        path: 'bilan',
+        canActivate: [gardeRoles('ROLE_ADMIN', 'ROLE_COMPTABLE')],
+        loadComponent: () => import('./fiscal/bilan').then((m) => m.BilanEcran),
+      },
+      {
+        path: 'depenses',
+        canActivate: [gardeRoles('ROLE_ADMIN', 'ROLE_COMPTABLE')],
+        loadComponent: () => import('./fiscal/depenses').then((m) => m.DepensesEcran),
+      },
+      {
+        path: 'declarations',
+        canActivate: [gardeRoles('ROLE_ADMIN', 'ROLE_COMPTABLE')],
+        loadComponent: () => import('./fiscal/declarations').then((m) => m.DeclarationsEcran),
+      },
+      {
+        path: 'declarations/reglages',
+        canActivate: [gardeRoles('ROLE_ADMIN', 'ROLE_COMPTABLE')],
+        loadComponent: () => import('./fiscal/reglages-fiscaux').then((m) => m.ReglagesFiscauxEcran),
+      },
       {
         path: 'bareme-paie',
         canActivate: [gardeRoles('ROLE_SUPER_ADMIN')],

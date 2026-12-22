@@ -30,7 +30,7 @@ export const LIBELLE_DES_ROLES: Record<Role, string> = {
  * les pense : ce qu'on vend, ce qu'on a en rayon, ce qu'on commande, ses clients, et les reglages
  * du commerce. `null` : l'entree se place au-dessus des groupes (l'accueil).
  */
-export type GroupeDeMenu = 'plateforme' | 'ventes' | 'stock' | 'achats' | 'rapports' | 'clients' | 'personnel' | 'reglages';
+export type GroupeDeMenu = 'plateforme' | 'ventes' | 'stock' | 'achats' | 'rapports' | 'clients' | 'personnel' | 'impots' | 'reglages';
 
 export const GROUPES: { id: GroupeDeMenu; libelle: string }[] = [
   { id: 'plateforme', libelle: 'Plateforme' },
@@ -40,6 +40,7 @@ export const GROUPES: { id: GroupeDeMenu; libelle: string }[] = [
   { id: 'rapports', libelle: 'Rapports' },
   { id: 'clients', libelle: 'Clients et promos' },
   { id: 'personnel', libelle: 'Personnel' },
+  { id: 'impots', libelle: 'Impôts et bilans' },
   { id: 'reglages', libelle: 'Réglages' },
 ];
 
@@ -54,6 +55,8 @@ export interface EntreeDeMenu {
   principal?: boolean;
   /** Visible seulement si l'editeur a ouvert l'option RH et paie a ce commerce. */
   optionRh?: boolean;
+  /** De meme pour l'option Impots et bilans. */
+  optionFiscale?: boolean;
 }
 
 export const MENU: EntreeDeMenu[] = [
@@ -288,6 +291,31 @@ export const MENU: EntreeDeMenu[] = [
     optionRh: true,
   },
   {
+    chemin: '/bilan',
+    groupe: 'impots',
+    libelle: 'Bilan',
+    icone: 'bar_chart',
+    // La masse des salaires s'y lit : memes personnes que la paie.
+    roles: ['ROLE_ADMIN', 'ROLE_COMPTABLE'],
+    optionFiscale: true,
+  },
+  {
+    chemin: '/depenses',
+    groupe: 'impots',
+    libelle: 'Dépenses',
+    icone: 'receipt_long',
+    roles: ['ROLE_ADMIN', 'ROLE_COMPTABLE'],
+    optionFiscale: true,
+  },
+  {
+    chemin: '/declarations',
+    groupe: 'impots',
+    libelle: 'Déclarations',
+    icone: 'event_available',
+    roles: ['ROLE_ADMIN', 'ROLE_COMPTABLE'],
+    optionFiscale: true,
+  },
+  {
     chemin: '/bareme-paie',
     groupe: 'plateforme',
     libelle: 'Barème de paie',
@@ -357,9 +385,12 @@ export function accueilPour(roles: Role[]): string {
   return premiere ? premiere.chemin : '/notifications';
 }
 
-export function menuPour(roles: Role[], optionRh = false): EntreeDeMenu[] {
+export function menuPour(roles: Role[], optionRh = false, optionFiscale = false): EntreeDeMenu[] {
   return MENU.filter(
-    (entree) => entree.roles.some((role) => roles.includes(role)) && (optionRh || !entree.optionRh),
+    (entree) =>
+      entree.roles.some((role) => roles.includes(role)) &&
+      (optionRh || !entree.optionRh) &&
+      (optionFiscale || !entree.optionFiscale),
   );
 }
 
@@ -376,8 +407,8 @@ export interface GroupeAffiche {
  * Le caissier ne voit que « Ventes » et ses clients ; un groupe dont il ne peut ouvrir aucune
  * entree n'a pas a s'afficher. Les entrees sans groupe passent en tete.
  */
-export function groupesPour(roles: Role[], optionRh = false): GroupeAffiche[] {
-  const visibles = menuPour(roles, optionRh);
+export function groupesPour(roles: Role[], optionRh = false, optionFiscale = false): GroupeAffiche[] {
+  const visibles = menuPour(roles, optionRh, optionFiscale);
   const tete = visibles.filter((e) => e.groupe === null);
   const groupes = GROUPES.map((g) => ({
     id: g.id,

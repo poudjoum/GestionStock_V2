@@ -144,6 +144,9 @@ public class Entreprise extends AbstractEntity{
     /** L'option RH et paie, que l'editeur ouvre commerce par commerce. */
     @Column(name="rh_paie_active", nullable = false)
     private boolean rhPaieActive;
+    /** L'option Impots et bilans, ouverte de la meme facon et sans lien avec la precedente. */
+    @Column(name="fiscalite_active", nullable = false)
+    private boolean fiscaliteActive;
     @OneToMany(mappedBy="entreprise")
     private List<Utilisateur> users;
 

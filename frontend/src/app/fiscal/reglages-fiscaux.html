@@ -1,0 +1,95 @@
+<div class="page">
+  <a mat-button class="!-ml-2" routerLink="/declarations"><mat-icon>arrow_back</mat-icon> Déclarations</a>
+  <gs-en-tete-page titre="Mon régime d’impôt" sousTitre="Il est écrit sur votre attestation de conformité fiscale. En cas de doute, demandez à votre comptable ou à votre centre des impôts." />
+  @if (reglages(); as r) {
+    <gs-section class="mb-4" titre="Comment payez-vous l’impôt ?">
+      <mat-radio-group class="grid gap-3" aria-label="Régime" [(ngModel)]="r.regime">
+        <mat-radio-button value="IGS">
+          <strong>Impôt unique (IGS)</strong><br />
+          Un seul montant par an, selon vos ventes. Pour les ventes de moins de {{ r.activite === 'LIBERALE' ? '30' : '50' }} millions par an. Pas de TVA.
+        </mat-radio-button>
+        <mat-radio-button value="REEL">
+          <strong>Régime du réel</strong><br />
+          À partir de {{ r.activite === 'LIBERALE' ? '30' : '50' }} millions de ventes par an. Chaque mois avant le 15 : la TVA et un acompte de 2,2 % des ventes.
+        </mat-radio-button>
+      </mat-radio-group>
+    </gs-section>
+
+    <gs-section class="mb-4" titre="Votre activité">
+      <div class="grid items-start gap-3 sm:grid-cols-2">
+        <mat-form-field appearance="outline" subscriptSizing="dynamic">
+          <mat-label>Activité</mat-label>
+          <mat-select [(ngModel)]="r.activite">
+            <mat-option value="COMMERCE">Commerce, artisanat, autre</mat-option>
+            <mat-option value="LIBERALE">Profession libérale</mat-option>
+          </mat-select>
+        </mat-form-field>
+        @if (r.regime === 'REEL') {
+          <mat-form-field appearance="outline" subscriptSizing="dynamic">
+            <mat-label>Forme du commerce</mat-label>
+            <mat-select [(ngModel)]="r.societe">
+              <mat-option [value]="false">Entreprise à mon nom</mat-option>
+              <mat-option [value]="true">Société (SARL, SA, SAS…)</mat-option>
+            </mat-select>
+          </mat-form-field>
+          @if (r.societe) {
+            <mat-form-field appearance="outline" subscriptSizing="dynamic">
+              <mat-label>Centre des impôts</mat-label>
+              <mat-select [(ngModel)]="r.centre">
+                <mat-option value="LOCAL">Centre local ou divisionnaire</mat-option>
+                <mat-option value="MOYENNES">Moyennes entreprises, ou centre spécialisé</mat-option>
+                <mat-option value="GRANDES">Grandes entreprises</mat-option>
+              </mat-select>
+              <mat-hint>Il fixe la date de la déclaration annuelle</mat-hint>
+            </mat-form-field>
+          }
+        }
+      </div>
+      @if (r.regime === 'IGS') {
+        <div class="mt-3 grid gap-1">
+          <mat-checkbox [(ngModel)]="r.adherentCga">Je suis membre d’un centre de gestion agréé (l’impôt est divisé par deux)</mat-checkbox>
+          <mat-checkbox [(ngModel)]="r.igsTrimestriel">Je paie l’impôt en quatre fois, à la fin de chaque trimestre</mat-checkbox>
+          <mat-checkbox [(ngModel)]="r.salairesMensuels">Je verse chaque mois les impôts retenus sur les salaires (sinon, chaque trimestre)</mat-checkbox>
+        </div>
+      }
+    </gs-section>
+
+    <gs-section class="mb-4" titre="Où en êtes-vous aujourd’hui ?" description="GestionStock calcule vos déclarations à partir de ce mois. Ce qui précède reste comme vous l’avez fait.">
+      <div class="grid items-start gap-3 sm:grid-cols-2">
+        <mat-form-field appearance="outline" subscriptSizing="dynamic">
+          <mat-label>Premier mois à suivre</mat-label>
+          <input matInput type="month" [max]="moisCourant" [ngModel]="r.depuis.slice(0, 7)" (ngModelChange)="changerDepuis(r, $event)" />
+        </mat-form-field>
+        @if (r.regime === 'REEL') {
+          <mat-form-field appearance="outline" subscriptSizing="dynamic">
+            <mat-label>Crédit de TVA de départ (F)</mat-label>
+            <input matInput type="number" min="0" [(ngModel)]="r.creditTva" />
+            <mat-hint>Écrit sur votre dernière déclaration de TVA. Sinon, 0</mat-hint>
+          </mat-form-field>
+        }
+        @if (r.depuis.slice(5, 7) !== '01') {
+          <mat-form-field appearance="outline" subscriptSizing="dynamic">
+            <mat-label>Déjà vendu en {{ annee(r) }} (F)</mat-label>
+            <input matInput type="number" min="0" [(ngModel)]="r.ventesAvant" />
+            <mat-hint>Depuis janvier, sans compter {{ nomDuMois(r) }}, hors taxe. Ajoutez ce que vous avez vendu sans GestionStock</mat-hint>
+          </mat-form-field>
+        }
+        <mat-form-field appearance="outline" subscriptSizing="dynamic">
+          <mat-label>Vendu en {{ annee(r) - 1 }} (F)</mat-label>
+          <input matInput type="number" min="0" [(ngModel)]="r.ventesAnneePrecedente" />
+          <mat-hint>Toute l’année, hors taxe. Laissez vide si vous ne savez pas</mat-hint>
+        </mat-form-field>
+      </div>
+    </gs-section>
+
+    @if (erreur(); as m) {
+        <p class="message-erreur mb-4" role="alert"><mat-icon aria-hidden="true">error_outline</mat-icon><span>{{ m }}</span></p>
+      }
+
+    <button mat-flat-button [disabled]="envoi()" (click)="enregistrer(r)">Enregistrer</button>
+  } @else if (erreur(); as m) {
+    <p class="message-erreur" role="alert"><mat-icon aria-hidden="true">error_outline</mat-icon><span>{{ m }}</span></p>
+  } @else {
+    <div class="squelette h-64"></div>
+  }
+</div>

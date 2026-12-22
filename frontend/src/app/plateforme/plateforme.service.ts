@@ -65,6 +65,11 @@ export class Plateforme {
     return this.http.post<CommerceDto>(`${API}/plateforme/commerces/${id}/rh-paie`, {}, { params: { active } });
   }
 
+  /** Ouvre ou ferme l'option Impots et bilans. */
+  ouvrirFiscalite(id: number, active: boolean): Observable<CommerceDto> {
+    return this.http.post<CommerceDto>(`${API}/plateforme/commerces/${id}/fiscalite`, {}, { params: { active } });
+  }
+
   renouveler(id: number): Observable<CommerceDto> {
     return this.http.post<CommerceDto>(`${API}/plateforme/commerces/${id}/renouvellement`, {});
   }

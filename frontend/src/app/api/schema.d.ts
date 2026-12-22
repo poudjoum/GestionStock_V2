@@ -3190,6 +3190,8 @@ export interface components {
             inscritLe?: string;
             /** @description L'option RH et paie est ouverte. */
             rhPaieActive?: boolean;
+            /** @description L'option Impots et bilans est ouverte. */
+            fiscaliteActive?: boolean;
         };
         AbonnementPushDto: {
             endpoint?: string;

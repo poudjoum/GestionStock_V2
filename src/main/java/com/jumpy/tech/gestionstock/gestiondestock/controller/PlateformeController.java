@@ -53,4 +53,9 @@ public class PlateformeController implements PlateformeApi {
     public ResponseEntity<CommerceDto> ouvrirRhPaie(Long idCommerce, boolean active) {
         return ResponseEntity.ok(plateformeService.ouvrirRhPaie(idCommerce, active));
     }
+
+    @Override
+    public ResponseEntity<CommerceDto> ouvrirFiscalite(Long idCommerce, boolean active) {
+        return ResponseEntity.ok(plateformeService.ouvrirFiscalite(idCommerce, active));
+    }
 }

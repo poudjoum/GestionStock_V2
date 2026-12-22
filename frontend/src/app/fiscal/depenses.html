@@ -1,0 +1,136 @@
+<div class="page">
+  <gs-en-tete-page titre="Dépenses" sousTitre="Notez ce que vous payez en dehors de la caisse : loyer, électricité, banque, factures…">
+    <button mat-flat-button (click)="nouvelle()"><mat-icon>add</mat-icon> Noter une dépense</button>
+  </gs-en-tete-page>
+
+      @if (erreur(); as m) {
+        <p class="message-erreur mb-4" role="alert"><mat-icon aria-hidden="true">error_outline</mat-icon><span>{{ m }}</span></p>
+      }
+
+  @if (saisie(); as d) {
+    <gs-section class="mb-4" [titre]="d.id ? 'Corriger la dépense' : 'Nouvelle dépense'"
+                description="Ne notez pas ici ce qui est déjà sorti de la caisse (écran « Ma caisse »), ni les impôts et la TVA que vous versez, ni la paie faite ici : ils sont déjà comptés.">
+      <div class="grid items-start gap-3 sm:grid-cols-2">
+        <mat-form-field appearance="outline" subscriptSizing="dynamic">
+          <mat-label>Pour quoi ?</mat-label>
+          <mat-select [(ngModel)]="d.categorie">
+            @for (c of categories(); track c.code) { <mat-option [value]="c.code">{{ c.libelle }}</mat-option> }
+          </mat-select>
+          @if (aide(d.categorie); as texte) { <mat-hint>{{ texte }}</mat-hint> }
+        </mat-form-field>
+        <mat-form-field appearance="outline" subscriptSizing="dynamic">
+          <mat-label>Montant payé (F)</mat-label>
+          <input matInput type="number" min="1" inputmode="numeric" [(ngModel)]="d.montantTtc" />
+          <mat-hint>Le total de la facture, taxe comprise</mat-hint>
+        </mat-form-field>
+        <mat-form-field appearance="outline" subscriptSizing="dynamic">
+          <mat-label>Payé le</mat-label>
+          <input matInput type="date" [max]="aujourdhui" [(ngModel)]="d.jour" />
+        </mat-form-field>
+        <mat-form-field appearance="outline" subscriptSizing="dynamic">
+          <mat-label>Payé par</mat-label>
+          <mat-select [(ngModel)]="d.moyen">
+            @for (m of moyens; track m.valeur) { <mat-option [value]="m.valeur">{{ m.libelle }}</mat-option> }
+          </mat-select>
+        </mat-form-field>
+        <mat-form-field appearance="outline" subscriptSizing="dynamic">
+          <mat-label>À qui ?</mat-label>
+          <input matInput maxlength="150" [(ngModel)]="d.fournisseur" />
+        </mat-form-field>
+        <mat-form-field appearance="outline" subscriptSizing="dynamic">
+          <mat-label>Précision ou n° de facture</mat-label>
+          <input matInput maxlength="200" [(ngModel)]="d.libelle" placeholder="Loyer de décembre" />
+        </mat-form-field>
+      </div>
+
+      @if (reel()) {
+        <h3 class="mb-1 mt-4 font-medium">La TVA de cette facture</h3>
+        <p class="mb-3 text-sm" style="color: var(--gs-encre-3)">
+          Vous la récupérez si la facture est électronique, porte le NIU (numéro d’impôt) du fournisseur, et n’est pas payée en espèces à partir de 100 000 F.
+        </p>
+        <div class="grid items-start gap-3 sm:grid-cols-2">
+          <div class="flex flex-wrap items-center gap-2">
+            <mat-form-field class="grow" appearance="outline" subscriptSizing="dynamic">
+              <mat-label>TVA écrite sur la facture (F)</mat-label>
+              <input matInput type="number" min="0" inputmode="numeric" [(ngModel)]="d.montantTva" />
+            </mat-form-field>
+            <button mat-stroked-button type="button" [disabled]="!d.montantTtc" (click)="calculerTva(d)">Calculer à 19,25 %</button>
+          </div>
+          <mat-form-field appearance="outline" subscriptSizing="dynamic">
+            <mat-label>NIU du fournisseur</mat-label>
+            <input matInput maxlength="30" [(ngModel)]="d.niuFournisseur" />
+          </mat-form-field>
+        </div>
+        <mat-checkbox class="mt-2" [(ngModel)]="d.factureElectronique">C’est une facture électronique des impôts</mat-checkbox>
+      }
+      <div class="mt-4 flex gap-2">
+        <button mat-flat-button [disabled]="envoi() || !d.montantTtc || !d.jour" (click)="enregistrer(d)">Enregistrer</button>
+        <button mat-button (click)="saisie.set(null)">Annuler</button>
+      </div>
+    </gs-section>
+  }
+
+  <mat-form-field class="mb-4" appearance="outline" subscriptSizing="dynamic">
+    <mat-label>Mois</mat-label>
+    <input matInput type="month" [max]="aujourdhui.slice(0, 7)" [ngModel]="mois()" (ngModelChange)="changerMois($event)" />
+  </mat-form-field>
+
+  @if (depenses(); as liste) {
+    @if (liste.length) {
+      <div class="mb-4 grid gap-3 sm:grid-cols-2">
+        <gs-tuile libelle="Payé ce mois" icone="receipt_long" [valeur]="total()" unite="F" [detail]="liste.length + ' dépense(s)'" />
+        @if (reel()) {
+          <gs-tuile libelle="TVA récupérable" icone="savings" [valeur]="tva()" unite="F" detail="Elle vient en moins de la TVA à payer" />
+        }
+      </div>
+      <div class="carte overflow-x-auto">
+        <table class="w-full text-sm">
+          <thead>
+            <tr style="color: var(--gs-encre-3)">
+              <th class="px-4 py-3 text-left font-medium">Jour</th>
+              <th class="px-3 py-3 text-left font-medium">Dépense</th>
+              <th class="px-3 py-3 text-right font-medium">Montant</th>
+              @if (reel()) { <th class="px-3 py-3 text-left font-medium">TVA</th> }
+              <th class="px-4 py-3"><span class="sr-only">Actions</span></th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (d of liste; track d.id) {
+              <tr class="border-t" style="border-color: var(--gs-trait)">
+                <td class="whitespace-nowrap px-4 py-3">{{ jour(d.jour) }}</td>
+                <td class="px-3 py-3">
+                  <span class="font-medium">{{ libelle(d.categorie) }}</span>
+                  <span class="block text-xs" style="color: var(--gs-encre-3)">{{ d.libelle !== libelle(d.categorie) ? d.libelle + ' · ' : '' }}{{ d.fournisseur ? d.fournisseur + ' · ' : '' }}{{ moyen(d.moyen) }}</span>
+                </td>
+                <td class="nombre whitespace-nowrap px-3 py-3 text-right font-medium">{{ d.montantTtc | number }} F</td>
+                @if (reel()) {
+                  <td class="px-3 py-3">
+                    @if (d.tvaDeductible) {
+                      <span class="nombre">{{ d.tvaDeductible | number }} F</span> récupérables
+                    } @else if (d.tvaRefusee) {
+                      <span style="color: var(--gs-alerte)">Perdue. {{ d.tvaRefusee }}.</span>
+                    } @else { — }
+                  </td>
+                }
+                <td class="whitespace-nowrap px-4 py-3 text-right">
+                  @if (aSupprimer() === d.id) {
+                    <button mat-flat-button [disabled]="envoi()" (click)="supprimer(d.id!)">Supprimer</button>
+                    <button mat-button (click)="aSupprimer.set(null)">Garder</button>
+                  } @else {
+                    <button mat-icon-button (click)="corriger(d)" [attr.aria-label]="'Corriger : ' + d.libelle"><mat-icon>edit</mat-icon></button>
+                    <button mat-icon-button (click)="aSupprimer.set(d.id)" [attr.aria-label]="'Supprimer : ' + d.libelle"><mat-icon>delete</mat-icon></button>
+                  }
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    } @else {
+      <gs-etat-vide icone="receipt_long" titre="Aucune dépense notée ce mois"
+                    texte="Sans elles, le bilan montre un bénéfice trop beau. Commencez par le loyer et l’électricité." />
+    }
+  } @else if (!erreur()) {
+    <div class="squelette h-48"></div>
+  }
+</div>
