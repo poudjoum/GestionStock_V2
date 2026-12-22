@@ -6,11 +6,11 @@
     <title>GestionStock · le stock, la caisse et la fidélité de votre commerce</title>
     <meta
       name="description"
-      content="La caisse, le stock, les achats, les rapports et la fidélité de vos clients dans une seule appli, pour un magasin ou plusieurs. La caisse continue de vendre quand internet coupe, et vos clients ont leur appli Android. Prix sur devis."
+      content="La caisse, le stock, les achats, la paie, les impôts et la fidélité de vos clients dans une seule appli, pour un magasin ou plusieurs. La caisse continue de vendre quand internet coupe, et vos clients ont leur appli Android. Prix sur devis."
     />
     <meta name="theme-color" content="#0f3d26" />
     <meta property="og:title" content="GestionStock" />
-    <meta property="og:description" content="Le stock, la caisse, les rapports et la fidélité de votre commerce, dans une seule appli." />
+    <meta property="og:description" content="Le stock, la caisse, la paie, les impôts et la fidélité de votre commerce, dans une seule appli." />
     <meta property="og:type" content="website" />
     <meta property="og:url" content="https://gestionstock.jumpy-tech.uk/" />
     <link rel="icon" href="/images/logo.svg" type="image/svg+xml" />
@@ -30,6 +30,7 @@
           <a href="#fonctionnalites">Fonctionnalités</a>
           <a href="#sites">Plusieurs sites</a>
           <a href="#rapports">Rapports</a>
+          <a href="#paie">Paie et impôts</a>
           <a href="#clients">Appli clients</a>
           <a href="#tarifs">Tarifs</a>
         </nav>
@@ -47,7 +48,7 @@
             <h1>Votre stock, votre caisse et vos clients fidèles, dans une seule appli.</h1>
             <p class="chapeau">
               Vendez au comptoir, même quand internet tombe. Sachez ce qui manque et ce qu’il faut
-              commander, dans un magasin ou dans dix. Voyez ce que vous gagnez, et où vous perdez.
+              commander, dans un magasin ou dans dix. Voyez ce que vous gagnez, payez votre équipe et préparez vos impôts.
               Faites revenir vos clients avec des promotions et des points qu’ils suivent sur leur
               téléphone.
             </p>
@@ -295,6 +296,87 @@
         </div>
       </section>
 
+      <!-- Le personnel et la paie : une option. -->
+      <section class="section section--surface" id="paie">
+        <div class="conteneur deux-colonnes">
+          <div>
+            <span class="etiquette">Personnel et paie · en option</span>
+            <h2>Payer votre équipe sans refaire les calculs</h2>
+            <p class="introduction">
+              Vous fixez le salaire, GestionStock prépare la paie du mois : la CNPS, l’impôt sur le
+              salaire et les avances déjà données sont retirés, et chaque employé a son bulletin.
+            </p>
+            <ul class="points">
+              <li>
+                <span class="pastille-icone"><svg aria-hidden="true"><use href="/images/icones.svg?v=2#presse-papiers" /></svg></span>
+                <div><strong>Un dossier par employé</strong><span>Contrat, enfants, numéro CNPS. L’appli prévient quand un contrat va finir ou qu’un papier manque.</span></div>
+              </li>
+              <li>
+                <span class="pastille-icone"><svg aria-hidden="true"><use href="/images/icones.svg?v=2#sablier" /></svg></span>
+                <div><strong>Congés, absences et avances</strong><span>Les jours de congé se comptent seuls. Une avance se rembourse petit à petit, sur les paies suivantes.</span></div>
+              </li>
+              <li>
+                <span class="pastille-icone"><svg aria-hidden="true"><use href="/images/icones.svg?v=2#facture" /></svg></span>
+                <div><strong>Le bulletin, prêt à remettre</strong><span>À imprimer ou à enregistrer en PDF. Le total à payer à la CNPS et aux impôts est calculé aussi.</span></div>
+              </li>
+            </ul>
+          </div>
+
+          <!-- Un bulletin, dessine : du brut au net. -->
+          <div class="maquette maquette--claire" role="img" aria-label="Un bulletin de paie : 503 000 F de gains, 78 184 F de retenues, 424 816 F à verser à l’employée.">
+            <div class="maquette-barre" aria-hidden="true"><span></span><span></span><span></span></div>
+            <div class="maquette-sites" aria-hidden="true">
+              <p class="maquette-titre">Bulletin de Marie — décembre</p>
+              <div class="maquette-site"><b>Salaire, primes et transport</b><i>503 000 F</i></div>
+              <div class="maquette-site"><b>CNPS et impôts retenus</b><i>− 78 184 F</i></div>
+              <div class="maquette-net"><b>À verser à Marie</b><i>424 816 F</i></div>
+              <div class="maquette-site maquette-site--total"><b>Ce que le commerce paie en plus</b><i>77 521 F</i></div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Les impots et le bilan : une option. -->
+      <section class="section" id="impots">
+        <div class="conteneur deux-colonnes deux-colonnes--inverse">
+          <div>
+            <span class="etiquette">Impôts et bilans · en option</span>
+            <h2>Combien déclarer, avant quelle date, et ce qu’il vous reste</h2>
+            <p class="introduction">
+              Impôt unique ou régime du réel : GestionStock part de vos ventes et de vos dépenses, et
+              vous donne le montant de chaque déclaration, avec le détail du calcul.
+            </p>
+            <ul class="points">
+              <li>
+                <span class="pastille-icone"><svg aria-hidden="true"><use href="/images/icones.svg?v=2#alerte" /></svg></span>
+                <div><strong>Aucune date oubliée</strong><span>TVA, acompte, impôt unique, CNPS : le plus urgent est en haut, et ce qui est en retard se voit.</span></div>
+              </li>
+              <li>
+                <span class="pastille-icone"><svg aria-hidden="true"><use href="/images/icones.svg?v=2#caisse" /></svg></span>
+                <div><strong>Vos dépenses au même endroit</strong><span>Loyer, électricité, factures. L’appli dit si la TVA se récupère, et sinon pourquoi.</span></div>
+              </li>
+              <li>
+                <span class="pastille-icone"><svg aria-hidden="true"><use href="/images/icones.svg?v=2#graphique" /></svg></span>
+                <div><strong>Le bilan du mois, du trimestre, de l’année</strong><span>Les ventes, moins ce qu’elles ont coûté, moins les frais et les salaires : il reste votre bénéfice estimé. Un fichier Excel est prêt pour votre comptable.</span></div>
+              </li>
+            </ul>
+            <p class="precision">GestionStock calcule et vous prévient. Vous déclarez et vous payez vous-même, comme d’habitude.</p>
+          </div>
+
+          <!-- Les declarations du mois, dessinees. -->
+          <div class="maquette maquette--claire" role="img" aria-label="Les déclarations de novembre : la TVA et l’acompte à payer avant le 15 décembre, la CNPS déjà faite, et le bénéfice estimé du mois.">
+            <div class="maquette-barre" aria-hidden="true"><span></span><span></span><span></span></div>
+            <div class="maquette-sites" aria-hidden="true">
+              <p class="maquette-titre">À déclarer — novembre</p>
+              <div class="maquette-site maquette-site--alerte"><b>TVA</b><i>619 080 F <em>avant le 15 décembre</em></i></div>
+              <div class="maquette-site maquette-site--alerte"><b>Acompte d’impôt</b><i>160 512 F <em>avant le 15 décembre</em></i></div>
+              <div class="maquette-site"><b>CNPS</b><i>135 812 F <em class="fait">c’est fait</em></i></div>
+              <div class="maquette-net"><b>Bénéfice estimé du mois, avant impôt</b><i>768 628 F</i></div>
+            </div>
+          </div>
+        </div>
+      </section>
+
       <!-- L'application des clients. -->
       <section class="section section--surface" id="clients">
         <div class="conteneur fidelite">
@@ -352,7 +434,7 @@
             </div>
             <div class="role">
               <span class="pastille-icone"><svg aria-hidden="true"><use href="/images/icones.svg?v=2#graphique" /></svg></span>
-              <div><strong>Gérant</strong><span>Voit tous les sites, ajoute son équipe, décide des achats, des campagnes et de la fidélité.</span></div>
+              <div><strong>Gérant</strong><span>Voit tous les sites, tient les dossiers du personnel, décide des achats, des campagnes et de la fidélité.</span></div>
             </div>
             <div class="role">
               <span class="pastille-icone"><svg aria-hidden="true"><use href="/images/icones.svg?v=2#caisse" /></svg></span>
@@ -364,7 +446,7 @@
             </div>
             <div class="role">
               <span class="pastille-icone"><svg aria-hidden="true"><use href="/images/icones.svg?v=2#facture" /></svg></span>
-              <div><strong>Comptable</strong><span>Suit les factures, la caisse, la TVA et les rapports, et télécharge son classeur.</span></div>
+              <div><strong>Comptable</strong><span>Suit les factures, la caisse et la TVA, prépare la paie et les déclarations, et télécharge son classeur.</span></div>
             </div>
             <div class="role">
               <span class="pastille-icone"><svg aria-hidden="true"><use href="/images/icones.svg?v=2#cadenas" /></svg></span>
@@ -389,6 +471,7 @@
                 <li><svg aria-hidden="true"><use href="/images/icones.svg?v=2#coche" /></svg>Votre activité : quincaillerie, alimentation, pharmacie…</li>
                 <li><svg aria-hidden="true"><use href="/images/icones.svg?v=2#coche" /></svg>Combien de magasins, et s’il y a un entrepôt</li>
                 <li><svg aria-hidden="true"><use href="/images/icones.svg?v=2#coche" /></svg>Combien de personnes travailleront dessus</li>
+                <li><svg aria-hidden="true"><use href="/images/icones.svg?v=2#coche" /></svg>Si vous voulez aussi la paie, ou les impôts et bilans</li>
               </ul>
             </div>
             <div class="devis-contact">

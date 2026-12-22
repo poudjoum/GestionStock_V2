@@ -1124,14 +1124,26 @@ kbd {
   }
 }
 
-/* Cinq liens et deux boutons : sur une ligne, ou pas du tout. En dessous de 1100 px, ils ne
+/* Six liens et deux boutons : sur une ligne, ou pas du tout. En dessous de 1200 px, ils ne
    tiennent pas ensemble ; les sections restent a portee de defilement. */
 .navigation a,
 .lien-connexion {
   white-space: nowrap;
 }
 
-@media (min-width: 900px) and (max-width: 1099px) {
+.entete .navigation {
+  gap: 0;
+}
+
+.navigation a {
+  padding: 8px 9px;
+}
+
+.entete .lien-connexion {
+  padding: 8px 4px;
+}
+
+@media (min-width: 900px) and (max-width: 1199px) {
   .navigation {
     display: none;
   }
@@ -1435,4 +1447,52 @@ kbd {
 
 .devis-contact small a {
   color: #ffffff;
+}
+
+/* --- Ajouts de decembre 2026 : paie, impots et bilans ---------------------------------------- */
+
+/* La ligne qu'on vient chercher : le net a verser, le benefice. */
+.maquette-net {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  padding: 14px;
+  border-radius: 10px;
+  background: #1d6b43;
+  color: #fff;
+}
+
+.maquette-net i {
+  font: 800 22px / 1.2 var(--police-titre);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.maquette-site em.fait {
+  color: #1d6b43;
+}
+
+.precision {
+  max-width: 36rem;
+  margin: 24px 0 0;
+  color: var(--encre-3);
+  font-size: 15px;
+}
+
+/* Les captures de la documentation. */
+.capture {
+  margin: 20px 0;
+}
+
+.capture img {
+  width: 100%;
+  border: 1px solid var(--trait);
+  border-radius: var(--r-carte);
+}
+
+.capture figcaption {
+  margin-top: 8px;
+  color: var(--encre-3);
+  font-size: 14px;
 }

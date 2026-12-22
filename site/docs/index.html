@@ -4,7 +4,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Documentation — GestionStock</title>
-    <meta name="description" content="Le guide de GestionStock : mettre en place le magasin, vendre au comptoir, suivre le stock, commander, encaisser, lancer une campagne et gérer la fidélité." />
+    <meta name="description" content="Le guide de GestionStock : mettre en place le magasin, vendre au comptoir, suivre le stock, commander, encaisser, préparer la paie et les impôts, lancer une campagne et gérer la fidélité." />
     <meta name="theme-color" content="#0f3d26" />
     <link rel="icon" href="/images/logo.svg" type="image/svg+xml" />
     <link rel="stylesheet" href="/styles.css" />
@@ -42,6 +42,8 @@
           <li><a href="#rapports">Ventes et marge</a></li>
           <li><a href="#pertes">Pertes et impayés</a></li>
           <li><a href="#comptabilite">Comptabilité</a></li>
+          <li><a href="#paie">Personnel et paie</a></li>
+          <li><a href="#impots">Impôts et bilans</a></li>
           <li><a href="#rapport-du-mois">Rapport du mois et résumés</a></li>
           <li><a href="#analyses">Analyses</a></li>
           <li><a href="#factures">Factures et caisse</a></li>
@@ -473,6 +475,73 @@
             dates et les montants sont de vraies valeurs, triables et filtrables ; les totaux sont des
             formules ; il s’imprime en paysage, titres répétés et pages numérotées.
           </p>
+        </section>
+
+        <section id="paie">
+          <h2><span class="pastille-icone"><svg aria-hidden="true"><use href="/images/icones.svg?v=2#equipe" /></svg></span>Personnel et paie</h2>
+          <ul class="qui"><li>Administrateur</li><li>Gérant (sans les salaires)</li><li>Comptable</li></ul>
+          <p>
+            C’est une option : si le menu <strong>Personnel</strong> n’apparaît pas, demandez-nous de
+            l’ouvrir pour votre commerce. Le gérant tient les dossiers et les congés, mais ne voit aucun
+            salaire.
+          </p>
+          <h3>Préparer la paie du mois</h3>
+          <ol>
+            <li>Dans <strong>Personnel › Employés</strong>, créez un dossier pour chaque personne que vous payez, puis fixez son salaire.</li>
+            <li>Notez les absences et les avances au fil du mois.</li>
+            <li>Dans <strong>Personnel › Paie</strong>, choisissez le mois, puis <strong>Préparer la paie</strong>. Vérifiez chaque bulletin.</li>
+            <li><strong>Validez</strong> : les montants ne bougent plus.</li>
+            <li>Payez vos employés comme d’habitude, puis notez la date et le moyen utilisé.</li>
+          </ol>
+          <figure class="capture">
+            <img src="/images/paie-du-mois.webp" alt="La paie du mois, avec le montant à verser à chaque employé" width="1400" height="1302" loading="lazy" />
+            <figcaption>Ce que vous versez aux employés, ce que vous devez à la CNPS et aux impôts, et le coût total du mois. Personnes et montants inventés.</figcaption>
+          </figure>
+          <div class="encadre">
+            <svg aria-hidden="true"><use href="/images/icones.svg?v=2#info" /></svg>
+            <p>GestionStock n’envoie ni argent ni déclaration. Le <a href="https://github.com/poudjoum/GestionStock_V2/blob/master/docs/guide-personnel-et-paie.md" rel="noopener">guide complet de la paie</a> explique chaque écran, avec des images.</p>
+          </div>
+        </section>
+
+        <section id="impots">
+          <h2><span class="pastille-icone"><svg aria-hidden="true"><use href="/images/icones.svg?v=2#graphique" /></svg></span>Impôts et bilans</h2>
+          <ul class="qui"><li>Administrateur</li><li>Comptable</li></ul>
+          <p>
+            C’est une option, séparée de la paie. Commencez par <strong>Impôts et bilans › Déclarations</strong>,
+            puis <strong>Choisir mon régime</strong>. Il est écrit sur votre attestation de conformité fiscale.
+          </p>
+          <ul>
+            <li><strong>Impôt unique (IGS)</strong> : moins de 50 millions de ventes par an. Un seul montant par an, pas de TVA.</li>
+            <li><strong>Régime du réel</strong> : à partir de 50 millions. Chaque mois, avant le 15, la TVA et un acompte de 2,2 % des ventes.</li>
+          </ul>
+          <h3>Noter ses dépenses</h3>
+          <p>
+            Dans <strong>Dépenses</strong>, notez le loyer, l’électricité, les factures. Laissez de côté ce qui
+            est déjà sorti de la caisse, les impôts versés et la paie faite ici : c’est déjà compté.
+          </p>
+          <h3>Suivre ses déclarations</h3>
+          <p>
+            Chaque ligne donne le montant, la date limite et le calcul. Déclarez et payez comme d’habitude,
+            puis touchez <strong>C’est fait</strong> et notez le numéro de la quittance.
+          </p>
+          <figure class="capture">
+            <img src="/images/declarations.webp" alt="Les déclarations à faire, avec leur montant et leur date limite" width="1400" height="984" loading="lazy" />
+            <figcaption>Le plus urgent est en haut. « Voir le calcul » explique le montant. Montants inventés.</figcaption>
+          </figure>
+          <h3>Lire son bilan</h3>
+          <p>
+            Dans <strong>Bilan</strong>, choisissez le mois, le trimestre ou l’année. Lisez de haut en bas : les
+            ventes, moins le prix d’achat des marchandises, moins les frais et les salaires. Il reste le
+            bénéfice estimé. <strong>Excel pour le comptable</strong> télécharge tout le dossier.
+          </p>
+          <figure class="capture">
+            <img src="/images/bilan-du-mois.webp" alt="Le bilan d’un mois : ventes, marge, dépenses et bénéfice estimé" width="1400" height="1159" loading="lazy" />
+            <figcaption>Le bilan d’un mois. Montants inventés.</figcaption>
+          </figure>
+          <div class="encadre encadre--alerte">
+            <svg aria-hidden="true"><use href="/images/icones.svg?v=2#alerte" /></svg>
+            <p>GestionStock n’envoie rien aux impôts, et ce bilan <strong>ne remplace pas le bilan officiel</strong> préparé par un comptable. Le <a href="https://github.com/poudjoum/GestionStock_V2/blob/master/docs/guide-impots-et-bilans.md" rel="noopener">guide complet des impôts et bilans</a> explique chaque écran.</p>
+          </div>
         </section>
 
         <section id="rapport-du-mois">
