@@ -48,7 +48,8 @@ import { ScanCamera, cameraDisponible } from '../design/scan-camera';
 import { Sites } from '../noyau/sites';
 import { codesDuGtin, Gs1, lireGs1 } from '../noyau/gs1';
 import { LotDto, Lots } from '../stock/lots.service';
-import { ConditionnementDto, fractionnable, libelleDeLigne, vendables } from '../noyau/conditionnements';
+import { ConditionnementDto, fractionnable, libelleDeLigne, unites, vendables } from '../noyau/conditionnements';
+import { Disponibles, aPoser, contenance, disponible, reste } from './disponibilite';
 import type { ArticleDto, ClientDto, EntrepriseDto } from '../noyau/api';
 import { RouterLink } from '@angular/router';
 import { CaisseSessions } from '../caisse/caisse.service';
@@ -199,9 +200,88 @@ export class VenteAuComptoir {
    */
   protected readonly AFFICHES_MAX = 300;
 
+  /**
+   * Ce que le magasin peut vendre, relu a l'ouverture, au changement de site, apres chaque vente et
+   * chaque minute. Nul tant qu'on ne le sait pas : on vend alors comme avant, et le serveur tranche.
+   */
+  private readonly stockLu = signal<Disponibles>(null);
+  /**
+   * Hors ligne, rien n'est limite : le stock lu a l'ouverture vieillit, et la marchandise posee
+   * devant le caissier existe. Le serveur accepte ces ventes sans leur opposer le stock.
+   */
+  protected readonly stock = computed<Disponibles>(() => (this.joignable() ? this.stockLu() : null));
+  private readonly relireLeStock = new Subject<void>();
+
+  /** Les articles en rupture sont caches ; le caissier peut les faire reapparaitre. */
+  protected readonly voirLesRuptures = signal(false);
+  protected readonly ruptures = computed(
+    () => this.catalogueLocal.tous().filter((a) => this.enRupture(a)).length,
+  );
+  private readonly proposes = computed(() => {
+    const tous = this.catalogueLocal.tous();
+    return this.voirLesRuptures() ? tous : tous.filter((a) => !this.enRupture(a));
+  });
+  /** L'article qu'on vient de refuser d'ajouter, faute de stock : dit sous le champ de scan. */
+  protected readonly stockManquant = signal<string | null>(null);
+
+  protected enRupture(article: ArticleDto): boolean {
+    const quantite = disponible(article, this.stock());
+    return quantite !== null && quantite <= 0;
+  }
+
+  /** Ce qui reste a prendre de l'article, ticket deduit. Nul : on ne sait pas. */
+  protected reste(article: ArticleDto): number | null {
+    const restant = reste(article, this.panier(), this.stock());
+    return restant === null ? null : Math.max(0, restant);
+  }
+
+  protected peutAjouter(article: ArticleDto): boolean {
+    return aPoser(article, null, this.reste(article)) > 0;
+  }
+
+  /** Une unite de plus sur cette ligne tient-elle dans le stock ? */
+  protected peutAugmenter(ligne: LignePanier): boolean {
+    const restant = reste(ligne.article, this.panier(), this.stock(), ligne.lot);
+    return restant === null || restant >= contenance(ligne.conditionnement);
+  }
+
+  /** Combien d'unites de ce conditionnement la ligne pourrait porter, le reste du ticket deduit. */
+  private auPlus(ligne: LignePanier, conditionnement: ConditionnementDto | null): number {
+    const autres = this.panier().filter((l) => l !== ligne);
+    const restant = reste(ligne.article, autres, this.stock(), ligne.lot);
+    if (restant === null) {
+      return Infinity;
+    }
+    const nombre = restant / contenance(conditionnement);
+    return !conditionnement && fractionnable(ligne.article) ? nombre : Math.floor(nombre);
+  }
+
+  protected peutPasserEn(ligne: LignePanier, conditionnement: ConditionnementDto | null): boolean {
+    return this.auPlus(ligne, conditionnement) > 0;
+  }
+
+  /** Ce que le magasin a, quand le ticket en demande davantage ; nul quand tout va bien. */
+  protected depassement(ligne: LignePanier): string | null {
+    const restant = reste(ligne.article, this.panier(), this.stock(), ligne.lot);
+    if (restant === null || restant >= 0) {
+      return null;
+    }
+    const enTout = disponible(ligne.article, this.stock()) ?? 0;
+    const duLot = ligne.lot?.quantite;
+    return this.quantiteLisible(ligne.article, duLot == null ? enTout : Math.min(enTout, duLot));
+  }
+
+  /** Le ticket demande plus que le magasin n'a : on le corrige avant d'encaisser. */
+  protected readonly ticketTropGros = computed(() => this.panier().some((l) => this.depassement(l) !== null));
+
+  /** « 12 pièces », « 2,5 kg ». */
+  protected quantiteLisible(article: ArticleDto, quantite: number): string {
+    return `${quantite.toLocaleString('fr-FR')} ${unites(article, quantite)}`;
+  }
+
   /** Les rayons proposes, avec le nombre d'articles de chacun. Ceux qui sont vides n'y sont pas. */
   protected readonly rayons = computed(() => {
-    const articles = this.catalogueLocal.tous();
+    const articles = this.proposes();
     const enPromo = articles.filter((a) => this.catalogueLocal.promotionDe(a)).length;
     const parCategorie = new Map<string, { libelle: string; nombre: number }>();
     for (const article of articles) {
@@ -229,7 +309,7 @@ export class VenteAuComptoir {
   /** Les articles du rayon choisi : ceux en promotion d'abord, puis par ordre alphabetique. */
   protected readonly grille = computed(() => {
     const rayon = this.rayon();
-    const articles = this.catalogueLocal.tous().filter((a) => {
+    const articles = this.proposes().filter((a) => {
       if (rayon === 'tout') return true;
       if (rayon === 'promos') return !!this.catalogueLocal.promotionDe(a);
       return String(a.category?.id) === rayon;
@@ -505,10 +585,35 @@ export class VenteAuComptoir {
         untracked(() => this.rafraichirLeCatalogue());
       }
     });
+    // Le stock du magasin : relu quand on change de site ou que le reseau revient. `switchMap`
+    // abandonne la lecture precedente, qui parlait peut-etre d'un autre magasin.
+    this.relireLeStock
+      .pipe(
+        switchMap(() => this.service.disponibles().pipe(catchError(() => of(null)))),
+        takeUntilDestroyed(),
+      )
+      .subscribe((lignes) => {
+        this.stockLu.set(lignes && new Map(lignes.map((l) => [l.idArticle, l.quantite])));
+        this.verifierLeTicketOuvert();
+      });
+    let siteLu: number | null | undefined;
+    effect(() => {
+      const site = this.siteActif()?.id ?? null;
+      if (this.reseau.joignable()) {
+        untracked(() => {
+          if (site !== siteLu) {
+            this.stockLu.set(null);
+            siteLu = site;
+          }
+          this.relireLeStock.next();
+        });
+      }
+    });
     interval(60_000)
       .pipe(takeUntilDestroyed())
       .subscribe(() => {
         if (this.reseau.joignable()) {
+          this.relireLeStock.next();
           this.rafraichirLeCatalogue();
         }
       });
@@ -547,6 +652,18 @@ export class VenteAuComptoir {
       });
   }
 
+  /**
+   * Un collegue a vendu les derniers pendant qu'on composait ce ticket : l'encaissement se ferme
+   * avant que le client ne tende son argent, et la ligne en cause le dit. Jamais une fois la vente
+   * partie : c'est alors au serveur de repondre.
+   */
+  private verifierLeTicketOuvert(): void {
+    if (this.encaissement() && !this.envoiEnCours() && !this.attenteXen() && this.ticketTropGros()) {
+      this.encaissement.set(false);
+      this.erreur.set('Le stock vient de changer : corrigez les lignes en rouge avant d’encaisser.');
+    }
+  }
+
   private rafraichirLeCatalogue(): void {
     // Un echec ici ne gene personne : on garde la copie d'avant, et l'on retentera.
     this.catalogueLocal.rafraichirSiAncien().catch(() => undefined);
@@ -578,6 +695,7 @@ export class VenteAuComptoir {
     // inconnu lui aussi.
     this.codeInconnu.set(null);
     this.lotRefuse.set(null);
+    this.stockManquant.set(null);
     if (!q.trim()) {
       this.resultats.set([]);
       return;
@@ -602,6 +720,7 @@ export class VenteAuComptoir {
     this.resolution.set(true);
     this.codeInconnu.set(null);
     this.lotRefuse.set(null);
+    this.stockManquant.set(null);
 
     // Un code GS1 — le DataMatrix d'un medicament, d'un produit frais — porte le produit et son
     // lot : on cherche le produit par son GTIN, puis le lot par son numero.
@@ -721,11 +840,18 @@ export class VenteAuComptoir {
    */
   protected ajouter(article: ArticleDto, conditionnement: ConditionnementDto | null = null, lot: LotDto | null = null): void {
     const cle = cleDe(article, conditionnement, lot);
+    const restant = reste(article, this.panier(), this.stock(), lot);
+    const pose = aPoser(article, conditionnement, restant);
+    if (pose === 0) {
+      this.refuserFauteDeStock(article, conditionnement, Math.max(0, restant ?? 0));
+      return;
+    }
+    this.stockManquant.set(null);
     this.panier.update((liste) => {
       const existante = liste.find((l) => cleDe(l.article, l.conditionnement, l.lot) === cle);
       return existante
-        ? liste.map((l) => (cleDe(l.article, l.conditionnement, l.lot) === cle ? { ...l, quantite: l.quantite + 1 } : l))
-        : [...liste, { article, conditionnement, quantite: 1, lot }];
+        ? liste.map((l) => (cleDe(l.article, l.conditionnement, l.lot) === cle ? { ...l, quantite: Math.round((l.quantite + pose) * 1000) / 1000 } : l))
+        : [...liste, { article, conditionnement, quantite: pose, lot }];
     });
     this.recherche.set('');
     this.resultats.set([]);
@@ -738,6 +864,23 @@ export class VenteAuComptoir {
     this.dernierAjout.set(cle);
     clearTimeout(this.clignotement);
     this.clignotement = setTimeout(() => this.dernierAjout.set(null), 900);
+    this.rendreLePoint();
+  }
+
+  /** Dit sous le champ, sans rien bloquer : le caissier passe a l'article suivant. */
+  private refuserFauteDeStock(article: ArticleDto, conditionnement: ConditionnementDto | null, restant: number): void {
+    const nom = `« ${article.designation} »`;
+    const surLeTicket = this.panier().some((l) => l.article.id === article.id);
+    this.stockManquant.set(
+      restant > 0
+        ? `${nom} : il ne reste que ${this.quantiteLisible(article, restant)}, pas assez pour ${(conditionnement?.libelle ?? 'une unité').toLowerCase()}.`
+        : surLeTicket
+          ? `${nom} : tout le stock du magasin est déjà sur ce ticket.`
+          : `${nom} est en rupture dans ce magasin.`,
+    );
+    this.recherche.set('');
+    this.resultats.set([]);
+    this.cherche.set(false);
     this.rendreLePoint();
   }
 
@@ -773,8 +916,13 @@ export class VenteAuComptoir {
       }
       const nouvelleCle = cleDe(ligne.article, conditionnement, ligne.lot);
       // Un carton se compte en nombre entier ; un poids, non.
-      const quantite =
+      const voulue =
         conditionnement || !fractionnable(ligne.article) ? Math.max(1, Math.round(ligne.quantite)) : ligne.quantite;
+      // Trois bouteilles deviennent trois cartons — ou deux, si le magasin n'en a que deux.
+      const quantite = Math.min(voulue, this.auPlus(ligne, conditionnement));
+      if (quantite <= 0) {
+        return liste;
+      }
       const deja = liste.find((l) => cleDe(l.article, l.conditionnement, l.lot) === nouvelleCle);
       if (deja && deja !== ligne) {
         return liste
@@ -793,6 +941,7 @@ export class VenteAuComptoir {
     this.panier.set([]);
     this.client.set(null);
     this.erreur.set(null);
+    this.stockManquant.set(null);
   }
 
   protected chercherClient(q: string): void {
@@ -822,8 +971,11 @@ export class VenteAuComptoir {
    * le caissier doit pouvoir dire a voix haute avant que rien ne soit enregistre.
    */
   protected ouvrirEncaissement(): void {
-    if (this.panier().length === 0 || this.envoiEnCours()) {
+    if (this.panier().length === 0 || this.envoiEnCours() || this.ticketTropGros()) {
       return;
+    }
+    if (this.reseau.joignable()) {
+      this.relireLeStock.next();
     }
     this.erreur.set(null);
     this.recu.set(null);
@@ -1025,6 +1177,7 @@ export class VenteAuComptoir {
         // Le message de l'API dit quel article manque et combien il en reste : le remplacer par
         // un texte generique effacerait la seule information utile au comptoir.
         this.erreur.set(messageDErreur(echec, 'La vente n’a pas pu être enregistrée.'));
+        this.relireLeStock.next();
       },
     });
   }
@@ -1327,6 +1480,9 @@ export class VenteAuComptoir {
     this.envoiEnCours.set(false);
     this.encaissement.set(false);
     this.viderLePanier();
+    if (this.reseau.joignable()) {
+      this.relireLeStock.next();
+    }
   }
 
   /** Envoie le ticket affiche sur le rouleau. */

@@ -982,6 +982,13 @@ au-dessus de la barre de navigation, pour ne pas obliger a faire defiler un long
 vendre. La vente porte deja une `referenceClient` : reposter la meme rend la vente enregistree au
 lieu d'en creer une seconde.
 
+Le comptoir ne propose que ce qui se vend : `GET /mouvements/disponibles` rend, pour le site actif et en
+unites de base, le stock moins les reservations et les lots a DLC depassee — la regle que la vente
+applique ensuite (`DisponibleAuComptoirTest` tient les deux ensemble). Les ruptures sont cachees, le « + »
+s'arrete au stock, et l'encaissement attend qu'un ticket trop gros soit corrige. Le stock est relu a
+l'ouverture, au changement de site, avant l'encaissement, apres chaque vente et chaque minute. Hors ligne,
+ou si cette lecture echoue, rien n'est limite : le serveur reste seul juge.
+
 **Stock** (`/stock`). Un vrai tableau sur grand ecran — le comptable compare des colonnes, et lui
 servir des cartes empilees l'obligerait a faire defiler pour additionner de tete — et des cartes
 sur telephone, ou six colonnes ne tiennent pas. Un magasinier debout dans les rayons

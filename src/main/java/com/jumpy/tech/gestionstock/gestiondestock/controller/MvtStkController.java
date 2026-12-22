@@ -34,6 +34,11 @@ public class MvtStkController implements MvtStkControllerApi {
     }
 
     @Override
+    public ResponseEntity<List<com.jumpy.tech.gestionstock.gestiondestock.dto.DisponibleDto>> disponibles() {
+        return ResponseEntity.ok(mvtStkService.disponiblesAuComptoir());
+    }
+
+    @Override
     public ResponseEntity<BigDecimal> stockReelArticle(Long idArticle) {
         return ResponseEntity.ok(mvtStkService.stockReelArticle(idArticle));
     }

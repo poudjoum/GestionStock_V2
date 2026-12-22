@@ -118,6 +118,45 @@ public class MvtStkServiceImpl implements MvtStkService {
                 .collect(Collectors.toList());
     }
 
+    /**
+     * La meme regle que la vente elle-meme (`verifierHorsReservations`, `Lots.allouer`), lue
+     * d'avance : le stock du site, moins ce que des commandes clients retiennent, et sans les lots
+     * dont la date limite est passee. Si l'une change, l'autre suit — `DisponibleAuComptoirTest` le
+     * tient.
+     */
+    @Override
+    public List<com.jumpy.tech.gestionstock.gestiondestock.dto.DisponibleDto> disponiblesAuComptoir() {
+        Site site = siteCourant.site();
+        if (site == null) {
+            return List.of();
+        }
+        java.time.LocalDate aujourdhui = calendrier.aujourdhui();
+        Map<Long, BigDecimal> enStock = new java.util.HashMap<>();
+        Map<Long, BigDecimal> vendable = new java.util.HashMap<>();
+        for (Object[] ligne : mvtStkRepository.stocksDuSiteParLot(site.getId(), TypeMvtStk.ENTREE)) {
+            Long idArticle = (Long) ligne[0];
+            boolean suiviLot = Boolean.TRUE.equals(ligne[1]);
+            java.time.LocalDate peremption = (java.time.LocalDate) ligne[4];
+            BigDecimal quantite = (BigDecimal) ligne[5];
+            enStock.merge(idArticle, quantite, BigDecimal::add);
+            boolean perime = peremption != null && peremption.isBefore(aujourdhui) && ligne[2] == TypeDate.DLC;
+            if (!suiviLot) {
+                vendable.merge(idArticle, quantite, BigDecimal::add);
+            } else if (!perime && quantite.signum() > 0) {
+                vendable.merge(idArticle, quantite, BigDecimal::add);
+            }
+        }
+        Map<Long, Map<Long, BigDecimal>> reserves = reservations.parArticleEtSite(enStock.keySet());
+        return enStock.keySet().stream().sorted().map(id -> {
+            BigDecimal quantite = vendable.getOrDefault(id, BigDecimal.ZERO);
+            BigDecimal reserve = reserves.getOrDefault(id, Map.of()).getOrDefault(site.getId(), BigDecimal.ZERO);
+            if (reserve.signum() > 0) {
+                quantite = quantite.min(enStock.get(id).subtract(reserve));
+            }
+            return new com.jumpy.tech.gestionstock.gestiondestock.dto.DisponibleDto(id, quantite.max(BigDecimal.ZERO));
+        }).toList();
+    }
+
     @Override
     public List<MvtStkDto> mvtStkArticle(Long idArticle) {
         article(idArticle);

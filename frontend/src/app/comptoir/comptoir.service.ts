@@ -6,6 +6,7 @@ import type { components } from '../api/schema';
 import type { ArticleDto, ClientDto, Page } from '../noyau/api';
 import type { ReglementDto } from '../noyau/reglements';
 import type { ResultatScanDto } from '../noyau/conditionnements';
+import type { DisponibleDto } from './disponibilite';
 
 /**
  * `codeTicket` est ajoute a la main, et c'est provisoire : `npm run api:types` lit l'API deployee,
@@ -52,6 +53,11 @@ export class Comptoir {
 
   stockReel(idArticle: number): Observable<number> {
     return this.http.get<number>(`${API}/mouvements/stockreel/${idArticle}`);
+  }
+
+  /** Ce que ce magasin peut vendre, article par article : sans le reserve ni les lots perimes. */
+  disponibles(): Observable<DisponibleDto[]> {
+    return this.http.get<DisponibleDto[]>(`${API}/mouvements/disponibles`);
   }
 
   vendre(vente: VenteDto): Observable<VenteDto> {

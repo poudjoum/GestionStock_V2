@@ -82,6 +82,17 @@ public interface MvtStkRepository extends JpaRepository<MvtStk, Long> {
     java.util.List<Object[]> stocksParLotDansSite(@Param("idArticle") Long idArticle, @Param("idSite") Long idSite,
                                                   @Param("entree") TypeMvtStk entree);
 
+    /**
+     * Le stock de tout un site, article par article et lot par lot : article, suivi par lot, type de
+     * date, lot (nul pour le stock sans lot), peremption, quantite. Une seule requete pour tout le
+     * comptoir.
+     */
+    @Query("select a.id, a.suiviLot, a.typeDate, l.id, l.datePeremption, " +
+            "coalesce(sum(case when m.typMvt = :entree then m.quantite else -m.quantite end), 0) " +
+            "from MvtStk m join m.articles a left join m.lot l " +
+            "where m.site.id = :idSite group by a.id, a.suiviLot, a.typeDate, l.id, l.datePeremption")
+    java.util.List<Object[]> stocksDuSiteParLot(@Param("idSite") Long idSite, @Param("entree") TypeMvtStk entree);
+
     /** Le stock de chaque lot, site par site : lot, site, quantite. Pour les alertes et le rappel. */
     @Query("select m.lot.id, m.site.id, coalesce(sum(case when m.typMvt = :entree then m.quantite " +
             "else -m.quantite end), 0) from MvtStk m " +

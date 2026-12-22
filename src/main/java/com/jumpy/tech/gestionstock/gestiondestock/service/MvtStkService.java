@@ -26,6 +26,9 @@ public interface MvtStkService {
     /** Le stock de l'article site par site : ou est la marchandise. */
     List<com.jumpy.tech.gestionstock.gestiondestock.dto.StockSiteDto> stocksParSite(Long idArticle);
 
+    /** Ce que le comptoir du site actif peut vendre, article par article. */
+    List<com.jumpy.tech.gestionstock.gestiondestock.dto.DisponibleDto> disponiblesAuComptoir();
+
     /** L'historique d'un article, du plus recent au plus ancien. */
     List<MvtStkDto> mvtStkArticle(Long idArticle);
 

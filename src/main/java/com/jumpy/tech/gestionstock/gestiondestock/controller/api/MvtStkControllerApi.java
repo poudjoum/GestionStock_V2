@@ -25,6 +25,14 @@ public interface MvtStkControllerApi {
     ResponseEntity<java.util.List<com.jumpy.tech.gestionstock.gestiondestock.dto.StockSiteDto>> stocksParSite(
             @PathVariable("idArticle") Long idArticle);
 
+    /**
+     * Ce que le comptoir du site actif peut vendre, article par article : le caissier le lit avant
+     * de vendre, plutot que d'etre refuse a l'encaissement. Un article absent n'a jamais eu de
+     * stock ici — il en a zero.
+     */
+    @GetMapping(value = APP_ROOT + "/mouvements/disponibles", produces = MediaType.APPLICATION_JSON_VALUE)
+    ResponseEntity<List<com.jumpy.tech.gestionstock.gestiondestock.dto.DisponibleDto>> disponibles();
+
     @GetMapping(value = APP_ROOT + "/mouvements/article/{idArticle}", produces = MediaType.APPLICATION_JSON_VALUE)
     ResponseEntity<List<MvtStkDto>> mvtStkArticle(@PathVariable("idArticle") Long idArticle);
 

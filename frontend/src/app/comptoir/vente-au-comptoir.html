@@ -128,6 +128,14 @@
       </p>
     }
 
+    @if (stockManquant(); as message) {
+      <!-- Dit au moment du geste, et non a l'encaissement, quand le client a deja sorti l'argent. -->
+      <p class="bandeau" role="alert">
+        <mat-icon aria-hidden="true">production_quantity_limits</mat-icon>
+        <span>{{ message }}</span>
+      </p>
+    }
+
     @if (!recherche()) {
       <!-- Les rayons : on y va au doigt quand l'article n'a pas de code-barres. -->
       <div class="rayons" role="radiogroup" aria-label="Rayon">
@@ -145,6 +153,18 @@
             }
             {{ r.libelle }}
             <span class="compte">{{ r.nombre }}</span>
+          </button>
+        }
+        @if (ruptures() > 0) {
+          <button
+            type="button"
+            class="rayon rayon--ruptures gs-focus"
+            [attr.aria-pressed]="voirLesRuptures()"
+            (click)="voirLesRuptures.set(!voirLesRuptures())"
+          >
+            <mat-icon aria-hidden="true">{{ voirLesRuptures() ? 'visibility_off' : 'visibility' }}</mat-icon>
+            {{ voirLesRuptures() ? 'Cacher les ruptures' : 'Voir les ruptures' }}
+            <span class="compte">{{ ruptures() }}</span>
           </button>
         }
       </div>
@@ -178,6 +198,13 @@
           titre="Scannez un article, ou cherchez-le par son nom"
           texte="Les articles du catalogue s’afficheront ici dès que l’appareil en aura une copie."
         />
+      } @else if (rayon() !== 'promos') {
+        <gs-etat-vide
+          icone="production_quantity_limits"
+          titre="Aucun article en stock ici"
+          texte="Les articles reviennent dès que leur stock est enregistré : réception, transfert ou inventaire."
+          [filtre]="true"
+        />
       } @else {
         <gs-etat-vide
           icone="sell"
@@ -204,18 +231,38 @@
           <tr>
             <th scope="col">Article</th>
             <th scope="col" class="col-rayon">Rayon</th>
+            @if (stock()) {
+              <th scope="col" class="col-stock">En stock</th>
+            }
             <th scope="col" class="col-prix">Prix HT</th>
             <th scope="col" class="col-ajout"><span class="sr-only">Ajouter</span></th>
           </tr>
         </thead>
         <tbody>
           @for (article of articles.slice(0, AFFICHES_MAX); track article.id) {
-            <tr [class.ligne--promo]="promotion(article)" [class.ligne--ajoutee]="dernierAjout() === cleDe(article, null)" (click)="ajouter(article)">
+            <tr [class.ligne--promo]="promotion(article)" [class.ligne--rupture]="enRupture(article)" [class.ligne--ajoutee]="dernierAjout() === cleDe(article, null)" (click)="ajouter(article)">
               <td>
                 <span class="designation">{{ article.designation }}</span>
-                <span class="code gs-code">{{ article.codeArticle }}</span>
+                <span class="code"><span class="gs-code">{{ article.codeArticle }}</span>
+                  @if (reste(article); as quantite) {
+                    <span class="stock-telephone"> · {{ quantiteLisible(article, quantite) }} en stock</span>
+                  } @else if (stock()) {
+                    <span class="stock-telephone"> · {{ enRupture(article) ? 'rupture' : 'tout est au ticket' }}</span>
+                  }
+                </span>
               </td>
               <td class="col-rayon gs-encre-3">{{ article.category?.designation ?? '—' }}</td>
+              @if (stock()) {
+                <td class="col-stock nombre">
+                  @if (enRupture(article)) {
+                    <gs-statut ton="danger">Rupture</gs-statut>
+                  } @else if (reste(article); as quantite) {
+                    {{ quantiteLisible(article, quantite) }}
+                  } @else {
+                    <span class="gs-encre-3">Tout au ticket</span>
+                  }
+                </td>
+              }
               <td class="col-prix nombre">
                 @if (promotion(article)) {
                   <s>{{ article.prixUnitaireHt | number: '1.0-0' }}</s>
@@ -228,6 +275,7 @@
                 <button
                   mat-icon-button
                   type="button"
+                  [disabled]="!peutAjouter(article)"
                   (click)="$event.stopPropagation(); ajouter(article)"
                   [attr.aria-label]="'Ajouter ' + article.designation + ' au ticket'"
                 >
@@ -305,17 +353,25 @@
               <div class="unites" role="group" [attr.aria-label]="'Vendre ' + ligne.article.designation">
                 <button type="button" class="unite gs-focus" [class.unite--choisie]="!ligne.conditionnement"
                         [attr.aria-pressed]="!ligne.conditionnement"
+                        [disabled]="!!ligne.conditionnement && !peutPasserEn(ligne, null)"
                         (click)="changerDeConditionnement(cle, null)">
                   {{ fractionnable(ligne.article) ? 'Au ' + libelleDeLigne(ligne.article, null) : 'À l’unité' }}
                 </button>
                 @for (c of unites; track c.id) {
                   <button type="button" class="unite gs-focus" [class.unite--choisie]="ligne.conditionnement?.id === c.id"
                           [attr.aria-pressed]="ligne.conditionnement?.id === c.id"
+                          [disabled]="ligne.conditionnement?.id !== c.id && !peutPasserEn(ligne, c)"
                           (click)="changerDeConditionnement(cle, c)">
                     {{ c.libelle }}
                   </button>
                 }
               </div>
+            }
+            @if (depassement(ligne); as enStock) {
+              <p class="ligne-alerte" role="alert">
+                <mat-icon aria-hidden="true">error_outline</mat-icon>
+                Il n’y en a que {{ enStock }} en stock : baissez la quantité.
+              </p>
             }
             <div class="ligne-bas">
               @if (auDetail(ligne)) {
@@ -352,6 +408,7 @@
                   <button
                     type="button"
                     class="gs-focus"
+                    [disabled]="!peutAugmenter(ligne)"
                     (click)="changerQuantite(cle, ligne.quantite + 1)"
                     aria-label="Un de plus"
                   >
@@ -438,7 +495,7 @@
       <button
         mat-flat-button
         class="encaisser"
-        [disabled]="envoiEnCours() || lignes.length === 0"
+        [disabled]="envoiEnCours() || lignes.length === 0 || ticketTropGros()"
         (click)="ouvrirEncaissement()"
       >
         <mat-icon>payments</mat-icon>
@@ -458,7 +515,7 @@
       <span class="gs-etiquette">{{ articles() }} article{{ articles() > 1 ? 's' : '' }} · voir</span>
       <span class="gs-titre nombre">{{ totalTtc() | number: '1.0-0' }} F</span>
     </button>
-    <button mat-flat-button class="encaisser" [disabled]="envoiEnCours()" (click)="ouvrirEncaissement()">
+    <button mat-flat-button class="encaisser" [disabled]="envoiEnCours() || ticketTropGros()" (click)="ouvrirEncaissement()">
       <mat-icon>payments</mat-icon>
       Encaisser
     </button>

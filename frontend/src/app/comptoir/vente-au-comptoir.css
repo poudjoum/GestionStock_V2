@@ -242,10 +242,39 @@
   white-space: nowrap;
 }
 
-/* Sur telephone, le rayon est deja choisi au-dessus : sa colonne laisse la place au nom. */
+.tableau-articles .col-stock {
+  text-align: right;
+  white-space: nowrap;
+}
+
+.tableau-articles .stock-telephone {
+  display: none;
+}
+
+/* Un article en rupture se retrouve et se lit, mais ne s'offre pas au doigt. */
+.tableau-articles .ligne--rupture .designation,
+.tableau-articles .ligne--rupture .col-prix {
+  opacity: 0.55;
+}
+
+.tableau-articles .col-ajout button:disabled mat-icon {
+  color: var(--gs-encre-3);
+  opacity: 0.5;
+}
+
+.rayon--ruptures {
+  border-style: dashed;
+}
+
+/* Sur telephone, le rayon est deja choisi au-dessus : sa colonne laisse la place au nom, et le
+   stock passe sous la designation. */
 @media (max-width: 640px) {
-  .tableau-articles .col-rayon {
+  .tableau-articles .col-rayon,
+  .tableau-articles .col-stock {
     display: none;
+  }
+  .tableau-articles .stock-telephone {
+    display: inline;
   }
 }
 
@@ -350,6 +379,28 @@
   align-items: center;
   justify-content: space-between;
   gap: 8px;
+}
+
+.ligne-alerte {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  color: var(--gs-danger);
+  font-size: var(--gs-texte-sm);
+}
+
+.ligne-alerte mat-icon {
+  flex-shrink: 0;
+  width: 18px;
+  height: 18px;
+  font-size: 18px;
+}
+
+.quantite button:disabled,
+.unite:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
 }
 
 /* La quantite : trois cibles de 44 px, le chiffre au milieu. */
