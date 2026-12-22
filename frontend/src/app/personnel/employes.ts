@@ -35,6 +35,17 @@ import { Employe, LIBELLE_CONTRAT, LIBELLE_SORTIE, Personnel, jourLisible } from
         }
       </gs-en-tete-page>
 
+      @if (aReprendre(); as n) {
+        <div class="carte mb-4 flex flex-wrap items-center gap-3 p-4">
+          <mat-icon aria-hidden="true" style="color: var(--gs-encre-2)">group_add</mat-icon>
+          <span class="min-w-0 flex-1 basis-64">
+            <span class="block font-medium">{{ n === 1 ? '1 membre de votre équipe n’a pas' : n + ' membres de votre équipe n’ont pas' }} encore de dossier d’employé</span>
+            <span class="block text-sm" style="color: var(--gs-encre-2)">Leur nom et leur téléphone sont repris de leur compte. Il reste le contrat à remplir.</span>
+          </span>
+          <a mat-stroked-button routerLink="/personnel/equipe">Reprendre l’équipe</a>
+        </div>
+      }
+
       <div class="barre-outils">
         <mat-form-field appearance="outline" subscriptSizing="dynamic" class="recherche">
           <mat-icon matPrefix aria-hidden="true">search</mat-icon>
@@ -99,6 +110,7 @@ export class Employes implements OnInit {
   protected readonly onglet = signal<'presents' | 'partis'>('presents');
   protected readonly recherche = signal('');
   protected readonly liste = signal<Employe[]>([]);
+  protected readonly aReprendre = signal(0);
   protected readonly chargement = signal(true);
   protected readonly erreur = signal<string | null>(null);
   protected readonly peutEcrire = computed(() =>
@@ -113,6 +125,13 @@ export class Employes implements OnInit {
 
   ngOnInit(): void {
     this.charger();
+    if (this.peutEcrire()) {
+      this.service.equipeSansDossier().subscribe({
+        next: (membres) => this.aReprendre.set(membres.filter((m) => !m.ecarte).length),
+        // Une invitation de plus, pas l'objet de la page : sans reponse, elle ne s'affiche pas.
+        error: () => undefined,
+      });
+    }
   }
 
   protected changer(onglet: 'presents' | 'partis'): void {

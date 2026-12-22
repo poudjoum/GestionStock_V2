@@ -75,6 +75,13 @@
       </div>
     }
 
+    @if (membre(); as m) {
+      <p class="m-0 mb-4 flex items-start gap-2 text-sm" style="color: var(--gs-encre-2)">
+        <mat-icon aria-hidden="true" class="shrink-0">link</mat-icon>
+        <span>Repris du compte « {{ m.compte }} ». Vérifiez, puis complétez le sexe, la date d’embauche et le contrat. Son compte et son mot de passe ne changent pas.</span>
+      </p>
+    }
+
     @if (onglet() === 'dossier') {
       <div class="grid items-start gap-4 xl:grid-cols-2">
         <gs-section titre="Identité">
@@ -163,6 +170,14 @@
                 </mat-form-field>
               }
             </div>
+            @if (e?.compte) {
+              <p class="m-0 mt-4 flex flex-wrap items-center gap-2 text-sm" style="color: var(--gs-encre-2)">
+                <span>Compte dans l’application : <strong>{{ e?.compte }}</strong></span>
+                @if (peutEcrire()) {
+                  <button mat-button [disabled]="envoi()" (click)="detacher()">Détacher</button>
+                }
+              </p>
+            }
             @if (nouveau()) {
               <h3 class="mb-3 mt-5 text-sm font-semibold">Contrat</h3>
               <ng-container [ngTemplateOutlet]="champsDuContrat" />

@@ -1,7 +1,9 @@
 package com.jumpy.tech.gestionstock.gestiondestock.rh;
 
 import com.jumpy.tech.gestionstock.gestiondestock.entities.Entreprise;
+import com.jumpy.tech.gestionstock.gestiondestock.entities.Role;
 import com.jumpy.tech.gestionstock.gestiondestock.entities.Site;
+import com.jumpy.tech.gestionstock.gestiondestock.entities.Utilisateur;
 import com.jumpy.tech.gestionstock.gestiondestock.exception.EntityNotFoundException;
 import com.jumpy.tech.gestionstock.gestiondestock.exception.ErrorCodes;
 import com.jumpy.tech.gestionstock.gestiondestock.exception.InvalidEntityException;
@@ -14,11 +16,13 @@ import com.jumpy.tech.gestionstock.gestiondestock.repository.EmployeRepository;
 import com.jumpy.tech.gestionstock.gestiondestock.repository.PeriodePaieRepository;
 import com.jumpy.tech.gestionstock.gestiondestock.repository.ReglagesPaieRepository;
 import com.jumpy.tech.gestionstock.gestiondestock.repository.SiteRepository;
+import com.jumpy.tech.gestionstock.gestiondestock.repository.UtilisateurRepository;
 import com.jumpy.tech.gestionstock.gestiondestock.rh.RhDtos.CongeDto;
 import com.jumpy.tech.gestionstock.gestiondestock.rh.RhDtos.ContratDto;
 import com.jumpy.tech.gestionstock.gestiondestock.rh.RhDtos.DemandeCongeDto;
 import com.jumpy.tech.gestionstock.gestiondestock.rh.RhDtos.DossierDto;
 import com.jumpy.tech.gestionstock.gestiondestock.rh.RhDtos.EmployeDto;
+import com.jumpy.tech.gestionstock.gestiondestock.rh.RhDtos.MembreDto;
 import com.jumpy.tech.gestionstock.gestiondestock.rh.RhDtos.SortieDto;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -41,6 +45,7 @@ public class Personnel {
     /** Un CDD ne depasse pas deux ans et ne se renouvelle qu'une fois (Code du travail, article 25). */
     private static final int MOIS_MAX_CDD = 24;
     private static final int JOURS_D_ALERTE = 30;
+    private static final java.time.ZoneId DOUALA = java.time.ZoneId.of("Africa/Douala");
     private static final BigDecimal HEURES_LEGALES = BigDecimal.valueOf(40);
 
     private final OptionRh option;
@@ -51,10 +56,11 @@ public class Personnel {
     private final ReglagesPaieRepository reglages;
     private final PeriodePaieRepository periodes;
     private final Calendrier calendrier;
+    private final UtilisateurRepository comptes;
 
     public Personnel(OptionRh option, EmployeRepository employes, ContratEmployeRepository contrats,
                      CongeEmployeRepository conges, SiteRepository sites, ReglagesPaieRepository reglages,
-                     PeriodePaieRepository periodes, Calendrier calendrier) {
+                     PeriodePaieRepository periodes, Calendrier calendrier, UtilisateurRepository comptes) {
         this.option = option;
         this.employes = employes;
         this.contrats = contrats;
@@ -63,6 +69,7 @@ public class Personnel {
         this.reglages = reglages;
         this.periodes = periodes;
         this.calendrier = calendrier;
+        this.comptes = comptes;
     }
 
     // --- Lire ---------------------------------------------------------------------------------
@@ -100,8 +107,18 @@ public class Personnel {
 
     @Transactional
     public EmployeDto creer(DossierDto d) {
+        return creer(d, null);
+    }
+
+    /** `idCompte` : le membre de l'equipe dont c'est le dossier, ou nul. */
+    @Transactional
+    public EmployeDto creer(DossierDto d, Long idCompte) {
         Entreprise entreprise = option.exiger();
         Employe e = new Employe();
+        if (idCompte != null) {
+            e.setIdUtilisateur(compteLibre(entreprise, idCompte).getId());
+            employes.reprendre(idCompte);
+        }
         e.setIdEntreprise(entreprise.getId());
         remplir(entreprise, e, d);
         if (d.contrat() == null) {
@@ -193,6 +210,110 @@ public class Personnel {
         return fiche(id);
     }
 
+    // --- L'equipe deja en place ---------------------------------------------------------------
+
+    /**
+     * Les comptes ouverts du commerce qui n'ont pas de dossier d'employe. Rien ne se cree d'office :
+     * un compte ne dit ni le sexe, ni l'embauche, ni le contrat, et on ne les invente pas.
+     */
+    @Transactional(readOnly = true)
+    public List<MembreDto> equipeSansDossier() {
+        Entreprise entreprise = option.exiger();
+        List<Employe> dossiers = employes.findAllByIdEntrepriseOrderByNomAscPrenomsAsc(entreprise.getId());
+        java.util.Set<Long> relies = dossiers.stream().map(Employe::getIdUtilisateur).filter(Objects::nonNull)
+                .collect(Collectors.toSet());
+        List<Employe> sansCompte = dossiers.stream().filter(e -> e.getIdUtilisateur() == null).toList();
+        List<Utilisateur> membres = comptes.findAllByEntrepriseId(entreprise.getId()).stream()
+                .filter(u -> u.isActif() && !relies.contains(u.getId()))
+                .sorted(Comparator.comparing(Personnel::cleDuNom))
+                .toList();
+        if (membres.isEmpty()) {
+            return List.of();
+        }
+        List<Long> ecartes = employes.ecartes(membres.stream().map(Utilisateur::getId).toList());
+        return membres.stream().map(u -> new MembreDto(u.getId(), u.getUsername(), u.getNom(), u.getPrenoms(),
+                u.getRoles().stream().map(Role::getRoleName).sorted().toList(), u.getNumTel(), u.getEmail(), adresse(u),
+                u.getDateNaissance() == null ? null : u.getDateNaissance().atZone(DOUALA).toLocalDate(),
+                u.getSiteDefaut() == null ? null : u.getSiteDefaut().getId(),
+                sansCompte.stream().filter(e -> seRessemblent(e, u)).map(Employe::getId).findFirst().orElse(null),
+                ecartes.contains(u.getId()))).toList();
+    }
+
+    /** Le dossier existait deja, saisi a la main : on dit de quel compte il est. */
+    @Transactional
+    public EmployeDto relier(Long id, Long idCompte) {
+        Entreprise entreprise = option.exiger();
+        Employe e = employe(entreprise, id);
+        if (e.getIdUtilisateur() != null) {
+            throw invalide("Ce dossier est déjà relié à un compte", "Détachez-le d'abord");
+        }
+        e.setIdUtilisateur(compteLibre(entreprise, idCompte).getId());
+        employes.reprendre(idCompte);
+        employes.save(e);
+        return fiche(id);
+    }
+
+    @Transactional
+    public EmployeDto detacher(Long id) {
+        Employe e = employe(option.exiger(), id);
+        e.setIdUtilisateur(null);
+        employes.save(e);
+        return fiche(id);
+    }
+
+    /** Le patron, un comptable externe : ils ouvrent l'application sans etre employes. */
+    @Transactional
+    public void ecarter(Long idCompte, boolean ecarte) {
+        Utilisateur compte = compteLibre(option.exiger(), idCompte);
+        if (ecarte) {
+            employes.ecarter(compte.getId());
+        } else {
+            employes.reprendre(compte.getId());
+        }
+    }
+
+    private Utilisateur compteLibre(Entreprise entreprise, Long idCompte) {
+        Utilisateur compte = comptes.findById(idCompte)
+                .filter(u -> u.getEntreprise() != null && u.getEntreprise().getId().equals(entreprise.getId()))
+                .orElseThrow(() -> introuvable("compte", idCompte));
+        if (employes.existsByIdUtilisateur(idCompte)) {
+            throw invalide("Ce membre de l'équipe a déjà un dossier", "Ouvrez-le depuis la liste des employés");
+        }
+        return compte;
+    }
+
+    /** Meme telephone, meme courriel, ou meme nom complet quel que soit l'ordre des mots. */
+    private static boolean seRessemblent(Employe e, Utilisateur u) {
+        String tel = neufChiffres(u.getNumTel());
+        return (tel != null && tel.equals(neufChiffres(e.getTelephone())))
+                || (StringUtils.hasText(u.getEmail()) && u.getEmail().trim().equalsIgnoreCase(
+                        e.getEmail() == null ? null : e.getEmail().trim()))
+                || (!cleDuNom(u).isEmpty() && cleDuNom(u).equals(cleDuNom(e.getNom(), e.getPrenoms())));
+    }
+
+    private static String cleDuNom(Utilisateur u) {
+        return cleDuNom(u.getNom(), u.getPrenoms());
+    }
+
+    private static String cleDuNom(String nom, String prenoms) {
+        String tout = java.text.Normalizer.normalize((nom == null ? "" : nom) + " " + (prenoms == null ? "" : prenoms),
+                java.text.Normalizer.Form.NFD).replaceAll("\\p{M}", "").toLowerCase(java.util.Locale.ROOT).trim();
+        return java.util.Arrays.stream(tout.split("[\\s-]+")).sorted().collect(Collectors.joining(" "));
+    }
+
+    /** Sans l'indicatif ni les espaces : « +237 699 00 00 01 » et « 699000001 » sont le meme numero. */
+    private static String neufChiffres(String telephone) {
+        String chiffres = telephone == null ? "" : telephone.replaceAll("\\D", "");
+        return chiffres.length() < 9 ? null : chiffres.substring(chiffres.length() - 9);
+    }
+
+    private static String adresse(Utilisateur u) {
+        return u.getAdresse() == null ? null : java.util.stream.Stream.of(u.getAdresse().getAdresse1(),
+                        u.getAdresse().getAdresse2(), u.getAdresse().getVille())
+                .filter(StringUtils::hasText).collect(Collectors.collectingAndThen(Collectors.joining(", "),
+                        t -> t.isEmpty() ? null : t));
+    }
+
     // --- Les conges et absences ---------------------------------------------------------------
 
     @Transactional
@@ -271,6 +392,9 @@ public class Personnel {
                 .collect(Collectors.groupingBy(CongeEmploye::getIdEmploye));
         Map<Long, String> nomsDesSites = sites.findAllByIdEntrepriseOrderByPrincipalDescNomAsc(entreprise.getId()).stream()
                 .collect(Collectors.toMap(Site::getId, Site::getNom));
+        List<Long> relies = liste.stream().map(Employe::getIdUtilisateur).filter(Objects::nonNull).toList();
+        Map<Long, String> identifiants = relies.isEmpty() ? Map.of() : comptes.findAllById(relies).stream()
+                .collect(Collectors.toMap(Utilisateur::getId, Utilisateur::getUsername));
         BigDecimal parMois = reglages.findByIdEntreprise(entreprise.getId()).map(ReglagesPaie::getJoursCongeParMois)
                 .orElse(ReglagesPaie.CONGE_LEGAL);
         return liste.stream().map(e -> {
@@ -285,7 +409,8 @@ public class Personnel {
                     e.getMotifSortie(), e.getCongesReprise(), e.getCongesRepriseLe(), e.getCarteInvaliditeAu(),
                     e.getPremierEmploiLe(),
                     actuel == null ? null : ContratDto.de(actuel), siens.stream().map(ContratDto::de).toList(),
-                    solde, alertes(e, siens, aujourdhui));
+                    solde, alertes(e, siens, aujourdhui), e.getIdUtilisateur(),
+                    e.getIdUtilisateur() == null ? null : identifiants.get(e.getIdUtilisateur()));
         }).toList();
     }
 

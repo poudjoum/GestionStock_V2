@@ -281,6 +281,12 @@ export const routes: Routes = [
         loadComponent: () => import('./personnel/employe').then((m) => m.EmployeEcran),
       },
       {
+        // Avant `:id`, qui prendrait « equipe » pour un numero de dossier.
+        path: 'personnel/equipe',
+        canActivate: [gardeRoles('ROLE_ADMIN', 'ROLE_MANAGER')],
+        loadComponent: () => import('./personnel/equipe').then((m) => m.EquipeSansDossier),
+      },
+      {
         path: 'personnel/:id',
         canActivate: [gardeRoles('ROLE_ADMIN', 'ROLE_MANAGER', 'ROLE_COMPTABLE')],
         loadComponent: () => import('./personnel/employe').then((m) => m.EmployeEcran),

@@ -9,6 +9,7 @@ import com.jumpy.tech.gestionstock.gestiondestock.rh.RhDtos.DemandeCongeDto;
 import com.jumpy.tech.gestionstock.gestiondestock.rh.RhDtos.DossierDto;
 import com.jumpy.tech.gestionstock.gestiondestock.rh.RhDtos.EmployeDto;
 import com.jumpy.tech.gestionstock.gestiondestock.rh.RhDtos.EtatRhDto;
+import com.jumpy.tech.gestionstock.gestiondestock.rh.RhDtos.MembreDto;
 import com.jumpy.tech.gestionstock.gestiondestock.rh.RhDtos.SortieDto;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -60,8 +61,31 @@ public class RhController {
 
     @Operation(summary = "Crée un dossier et son premier contrat")
     @PostMapping(APP_ROOT + "/rh/employes")
-    public EmployeDto creer(@RequestBody DossierDto dossier) {
-        return personnel.creer(dossier);
+    public EmployeDto creer(@RequestBody DossierDto dossier, @RequestParam(required = false) Long compte) {
+        return personnel.creer(dossier, compte);
+    }
+
+    @Operation(summary = "Les membres de l'équipe qui ont un compte mais pas de dossier d'employé")
+    @GetMapping(APP_ROOT + "/rh/equipe")
+    public List<MembreDto> equipeSansDossier() {
+        return personnel.equipeSansDossier();
+    }
+
+    @Operation(summary = "Ce membre de l'équipe n'est pas un employé, ou l'est finalement")
+    @PutMapping(APP_ROOT + "/rh/equipe/{idCompte}/ecarte")
+    public void ecarter(@PathVariable Long idCompte, @RequestParam boolean valeur) {
+        personnel.ecarter(idCompte, valeur);
+    }
+
+    @Operation(summary = "Relie un dossier existant au compte de la même personne")
+    @PutMapping(APP_ROOT + "/rh/employes/{id}/compte/{idCompte}")
+    public EmployeDto relier(@PathVariable Long id, @PathVariable Long idCompte) {
+        return personnel.relier(id, idCompte);
+    }
+
+    @DeleteMapping(APP_ROOT + "/rh/employes/{id}/compte")
+    public EmployeDto detacher(@PathVariable Long id) {
+        return personnel.detacher(id);
     }
 
     @PutMapping(APP_ROOT + "/rh/employes/{id}")

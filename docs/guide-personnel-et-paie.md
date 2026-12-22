@@ -52,6 +52,32 @@ Le nom, le sexe, la date d'embauche et le poste suffisent pour commencer. Vous c
 *Le dossier complet. Mettez la vraie date d'embauche, même ancienne : elle sert à calculer la prime
 d'ancienneté et les congés.*
 
+### Votre équipe utilise déjà GestionStock ?
+
+Vos caissiers et vos magasiniers ont déjà un compte. Inutile de retaper leur nom et leur téléphone :
+dans **Personnel → Employés**, touchez **Reprendre l'équipe**.
+
+![Les membres de l'équipe qui n'ont pas encore de dossier d'employé](images/personnel-et-paie/12-reprendre-l-equipe.png)
+
+*Paul avait déjà un dossier : GestionStock l'a reconnu et vous demande de confirmer.*
+
+Pour chaque personne, choisissez :
+
+- **Créer son dossier** : le nom, le téléphone et le poste sont déjà remplis. Ajoutez le sexe, la vraie
+  date d'embauche et le contrat, puis fixez son salaire.
+- **Oui, c'est le sien** ou **Son dossier existe déjà** : vous aviez déjà fait son dossier à la main.
+  Il est relié à son compte, sans doublon.
+- **Ce n'est pas un employé** : par exemple vous-même, ou un comptable extérieur. GestionStock ne le
+  propose plus. Vous pouvez changer d'avis plus tard.
+
+![Le dossier d'une caissière, prérempli à partir de son compte](images/personnel-et-paie/13-dossier-repris.png)
+
+*Vérifiez ce qui est repris, puis complétez les cases vides.*
+
+Le compte ne change pas : même identifiant, même mot de passe, mêmes droits. Si vous avez relié la
+mauvaise personne, ouvrez le dossier et touchez **Détacher**. Quand un employé s'en va, pensez aussi à
+fermer son compte dans **Réglages → Équipe** : enregistrer son départ ne le ferme pas.
+
 Deux conseils :
 
 - **L'employé travaillait déjà chez vous ?** Dans **Reprise des congés**, écrivez combien de jours il

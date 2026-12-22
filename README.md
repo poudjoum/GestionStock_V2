@@ -744,6 +744,13 @@ Une **option**, fermee par defaut : l'editeur l'ouvre commerce par commerce (ico
 l'ecran Commerces). Fermee, le menu n'en montre rien et l'API repond `403 RH_PAIE_FERMEE` ; les
 dossiers et les bulletins deja la sont gardes.
 
+**L'equipe deja en place** (`/personnel/equipe`, `GET /rh/equipe`). Un dossier d'employe peut dire de quel
+compte il est le dossier (`employe.id_utilisateur`, V50, facultatif des deux cotes). L'ecran liste les
+comptes ouverts sans dossier et propose trois reponses : creer le dossier prerempli
+(`POST /rh/employes?compte=`), relier un dossier existant, ou ecarter le compte (`compte_hors_personnel`).
+Un dossier ressemblant — meme telephone, courriel ou nom — se propose, jamais ne se relie d'office. Le
+compte lui-meme n'est jamais modifie, et le supprimer laisse le dossier et ses bulletins.
+
 | Qui | Dossiers, contrats, conges | Salaires et paie |
 |---|---|---|
 | Administrateur | ecrit | ecrit, valide, rouvre |

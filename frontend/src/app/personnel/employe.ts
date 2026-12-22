@@ -20,6 +20,7 @@ import {
   Contrat,
   Dossier,
   Employe,
+  Membre,
   LIBELLE_CONGE,
   LIBELLE_CONTRAT,
   LIBELLE_SORTIE,
@@ -28,6 +29,7 @@ import {
   TypeContrat,
   jourLisible,
   ouNul,
+  posteDe,
 } from './personnel.service';
 
 type Onglet = 'dossier' | 'contrat' | 'conges' | 'salaire';
@@ -95,6 +97,8 @@ export class EmployeEcran implements OnInit {
 
   protected readonly employe = signal<Employe | null>(null);
   protected readonly nouveau = signal(false);
+  /** Le membre de l'equipe dont on cree le dossier (`?compte=`). */
+  protected readonly membre = signal<Membre | null>(null);
   protected readonly absences = signal<Conge[]>([]);
   protected readonly onglet = signal<Onglet>('dossier');
   protected readonly erreur = signal<string | null>(null);
@@ -137,7 +141,12 @@ export class EmployeEcran implements OnInit {
   ngOnInit(): void {
     const id = this.route.snapshot.paramMap.get('id');
     if (!id) {
-      this.nouveau.set(true);
+      const compte = Number(this.route.snapshot.queryParamMap.get('compte'));
+      if (compte) {
+        this.reprendre(compte);
+      } else {
+        this.nouveau.set(true);
+      }
       return;
     }
     const onglet = this.route.snapshot.queryParamMap.get('onglet') as Onglet | null;
@@ -151,6 +160,34 @@ export class EmployeEcran implements OnInit {
       },
       error: (echec: unknown) => this.erreur.set(messageDErreur(echec, 'Ce dossier n’a pas pu être ouvert.')),
     });
+  }
+
+  /** Le compte donne ce qu'il sait ; l'embauche reste vide, car celle d'aujourd'hui serait fausse. */
+  private reprendre(compte: number): void {
+    this.service.equipeSansDossier().subscribe({
+      next: (membres) => {
+        const m = membres.find((x) => x.idUtilisateur === compte);
+        if (!m) {
+          this.erreur.set('Ce membre de l’équipe a déjà un dossier, ou son compte est fermé.');
+          return;
+        }
+        this.d = {
+          ...dossierVierge(), nom: m.nom ?? '', prenoms: m.prenoms, telephone: m.telephone, email: m.email,
+          adresse: m.adresse, dateNaissance: m.dateNaissance, idSite: m.idSite, embauche: null,
+        };
+        this.k = { ...contratVierge(), poste: posteDe(m.roles) };
+        this.membre.set(m);
+        this.nouveau.set(true);
+      },
+      error: (echec: unknown) => this.erreur.set(messageDErreur(echec, 'L’équipe n’a pas pu être lue.')),
+    });
+  }
+
+  protected detacher(): void {
+    const id = this.employe()?.id;
+    if (id) {
+      this.envoyer(this.service.detacher(id), 'Compte détaché du dossier.');
+    }
   }
 
   private poser(e: Employe): void {
@@ -190,7 +227,7 @@ export class EmployeEcran implements OnInit {
       premierEmploiLe: d.premierEmploiLe || null, contrat: this.nouveau() ? contratAEnvoyer(this.k) : null,
     };
     const cree = this.nouveau();
-    this.envoyer(this.service.enregistrer(this.employe()?.id ?? null, corps), 'Dossier enregistré.', (e) => {
+    this.envoyer(this.service.enregistrer(this.employe()?.id ?? null, corps, this.membre()?.idUtilisateur ?? null), 'Dossier enregistré.', (e) => {
       if (cree) {
         // La suite logique : fixer le salaire, pour qui y a droit.
         void this.router.navigate(['/personnel', e.id], {

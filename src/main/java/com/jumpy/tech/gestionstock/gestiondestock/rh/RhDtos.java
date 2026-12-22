@@ -1,5 +1,7 @@
 package com.jumpy.tech.gestionstock.gestiondestock.rh;
 
+import com.jumpy.tech.gestionstock.gestiondestock.entities.ERole;
+
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
@@ -37,7 +39,17 @@ public final class RhDtos {
                              LocalDate sortie, MotifSortie motifSortie, BigDecimal congesReprise,
                              LocalDate congesRepriseLe, LocalDate carteInvaliditeAu, LocalDate premierEmploiLe,
                              ContratDto contrat, List<ContratDto> contrats,
-                             SoldeConges conges, List<String> alertes) {
+                             SoldeConges conges, List<String> alertes, Long idUtilisateur, String compte) {
+    }
+
+    /**
+     * Un membre de l'equipe sans dossier d'employe. `idEmployeProbable` : un dossier sans compte qui
+     * lui ressemble — a proposer, jamais a relier d'office. `ecarte` : le commerce a dit que ce n'est
+     * pas un employe.
+     */
+    public record MembreDto(Long idUtilisateur, String compte, String nom, String prenoms, List<ERole> roles,
+                            String telephone, String email, String adresse, LocalDate dateNaissance, Long idSite,
+                            Long idEmployeProbable, boolean ecarte) {
     }
 
     public record SortieDto(LocalDate date, MotifSortie motif) {

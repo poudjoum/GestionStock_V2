@@ -37,6 +37,9 @@ public class Employe extends AbstractEntity {
     private Long idEntreprise;
     @Column(name = "id_site")
     private Long idSite;
+    /** Le compte qu'il ouvre dans l'application, s'il en a un. */
+    @Column(name = "id_utilisateur")
+    private Long idUtilisateur;
     @Column(name = "matricule", nullable = false, length = 20)
     private String matricule;
     @Column(name = "nom", nullable = false, length = 100)

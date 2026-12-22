@@ -85,6 +85,8 @@ class RhEtPaieTest extends AbstractIntegrationTest {
     private ClasseurPaie classeur;
     @Autowired
     private JdbcTemplate jdbc;
+    @Autowired
+    private com.jumpy.tech.gestionstock.gestiondestock.repository.UtilisateurRepository comptes;
 
     private Long commerce;
 
@@ -385,7 +387,89 @@ class RhEtPaieTest extends AbstractIntegrationTest {
                 .isInstanceOf(InvalidEntityException.class);
     }
 
+    // --- L'equipe deja en place ---------------------------------------------------------------
+
+    @Test
+    void un_membre_de_l_equipe_devient_employe_sans_que_son_compte_change() throws Exception {
+        Long caissiere = compte(commerce, "Ngo Bassa", "Rose", "+237 699 11 22 33", true);
+        compte(commerce, "Ferme", "Paul", null, false);
+        String avant = jdbc.queryForObject("select u::text from utilisateur u where id = ?", String.class, caissiere);
+
+        assertThat(personnel.equipeSansDossier()).singleElement().satisfies(m -> {
+            assertThat(m.idUtilisateur()).isEqualTo(caissiere);
+            assertThat(m.roles()).containsExactly(ERole.ROLE_CAISSIER);
+            assertThat(m.dateNaissance()).isEqualTo(LocalDate.of(1995, 3, 2));
+            assertThat(m.idEmployeProbable()).isNull();
+        });
+        EmployeDto e = personnel.creer(dossier("Ngo Bassa", null, cdi()), caissiere);
+        assertThat(e.idUtilisateur()).isEqualTo(caissiere);
+        assertThat(e.compte()).startsWith("membre-");
+        assertThat(personnel.equipeSansDossier()).isEmpty();
+        assertThat(jdbc.queryForObject("select u::text from utilisateur u where id = ?", String.class, caissiere)).isEqualTo(avant);
+
+        // Un compte, un dossier ; et corriger le dossier ne perd pas le lien.
+        assertThatThrownBy(() -> personnel.creer(dossier("Double", null, cdi()), caissiere)).isInstanceOf(InvalidEntityException.class);
+        assertThat(personnel.modifier(e.id(), dossier("Ngo Bassa", e.matricule(), null)).idUtilisateur()).isEqualTo(caissiere);
+
+        // Le compte supprime, le dossier et ses bulletins restent.
+        jdbc.update("delete from user_roles where user_id = ?", caissiere);
+        jdbc.update("delete from utilisateur where id = ?", caissiere);
+        assertThat(jdbc.queryForObject("select id_utilisateur from employe where id = ?", Long.class, e.id())).isNull();
+    }
+
+    @Test
+    void un_dossier_deja_saisi_se_propose_puis_se_relie_et_se_detache() {
+        Long parNom = compte(commerce, "Tchoua", "Éric", null, true);
+        EmployeDto dossier = personnel.creer(dossier("Eric TCHOUA", null, cdi()));
+        assertThat(personnel.equipeSansDossier().get(0).idEmployeProbable()).isEqualTo(dossier.id());
+
+        assertThat(personnel.relier(dossier.id(), parNom).idUtilisateur()).isEqualTo(parNom);
+        Long autre = compte(commerce, "Autre", "Jean", null, true);
+        assertThatThrownBy(() -> personnel.relier(dossier.id(), autre)).isInstanceOf(InvalidEntityException.class);
+        assertThat(personnel.detacher(dossier.id()).compte()).isNull();
+        assertThat(personnel.equipeSansDossier()).hasSize(2);
+    }
+
+    @Test
+    void qui_n_est_pas_employe_s_ecarte_et_se_reprend() {
+        Long patron = compte(commerce, "Patron", "Luc", null, true);
+        personnel.ecarter(patron, true);
+        personnel.ecarter(patron, true);
+        assertThat(personnel.equipeSansDossier()).singleElement().satisfies(m -> assertThat(m.ecarte()).isTrue());
+        personnel.ecarter(patron, false);
+        assertThat(personnel.equipeSansDossier()).singleElement().satisfies(m -> assertThat(m.ecarte()).isFalse());
+    }
+
+    @Test
+    void l_equipe_d_un_autre_commerce_ne_se_lit_ni_ne_se_relie() throws Exception {
+        Long voisin = compte(nouveauCommerce(true), "Voisin", "Ali", null, true);
+        assertThat(personnel.equipeSansDossier()).isEmpty();
+        Long mien = embaucher("Kamga", null).id();
+        for (Runnable geste : List.<Runnable>of(() -> personnel.relier(mien, voisin), () -> personnel.ecarter(voisin, true),
+                () -> personnel.creer(dossier("Voisin", null, cdi()), voisin))) {
+            assertThatThrownBy(geste::run).isInstanceOf(EntityNotFoundException.class);
+        }
+        mockMvc.perform(get(API + "/rh/equipe").with(role(ERole.ROLE_CAISSIER))).andExpect(status().isForbidden());
+        mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders
+                .put(API + "/rh/employes/" + mien + "/compte/" + voisin).with(role(ERole.ROLE_COMPTABLE))).andExpect(status().isForbidden());
+    }
+
     // --- Outils -------------------------------------------------------------------------------
+
+    private Long compte(Long entreprise, String nom, String prenoms, String telephone, boolean actif) {
+        com.jumpy.tech.gestionstock.gestiondestock.entities.Utilisateur u =
+                new com.jumpy.tech.gestionstock.gestiondestock.entities.Utilisateur("membre-" + UUID.randomUUID(),
+                        UUID.randomUUID() + "@exemple.cm", "x");
+        u.setNom(nom);
+        u.setPrenoms(prenoms);
+        u.setNumTel(telephone);
+        u.setActif(actif);
+        u.setDateNaissance(java.time.Instant.parse("1995-03-01T23:30:00Z"));
+        Long id = comptes.save(u).getId();
+        jdbc.update("update utilisateur set id_entreprise = ? where id = ?", entreprise, id);
+        jdbc.update("insert into user_roles (user_id, role_id) select ?, min(id) from role where role_name = 'ROLE_CAISSIER'", id);
+        return id;
+    }
 
     private EmployeDto embaucher(String nom, String salaire) {
         EmployeDto e = personnel.creer(dossier(nom, null, cdi()));

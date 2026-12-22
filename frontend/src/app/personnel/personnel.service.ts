@@ -2,6 +2,7 @@ import { Injectable, inject, signal } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { Observable } from 'rxjs';
 import { environnement } from '../../environnements/environnement';
+import { LIBELLE_DES_ROLES, Role } from '../noyau/roles';
 
 const API = `${environnement.api}/gestiondestock/v1`;
 
@@ -103,6 +104,38 @@ export interface Employe extends Dossier {
   conges: { acquis: number; pris: number; solde: number; ouvertLe: string };
   /** Ce qui demande un geste : fin de contrat proche, numero CNPS manquant… */
   alertes: string[];
+  /** Le compte qu'il ouvre dans l'application, s'il en a un. */
+  idUtilisateur: number | null;
+  compte: string | null;
+}
+
+/** Quelqu'un qui a un compte, mais pas encore de dossier d'employe. */
+export interface Membre {
+  idUtilisateur: number;
+  compte: string;
+  nom: string | null;
+  prenoms: string | null;
+  roles: Role[];
+  telephone: string | null;
+  email: string | null;
+  adresse: string | null;
+  dateNaissance: string | null;
+  idSite: number | null;
+  /** Un dossier sans compte qui lui ressemble : a proposer, jamais a relier d'office. */
+  idEmployeProbable: number | null;
+  /** Le commerce a dit que ce n'est pas un employe. */
+  ecarte: boolean;
+}
+
+/** Le metier que le role laisse deviner. L'administrateur ou l'utilisateur simple n'en disent rien. */
+export function posteDe(roles: readonly Role[]): string {
+  const parlants: Role[] = ['ROLE_MANAGER', 'ROLE_COMPTABLE', 'ROLE_MAGASINIER', 'ROLE_CAISSIER'];
+  const role = parlants.find((r) => roles.includes(r));
+  return role ? LIBELLE_DES_ROLES[role] : '';
+}
+
+export function nomDuMembre(m: Membre): string {
+  return `${m.nom ?? ''} ${m.prenoms ?? ''}`.trim() || m.compte;
 }
 
 export interface Conge {
@@ -151,10 +184,27 @@ export class Personnel {
     return this.http.get<Employe>(`${API}/rh/employes/${id}`);
   }
 
-  enregistrer(id: number | null, dossier: Dossier): Observable<Employe> {
+  /** `compte` : a la creation, le membre de l'equipe dont c'est le dossier. */
+  enregistrer(id: number | null, dossier: Dossier, compte: number | null = null): Observable<Employe> {
     return id
       ? this.http.put<Employe>(`${API}/rh/employes/${id}`, dossier)
-      : this.http.post<Employe>(`${API}/rh/employes`, dossier);
+      : this.http.post<Employe>(`${API}/rh/employes`, dossier, { params: compte ? { compte } : {} });
+  }
+
+  equipeSansDossier(): Observable<Membre[]> {
+    return this.http.get<Membre[]>(`${API}/rh/equipe`);
+  }
+
+  ecarter(idCompte: number, valeur: boolean): Observable<void> {
+    return this.http.put<void>(`${API}/rh/equipe/${idCompte}/ecarte`, null, { params: { valeur } });
+  }
+
+  relier(id: number, idCompte: number): Observable<Employe> {
+    return this.http.put<Employe>(`${API}/rh/employes/${id}/compte/${idCompte}`, null);
+  }
+
+  detacher(id: number): Observable<Employe> {
+    return this.http.delete<Employe>(`${API}/rh/employes/${id}/compte`);
   }
 
   enregistrerContrat(id: number, contrat: Contrat): Observable<Employe> {
