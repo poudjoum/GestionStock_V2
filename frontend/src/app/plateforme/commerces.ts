@@ -235,8 +235,18 @@ export class Commerces implements OnInit {
     );
   }
 
+  /** L'option RH et paie, commerce par commerce. */
+  protected basculerRhPaie(commerce: CommerceDto): void {
+    const active = !commerce.rhPaieActive;
+    this.agir(commerce, this.service.ouvrirRhPaie(commerce.id!, active), (rendu) =>
+      active
+        ? `RH et paie ouverte pour ${rendu.nom}.`
+        : `RH et paie fermée pour ${rendu.nom}. Ses dossiers et ses bulletins sont gardés.`,
+    );
+  }
+
   /**
-   * Le tronc commun des trois actions : marquer la ligne, remplacer ce que le serveur rend, dire
+   * Le tronc commun de ces actions : marquer la ligne, remplacer ce que le serveur rend, dire
    * ce qui vient de se passer.
    *
    * Le serveur rend la ligne entière plutôt qu'un accusé de réception : les compteurs et le statut

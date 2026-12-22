@@ -48,4 +48,9 @@ public class PlateformeController implements PlateformeApi {
     public ResponseEntity<CommerceDto> fixerEcheance(Long idCommerce, LocalDate echeance) {
         return ResponseEntity.ok(plateformeService.fixerEcheance(idCommerce, echeance));
     }
+
+    @Override
+    public ResponseEntity<CommerceDto> ouvrirRhPaie(Long idCommerce, boolean active) {
+        return ResponseEntity.ok(plateformeService.ouvrirRhPaie(idCommerce, active));
+    }
 }

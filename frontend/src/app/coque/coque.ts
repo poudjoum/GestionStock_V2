@@ -16,6 +16,7 @@ import { NotificationsPush } from '../notifications/push.service';
 import { GROUPES, LIBELLE_DES_ROLES, MENU, accueilPour, groupesPour, menuPour } from '../noyau/roles';
 import { Logo } from '../design/logo';
 import { Abonnements } from '../abonnement/abonnement.service';
+import { Personnel } from '../personnel/personnel.service';
 
 /**
  * La coque : ce qui entoure chaque ecran.
@@ -61,6 +62,7 @@ export class Coque implements OnInit {
   private readonly file = inject(FileDesVentes);
   private readonly push = inject(NotificationsPush);
   private readonly abonnements = inject(Abonnements);
+  private readonly personnel = inject(Personnel);
 
   /**
    * Le bandeau de l'abonnement, quand il y a quelque chose a faire : un commerce qui attend son
@@ -120,9 +122,9 @@ export class Coque implements OnInit {
   protected readonly aEnvoyer = computed(() => this.file.aEnvoyer().length);
   protected readonly refusees = this.file.refusees;
   protected readonly envoiEnCours = this.file.enCours;
-  protected readonly entrees = computed(() => menuPour(this.session.roles()));
+  protected readonly entrees = computed(() => menuPour(this.session.roles(), this.personnel.actif()));
   protected readonly principales = computed(() => this.entrees().filter((e) => e.principal));
-  protected readonly groupes = computed(() => groupesPour(this.session.roles()));
+  protected readonly groupes = computed(() => groupesPour(this.session.roles(), this.personnel.actif()));
   /** La page d'arrivee du role : le logo y ramene. */
   protected readonly accueil = computed(() => accueilPour(this.session.roles()));
   /** Le menu complet du telephone, ouvert par le bouton « Menu » de la barre du bas. */
@@ -232,6 +234,8 @@ export class Coque implements OnInit {
     // L'abonnement du commerce, pour le bandeau. L'editeur n'a pas de commerce a lui.
     if (!this.session.roles().includes('ROLE_SUPER_ADMIN')) {
       this.abonnements.charger().subscribe({ error: () => undefined });
+      // L'option RH et paie ajoute son groupe au menu.
+      this.personnel.chargerEtat();
     }
     // L'abonnement de l'appareil redonne au compte qui vient de se connecter.
     void this.push.demarrer();

@@ -141,6 +141,9 @@ public class Entreprise extends AbstractEntity{
     private String xenNumeroGerant;
     @Column(name="demarrage_masque", nullable = false)
     private boolean demarrageMasque;
+    /** L'option RH et paie, que l'editeur ouvre commerce par commerce. */
+    @Column(name="rh_paie_active", nullable = false)
+    private boolean rhPaieActive;
     @OneToMany(mappedBy="entreprise")
     private List<Utilisateur> users;
 

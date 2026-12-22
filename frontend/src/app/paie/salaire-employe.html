@@ -1,0 +1,173 @@
+@if (salaire(); as s) {
+  <div class="grid items-start gap-4 lg:grid-cols-2">
+    <gs-section titre="Rémunération" description="Un nouveau salaire part du premier d’un mois ; les bulletins déjà validés ne changent pas.">
+      @if (s.remunerations.length && !r) {
+        <button gs-section-action mat-stroked-button (click)="ouvrirSalaire()">Changer le salaire</button>
+      }
+      <ul class="m-0 list-none p-0">
+        @for (x of s.remunerations; track x.id; let premier = $first) {
+          <li class="flex items-start gap-3 border-b py-2 last:border-0" style="border-color: var(--gs-trait)">
+            <span class="min-w-0 flex-1">
+              <span class="block font-medium">{{ x.salaireBase | number }} F de base</span>
+              <span class="block text-sm" style="color: var(--gs-encre-2)">
+                Depuis {{ mois(x.effetLe) }}@if (x.transport) { · transport {{ x.transport | number }} F }
+                @for (p of x.primes; track $index) { · {{ p.libelle }} {{ p.montant | number }} F }
+              </span>
+              @if (premier && (x.salaireBase ?? 0) < s.smig) {
+                <gs-statut class="mt-1" ton="alerte" icone="warning">Sous le SMIG de {{ s.smig | number }} F</gs-statut>
+              }
+            </span>
+            <button mat-icon-button [disabled]="envoi()" (click)="retirer(x)" aria-label="Retirer ce salaire"><mat-icon>delete_outline</mat-icon></button>
+          </li>
+        }
+      </ul>
+
+      @if (r) {
+        <div class="mt-3 grid gap-3">
+          <div class="grid items-start gap-3 sm:grid-cols-2">
+            <mat-form-field appearance="outline" subscriptSizing="dynamic">
+              <mat-label>À partir de</mat-label>
+              <input matInput type="month" [(ngModel)]="moisEffet" />
+            </mat-form-field>
+            <mat-form-field appearance="outline" subscriptSizing="dynamic">
+              <mat-label>Salaire de base</mat-label>
+              <input matInput type="number" min="1" step="1" [(ngModel)]="r.salaireBase" />
+              <span matTextSuffix>F</span>
+            </mat-form-field>
+            <mat-form-field appearance="outline" subscriptSizing="dynamic">
+              <mat-label>Indemnité de transport</mat-label>
+              <input matInput type="number" min="0" step="1" [(ngModel)]="r.transport" />
+              <span matTextSuffix>F</span>
+              <mat-hint>Ni imposée, ni cotisée</mat-hint>
+            </mat-form-field>
+          </div>
+          <div>
+            <h3 class="mb-2 mt-1 text-sm font-semibold">Primes de chaque mois</h3>
+            <app-champs-primes [primes]="r.primes" [mensuelles]="true" />
+          </div>
+          <div>
+            <h3 class="mb-1 mt-1 text-sm font-semibold">Avantages en nature</h3>
+            <p class="m-0 mb-1 text-sm" style="color: var(--gs-encre-2)">Évalués selon le barème fiscal : imposés, mais pas versés.</p>
+            <mat-checkbox [(ngModel)]="r.logement">Logement</mat-checkbox>
+            <mat-checkbox [(ngModel)]="r.electricite">Électricité</mat-checkbox>
+            <mat-checkbox [(ngModel)]="r.eau">Eau</mat-checkbox>
+            <mat-checkbox [(ngModel)]="r.nourriture">Nourriture</mat-checkbox>
+            <div class="mt-2 grid grid-cols-2 gap-3">
+              <mat-form-field appearance="outline" subscriptSizing="dynamic">
+                <mat-label>Domestiques</mat-label>
+                <input matInput type="number" min="0" max="9" [(ngModel)]="r.domestiques" />
+              </mat-form-field>
+              <mat-form-field appearance="outline" subscriptSizing="dynamic">
+                <mat-label>Véhicules</mat-label>
+                <input matInput type="number" min="0" max="9" [(ngModel)]="r.vehicules" />
+              </mat-form-field>
+            </div>
+          </div>
+          <div class="flex gap-2">
+            <button mat-flat-button [disabled]="envoi() || !moisEffet || !r.salaireBase" (click)="enregistrerSalaire()">Enregistrer le salaire</button>
+            @if (s.remunerations.length) { <button mat-button (click)="r = null">Annuler</button> }
+          </div>
+        </div>
+      }
+      @if (erreur(); as m) {
+        <p class="message-erreur mt-3" role="alert"><mat-icon aria-hidden="true">error_outline</mat-icon><span>{{ m }}</span></p>
+      }
+    </gs-section>
+
+    <div class="grid gap-4">
+      <gs-section titre="Acomptes et avances" description="Notez l’argent déjà remis : la paie le reprend toute seule.">
+        @if (!a) {
+          <button gs-section-action mat-stroked-button (click)="ouvrirAvance()"><mat-icon>add</mat-icon> Noter</button>
+        }
+        <ul class="m-0 list-none p-0">
+          @for (x of s.avances; track x.id) {
+            <li class="flex items-center gap-3 border-b py-2 last:border-0" style="border-color: var(--gs-trait)">
+              <span class="min-w-0 flex-1">
+                <span class="block font-medium">{{ x.type === 'ACOMPTE' ? 'Acompte' : 'Avance' }} de {{ x.montant | number }} F</span>
+                <span class="block text-sm" style="color: var(--gs-encre-2)">
+                  Le {{ jour(x.verseeLe) }}, {{ moyens[x.moyen] }}@if (x.type === 'AVANCE') { · {{ x.mensualite | number }} F par mois }@if (x.motif) { · {{ x.motif }} }
+                </span>
+              </span>
+              @if (x.reste > 0) {
+                <gs-statut ton="alerte" icone="hourglass_bottom">Reste {{ x.reste | number }} F</gs-statut>
+              } @else {
+                <gs-statut ton="ok" icone="check">Rendu</gs-statut>
+              }
+              @if (x.reste === x.montant) {
+                <button mat-icon-button [disabled]="envoi()" (click)="annulerAvance(x)" aria-label="Annuler cette avance"><mat-icon>delete_outline</mat-icon></button>
+              }
+            </li>
+          } @empty {
+            <li class="text-sm" style="color: var(--gs-encre-2)">Aucune avance.</li>
+          }
+        </ul>
+        @if (a) {
+          <div class="mt-3 grid items-start gap-3 sm:grid-cols-2">
+            <mat-form-field appearance="outline" subscriptSizing="dynamic">
+              <mat-label>Type</mat-label>
+              <mat-select [(ngModel)]="a.type">
+                <mat-option value="ACOMPTE">Acompte sur le mois</mat-option>
+                <mat-option value="AVANCE">Avance à rembourser</mat-option>
+              </mat-select>
+              <mat-hint>{{ a.type === 'ACOMPTE' ? 'Repris en entier au prochain bulletin' : 'Reprise dans la limite légale de retenue' }}</mat-hint>
+            </mat-form-field>
+            <mat-form-field appearance="outline" subscriptSizing="dynamic">
+              <mat-label>Montant remis</mat-label>
+              <input matInput type="number" min="1" step="1" [(ngModel)]="a.montant" />
+              <span matTextSuffix>F</span>
+            </mat-form-field>
+            @if (a.type === 'AVANCE') {
+              <mat-form-field appearance="outline" subscriptSizing="dynamic">
+                <mat-label>Retenue par mois</mat-label>
+                <input matInput type="number" min="1" step="1" [(ngModel)]="a.mensualite" />
+                <span matTextSuffix>F</span>
+                <mat-hint>Vide : le plus tôt possible</mat-hint>
+              </mat-form-field>
+            }
+            <mat-form-field appearance="outline" subscriptSizing="dynamic">
+              <mat-label>Remis le</mat-label>
+              <input matInput type="date" [(ngModel)]="a.verseeLe" />
+            </mat-form-field>
+            <mat-form-field appearance="outline" subscriptSizing="dynamic">
+              <mat-label>Moyen</mat-label>
+              <mat-select [(ngModel)]="a.moyen">
+                @for (m of moyensPossibles; track m) { <mat-option [value]="m">{{ moyens[m] }}</mat-option> }
+              </mat-select>
+            </mat-form-field>
+            <mat-form-field appearance="outline" subscriptSizing="dynamic">
+              <mat-label>Motif</mat-label>
+              <input matInput maxlength="300" [(ngModel)]="a.motif" />
+            </mat-form-field>
+          </div>
+          <div class="mt-3 flex gap-2">
+            <button mat-flat-button [disabled]="envoi() || !a.montant || !a.verseeLe" (click)="enregistrerAvance()">Noter</button>
+            <button mat-button (click)="a = null">Annuler</button>
+          </div>
+        }
+        @if (erreurAvance(); as m) {
+          <p class="message-erreur mt-3" role="alert"><mat-icon aria-hidden="true">error_outline</mat-icon><span>{{ m }}</span></p>
+        }
+      </gs-section>
+
+      <gs-section titre="Bulletins">
+        <ul class="m-0 list-none p-0">
+          @for (b of s.bulletins; track b.id) {
+            <li class="border-b last:border-0" style="border-color: var(--gs-trait)">
+              <a class="flex items-center gap-3 py-2 no-underline" style="color: inherit" [routerLink]="['/paie/bulletins', b.id]">
+                <span class="flex-1 capitalize">{{ mois(b.mois) }}</span>
+                <span class="nombre font-medium">{{ b.netAPayer | number }} F</span>
+                <mat-icon aria-hidden="true">chevron_right</mat-icon>
+              </a>
+            </li>
+          } @empty {
+            <li class="text-sm" style="color: var(--gs-encre-2)">Aucun bulletin. La paie se prépare dans le menu « Paie ».</li>
+          }
+        </ul>
+      </gs-section>
+    </div>
+  </div>
+} @else if (erreur(); as m) {
+  <p class="message-erreur" role="alert"><mat-icon aria-hidden="true">error_outline</mat-icon><span>{{ m }}</span></p>
+} @else {
+  <div class="squelette h-48"></div>
+}

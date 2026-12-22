@@ -56,4 +56,9 @@ public interface PlateformeApi {
     ResponseEntity<CommerceDto> fixerEcheance(
             @PathVariable Long idCommerce,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate echeance);
+
+    @Operation(summary = "Ouvre ou ferme l'option RH et paie d'un commerce")
+    @PostMapping(value = APP_ROOT + "/plateforme/commerces/{idCommerce}/rh-paie",
+            produces = MediaType.APPLICATION_JSON_VALUE)
+    ResponseEntity<CommerceDto> ouvrirRhPaie(@PathVariable Long idCommerce, @RequestParam boolean active);
 }

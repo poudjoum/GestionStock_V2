@@ -224,6 +224,17 @@
                 >
                   <mat-icon class="!h-5 !w-5 !text-xl">event_repeat</mat-icon>
                 </button>
+                <button
+                  mat-icon-button
+                  [disabled]="enCours() !== null"
+                  (click)="basculerRhPaie(c)"
+                  [attr.aria-pressed]="c.rhPaieActive"
+                  [style.color]="c.rhPaieActive ? 'var(--gs-succes)' : null"
+                  aria-label="Option RH et paie"
+                  [matTooltip]="c.rhPaieActive ? 'RH et paie : ouverte. Fermer l’option' : 'RH et paie : fermée. Ouvrir l’option'"
+                >
+                  <mat-icon class="!h-5 !w-5 !text-xl">badge</mat-icon>
+                </button>
                 @if (c.suspendue) {
                   <button
                     mat-icon-button

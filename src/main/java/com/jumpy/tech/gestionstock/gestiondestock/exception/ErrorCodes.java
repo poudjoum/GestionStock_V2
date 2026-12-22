@@ -69,7 +69,13 @@ public enum ErrorCodes {
     PAIEMENT_XEN_NOT_FOUND(24000),
     PAIEMENT_XEN_NOT_VALID(24100),
     /** Xen ne repond pas : rien n'est perdu, on reessaie. */
-    XEN_INJOIGNABLE(24200)
+    XEN_INJOIGNABLE(24200),
+    /** L'option RH et paie n'est pas ouverte a ce commerce. */
+    RH_PAIE_FERMEE(25000),
+    EMPLOYE_NOT_FOUND(25100),
+    EMPLOYE_NOT_VALID(25200),
+    PAIE_NOT_FOUND(25300),
+    PAIE_NOT_VALID(25400)
 
     ;
 

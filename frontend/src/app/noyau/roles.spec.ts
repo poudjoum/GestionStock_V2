@@ -38,6 +38,24 @@ describe('groupesPour', () => {
   });
 });
 
+describe('l’option RH et paie', () => {
+  const personnel = (roles: Parameters<typeof groupesPour>[0], option: boolean) =>
+    groupesPour(roles, option)
+      .find((g) => g.id === 'personnel')
+      ?.entrees.map((e) => e.chemin);
+
+  it('ne montre rien tant que l’éditeur ne l’a pas ouverte', () => {
+    expect(personnel(['ROLE_ADMIN'], false)).toBeUndefined();
+  });
+
+  it('montre la paie à l’administrateur et au comptable, pas au gérant', () => {
+    expect(personnel(['ROLE_ADMIN'], true)).toEqual(['/personnel', '/conges', '/paie']);
+    expect(personnel(['ROLE_COMPTABLE'], true)).toEqual(['/personnel', '/conges', '/paie']);
+    expect(personnel(['ROLE_MANAGER'], true)).toEqual(['/personnel', '/conges']);
+    expect(personnel(['ROLE_CAISSIER'], true)).toBeUndefined();
+  });
+});
+
 describe('accueilPour', () => {
   it('garde à chaque rôle son écran d’arrivée', () => {
     expect(accueilPour(['ROLE_SUPER_ADMIN'])).toBe('/commerces');

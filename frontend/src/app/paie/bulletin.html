@@ -1,0 +1,129 @@
+@let b = bulletin();
+@let c = commerce();
+
+<div class="page">
+  <div class="mb-3 flex flex-wrap items-center gap-2">
+    <a mat-button class="!-ml-2" [routerLink]="b ? ['/paie', b.resume.idPeriode] : ['/paie']"><mat-icon>arrow_back</mat-icon> Paie du mois</a>
+    <span class="flex-1"></span>
+    @if (b) {
+      <a mat-button [routerLink]="['/personnel', b.resume.idEmploye]">Voir le dossier</a>
+      <button mat-flat-button (click)="imprimer()"><mat-icon>print</mat-icon> Imprimer ou enregistrer en PDF</button>
+    }
+  </div>
+
+  @if (erreur(); as m) {
+    <p class="message-erreur mb-4" role="alert"><mat-icon aria-hidden="true">error_outline</mat-icon><span>{{ m }}</span></p>
+  }
+
+  @if (b) {
+    <div class="grid items-start gap-4" [class]="brouillon() ? 'min-[1500px]:grid-cols-[minmax(0,1fr)_360px]' : ''">
+      <article #feuille class="feuille">
+        <header class="entete">
+          <div>
+            <div class="commerce">{{ c?.nom ?? 'Votre commerce' }}</div>
+            <div class="leger">
+              @if (c?.adresse?.ville) { {{ c?.adresse?.ville }} }
+              @if (c?.niu) { · NIU {{ c?.niu }} }
+              @if (b.numeroEmployeur) { · CNPS employeur {{ b.numeroEmployeur }} }
+            </div>
+          </div>
+          <div class="titre">
+            <h1>Bulletin de paie</h1>
+            <div>{{ mois(b.resume.mois) }}</div>
+            @if (brouillon()) { <div class="brouillon">BROUILLON</div> }
+          </div>
+        </header>
+
+        <section class="identite">
+          <div><span>Employé</span><strong>{{ b.resume.nom }}</strong></div>
+          <div><span>Matricule</span>{{ b.resume.matricule }}</div>
+          <div><span>Poste</span>{{ b.resume.poste ?? '—' }}</div>
+          <div><span>Catégorie</span>{{ b.categorie ?? '—' }}</div>
+          <div><span>N° CNPS</span>{{ b.numeroCnps ?? '—' }}</div>
+          <div><span>NIU</span>{{ b.niu ?? '—' }}</div>
+          <div><span>Embauche</span>{{ jour(b.embauche) }}</div>
+          <div><span>Jours payés</span>{{ b.joursPayes | number: '1.0-1' }} sur {{ b.joursOuvrables | number: '1.0-1' }}</div>
+        </section>
+
+        <table class="lignes">
+          <thead>
+            <tr>
+              <th rowspan="2">Désignation</th><th rowspan="2">Base</th><th rowspan="2">Taux</th><th rowspan="2">Gains</th>
+              <th rowspan="2">Retenues</th><th colspan="2">Part employeur</th>
+            </tr>
+            <tr><th>Taux</th><th>Montant</th></tr>
+          </thead>
+          <tbody>
+            @for (l of lignes(); track $index) {
+              <tr>
+                <td>{{ l.libelle }}</td>
+                <td>{{ l.base | number: '1.0-1' }}</td>
+                <td>{{ l.taux == null ? '' : (l.taux | number: '1.0-2') + ' %' }}</td>
+                <td>{{ l.gain | number: '1.0-0' }}</td>
+                <td>{{ l.retenue | number: '1.0-0' }}</td>
+                <td>{{ l.tauxPatronal == null ? '' : (l.tauxPatronal | number: '1.0-2') + ' %' }}</td>
+                <td>{{ l.chargePatronale | number: '1.0-0' }}</td>
+              </tr>
+            }
+          </tbody>
+          <tfoot>
+            <tr>
+              <td colspan="3">Totaux</td>
+              <td>{{ b.resume.brut | number: '1.0-0' }}</td>
+              <td>{{ b.resume.retenues | number: '1.0-0' }}</td>
+              <td></td>
+              <td>{{ b.resume.chargesPatronales | number: '1.0-0' }}</td>
+            </tr>
+          </tfoot>
+        </table>
+
+        <section class="bas">
+          <div class="bases">
+            <div><span>Brut taxable</span>{{ b.brutTaxable | number: '1.0-0' }} F</div>
+            <div><span>Base CNPS plafonnée</span>{{ b.baseCnps | number: '1.0-0' }} F</div>
+            @if (b.soldeConges != null) { <div><span>Congés restants</span>{{ b.soldeConges | number: '1.0-1' }} j</div> }
+          </div>
+          <div class="net">
+            @if (reprises().length) {
+              <div class="avant"><span>Net avant avances</span>{{ b.resume.netAPayer + b.resume.avances | number: '1.0-0' }} F</div>
+              @for (r of reprises(); track $index) {
+                <div class="avant"><span>{{ r.libelle }}</span>− {{ r.retenue | number: '1.0-0' }} F</div>
+              }
+            }
+            <div class="total"><span>Net à payer</span>{{ b.resume.netAPayer | number: '1.0-0' }} F</div>
+            @if (b.resume.verseLe) {
+              <div class="leger">Versé le {{ jour(b.resume.verseLe) }}, {{ moyens[b.resume.verseMoyen!] }}@if (b.resume.verseReference) { ({{ b.resume.verseReference }}) }</div>
+            }
+          </div>
+        </section>
+
+        <footer class="signatures">
+          <div>L’employeur</div>
+          <div>L’employé, pour réception</div>
+        </footer>
+        <p class="conserver">À conserver sans limitation de durée.</p>
+      </article>
+
+      @if (brouillon()) {
+        <div class="grid gap-4">
+          <gs-section titre="Heures supplémentaires" description="En heures, pour ce mois.">
+            <div class="grid gap-3">
+              @for (x of heures; track x.cle) {
+                <mat-form-field appearance="outline" subscriptSizing="dynamic">
+                  <mat-label>{{ x.libelle }}</mat-label>
+                  <input matInput type="number" min="0" max="100" step="0.5" [(ngModel)]="h[x.cle]" />
+                </mat-form-field>
+              }
+            </div>
+          </gs-section>
+          <gs-section titre="Primes de ce mois" description="Une prime de chaque mois se fixe plutôt avec le salaire.">
+            <app-champs-primes [primes]="primes" />
+          </gs-section>
+          <button mat-flat-button class="!h-12" [disabled]="envoi()" (click)="saisir()">{{ envoi() ? 'Calcul…' : 'Enregistrer et recalculer' }}</button>
+        </div>
+      }
+    </div>
+  } @else if (!erreur()) {
+    <div class="squelette h-96"></div>
+  }
+</div>

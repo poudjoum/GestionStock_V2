@@ -46,5 +46,7 @@ public record CommerceDto(
         /** La formule en cours ; nulle pendant l'annee offerte. */
         com.jumpy.tech.gestionstock.gestiondestock.entities.FormuleAbonnement formule,
         /** Le jour de l'inscription. */
-        Instant inscritLe) {
+        Instant inscritLe,
+        /** L'option RH et paie est ouverte. */
+        boolean rhPaieActive) {
 }

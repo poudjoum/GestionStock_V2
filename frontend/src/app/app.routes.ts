@@ -269,6 +269,54 @@ export const routes: Routes = [
         loadComponent: () => import('./xen/compte-xen').then((m) => m.CompteXenEcran),
       },
       {
+        // Les ressources humaines et la paie : une option que l'editeur ouvre commerce par commerce.
+        // Fermee, le menu n'en montre rien et le serveur refuse.
+        path: 'personnel',
+        canActivate: [gardeRoles('ROLE_ADMIN', 'ROLE_MANAGER', 'ROLE_COMPTABLE')],
+        loadComponent: () => import('./personnel/employes').then((m) => m.Employes),
+      },
+      {
+        path: 'personnel/nouveau',
+        canActivate: [gardeRoles('ROLE_ADMIN', 'ROLE_MANAGER')],
+        loadComponent: () => import('./personnel/employe').then((m) => m.EmployeEcran),
+      },
+      {
+        path: 'personnel/:id',
+        canActivate: [gardeRoles('ROLE_ADMIN', 'ROLE_MANAGER', 'ROLE_COMPTABLE')],
+        loadComponent: () => import('./personnel/employe').then((m) => m.EmployeEcran),
+      },
+      {
+        path: 'conges',
+        canActivate: [gardeRoles('ROLE_ADMIN', 'ROLE_MANAGER', 'ROLE_COMPTABLE')],
+        loadComponent: () => import('./personnel/conges').then((m) => m.CongesEcran),
+      },
+      {
+        path: 'paie',
+        canActivate: [gardeRoles('ROLE_ADMIN', 'ROLE_COMPTABLE')],
+        loadComponent: () => import('./paie/paies').then((m) => m.Paies),
+      },
+      {
+        // Avant `paie/:id`, qui le prendrait pour un identifiant.
+        path: 'paie/reglages',
+        canActivate: [gardeRoles('ROLE_ADMIN', 'ROLE_COMPTABLE')],
+        loadComponent: () => import('./paie/reglages-paie').then((m) => m.ReglagesPaieEcran),
+      },
+      {
+        path: 'paie/bulletins/:id',
+        canActivate: [gardeRoles('ROLE_ADMIN', 'ROLE_COMPTABLE')],
+        loadComponent: () => import('./paie/bulletin').then((m) => m.BulletinEcran),
+      },
+      {
+        path: 'paie/:id',
+        canActivate: [gardeRoles('ROLE_ADMIN', 'ROLE_COMPTABLE')],
+        loadComponent: () => import('./paie/periode').then((m) => m.PeriodePaie),
+      },
+      {
+        path: 'bareme-paie',
+        canActivate: [gardeRoles('ROLE_SUPER_ADMIN')],
+        loadComponent: () => import('./plateforme/bareme-paie').then((m) => m.BaremePaieEcran),
+      },
+      {
         // L'assistant de demarrage : les premiers pas d'un commerce qu'on vient d'inscrire. Le
         // gerant seul, comme la route qui le sert.
         path: 'demarrage',

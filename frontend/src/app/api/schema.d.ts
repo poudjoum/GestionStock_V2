@@ -3188,6 +3188,8 @@ export interface components {
             formule?: "MENSUELLE" | "ANNUELLE";
             /** Format: date-time */
             inscritLe?: string;
+            /** @description L'option RH et paie est ouverte. */
+            rhPaieActive?: boolean;
         };
         AbonnementPushDto: {
             endpoint?: string;

@@ -1,0 +1,100 @@
+package com.jumpy.tech.gestionstock.gestiondestock.rh;
+
+import com.jumpy.tech.gestionstock.gestiondestock.entities.AbstractEntity;
+import jakarta.persistence.CollectionTable;
+import jakarta.persistence.Column;
+import jakarta.persistence.ElementCollection;
+import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
+import jakarta.persistence.JoinColumn;
+import jakarta.persistence.Table;
+import lombok.Data;
+import lombok.EqualsAndHashCode;
+import lombok.NoArgsConstructor;
+import lombok.ToString;
+
+import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.time.Period;
+import java.util.ArrayList;
+import java.util.List;
+
+/**
+ * Le dossier d'une personne employee par le commerce.
+ *
+ * Distinct du compte qui ouvre l'application : le gardien est employe et ne se connecte jamais.
+ * Aucun montant ici — le gerant lit ce dossier, pas les salaires (voir la migration V48).
+ */
+@Data
+@NoArgsConstructor
+@EqualsAndHashCode(callSuper = true)
+@Entity
+@Table(name = "employe")
+public class Employe extends AbstractEntity {
+
+    @Column(name = "id_entreprise", nullable = false)
+    private Long idEntreprise;
+    @Column(name = "id_site")
+    private Long idSite;
+    @Column(name = "matricule", nullable = false, length = 20)
+    private String matricule;
+    @Column(name = "nom", nullable = false, length = 100)
+    private String nom;
+    @Column(name = "prenoms", length = 100)
+    private String prenoms;
+    @Enumerated(EnumType.STRING)
+    @Column(name = "sexe", nullable = false, length = 1)
+    private Sexe sexe;
+    @Column(name = "date_naissance")
+    private LocalDate dateNaissance;
+    @Column(name = "lieu_naissance", length = 100)
+    private String lieuNaissance;
+    @Column(name = "numero_cni", length = 30)
+    private String numeroCni;
+    @Column(name = "numero_cnps", length = 30)
+    private String numeroCnps;
+    @Column(name = "niu", length = 30)
+    private String niu;
+    @Column(name = "telephone", length = 30)
+    private String telephone;
+    @Column(name = "email", length = 150)
+    private String email;
+    @Column(name = "adresse")
+    private String adresse;
+    @Column(name = "situation", length = 12)
+    private String situation;
+    @Column(name = "contact_urgence", length = 200)
+    private String contactUrgence;
+    @Column(name = "embauche", nullable = false)
+    private LocalDate embauche;
+    @Column(name = "sortie")
+    private LocalDate sortie;
+    @Enumerated(EnumType.STRING)
+    @Column(name = "motif_sortie", length = 20)
+    private MotifSortie motifSortie;
+    @Column(name = "conges_reprise", precision = 6, scale = 2)
+    private BigDecimal congesReprise;
+    @Column(name = "conges_reprise_le")
+    private LocalDate congesRepriseLe;
+
+    @ToString.Exclude
+    @EqualsAndHashCode.Exclude
+    @ElementCollection
+    @CollectionTable(name = "employe_enfant", joinColumns = @JoinColumn(name = "id_employe"))
+    @Column(name = "naissance", nullable = false)
+    private List<LocalDate> enfants = new ArrayList<>();
+
+    public String nomComplet() {
+        return prenoms == null || prenoms.isBlank() ? nom : nom + " " + prenoms;
+    }
+
+    public int anciennete(LocalDate jour) {
+        return jour.isBefore(embauche) ? 0 : Period.between(embauche, jour).getYears();
+    }
+
+    /** Present au moins un jour entre ces deux dates. */
+    public boolean present(LocalDate debut, LocalDate fin) {
+        return !embauche.isAfter(fin) && (sortie == null || !sortie.isBefore(debut));
+    }
+}

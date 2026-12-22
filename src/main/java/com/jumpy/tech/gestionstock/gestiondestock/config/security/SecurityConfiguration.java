@@ -353,6 +353,17 @@ public class SecurityConfiguration {
                         .requestMatchers(HttpMethod.DELETE, API + "/ventes/*/lignes/**")
                             .hasAnyRole(ADMIN, MANAGER, CAISSIER)
 
+                        // Les ressources humaines : le gerant tient les dossiers et les absences, le
+                        // comptable les lit. Aucun montant n'y passe. Que l'option soit ouverte se
+                        // sait de tous : le menu en depend.
+                        .requestMatchers(HttpMethod.GET, API + "/rh/etat").access(personnel)
+                        .requestMatchers(HttpMethod.GET, API + "/rh/**").hasAnyRole(ADMIN, MANAGER, COMPTABLE)
+                        .requestMatchers(API + "/rh/**").hasAnyRole(ADMIN, MANAGER)
+                        // Les salaires, les avances et les bulletins : ni le gerant, ni le reste du
+                        // personnel. Rouvrir une paie validee revient a l'administrateur seul.
+                        .requestMatchers(HttpMethod.POST, API + "/paie/periodes/*/reouverture").hasRole(ADMIN)
+                        .requestMatchers(API + "/paie/**").hasAnyRole(ADMIN, COMPTABLE)
+
                         // Ses propres notifications : chacun lit et marque les siennes. Sans
                         // cette ligne, la regle PATCH generique reserverait la lecture d'une
                         // cloche a trois roles sur six.

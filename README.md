@@ -735,6 +735,44 @@ et une route ajoutee demain naitra fermee.
 aucun compte n'existe, la premiere inscription est libre — il faut bien creer le premier, et
 personne ne peut alors l'autoriser.
 
+## Personnel et paie
+
+Une **option**, fermee par defaut : l'editeur l'ouvre commerce par commerce (icone « badge » sur
+l'ecran Commerces). Fermee, le menu n'en montre rien et l'API repond `403 RH_PAIE_FERMEE` ; les
+dossiers et les bulletins deja la sont gardes.
+
+| Qui | Dossiers, contrats, conges | Salaires et paie |
+|---|---|---|
+| Administrateur | ecrit | ecrit, valide, rouvre |
+| Gerant | ecrit | rien, et aucun montant ne lui est envoye |
+| Comptable | lit | ecrit et valide |
+
+- **`/rh`** : le dossier (CNI, numero CNPS, NIU), les contrats, le depart, les absences. Les conges
+  se comptent en jours ouvrables : 1,5 par mois de service, plus l'anciennete et les enfants de
+  moins de six ans d'une mere. Les fetes musulmanes ne sont pas dans le calendrier : le nombre de
+  jours reste modifiable a la saisie.
+- **`/paie`** : un mois se prepare en brouillon, se recalcule autant que voulu, puis se valide. Un
+  bulletin valide est fige avec ses lignes ; un changement de taux ne le touche plus. Seul
+  l'administrateur rouvre un mois, et tant qu'aucun salaire n'est note verse.
+- **Aucun argent ne part d'ici.** Le commerce paie lui-meme et note le moyen et la reference.
+- Un *acompte* est repris en entier au bulletin suivant ; une *avance* l'est par mensualites, dans la
+  limite de la part saisissable du salaire (decret 94/197/PM).
+
+### Les taux
+
+Ils vivent dans `Bareme.java` pour le bareme livre, et dans la table des baremes quand l'editeur en
+enregistre un autre (`/bareme-paie`), avec sa date d'effet. Rien n'est a redeployer quand une loi de
+finances change un taux. CNPS, heures supplementaires et part saisissable viennent des decrets ;
+IRPP, CFC, FNE, redevance audiovisuelle et taxe de developpement local viennent de sources
+secondaires concordantes : **a faire confirmer par un comptable avant la premiere paie reelle**.
+
+### Ce que la paie ne fait pas
+
+- Pas de fichier DIPE : le classeur Excel donne les montants a declarer, pas le format officiel.
+- Pendant un conge annuel, le salaire est maintenu ; l'allocation legale (1/16 de la remuneration de
+  la periode de reference) n'est pas calculee a part.
+- Ni indemnite de licenciement, ni solde de tout compte.
+
 ## Tests
 
 ```bash

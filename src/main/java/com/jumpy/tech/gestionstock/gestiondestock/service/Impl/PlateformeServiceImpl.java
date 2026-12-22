@@ -118,7 +118,8 @@ public class PlateformeServiceImpl implements PlateformeService {
                                 a.chiffre30j(), a.chiffre30jPrecedents()),
                         entreprise.isActivee(),
                         entreprise.getFormule(),
-                        entreprise.getCreationDate());
+                        entreprise.getCreationDate(),
+                        entreprise.isRhPaieActive());
                 })
                 // Ceux qui attendent l'activation d'abord : c'est le geste du jour. Puis ceux qui
                 // decrochent : ce sont ceux a rappeler. A urgence egale, le plus gros chiffre du
@@ -215,6 +216,16 @@ public class PlateformeServiceImpl implements PlateformeService {
         entreprise.setAbonnementEcheance(echeance);
         entreprise.setRappelEnvoye(null);
         entrepriseRepository.save(entreprise);
+        return relire(idEntreprise);
+    }
+
+    @Override
+    @Transactional
+    public CommerceDto ouvrirRhPaie(Long idEntreprise, boolean active) {
+        Entreprise entreprise = commerce(idEntreprise);
+        entreprise.setRhPaieActive(active);
+        entrepriseRepository.save(entreprise);
+        log.info("Commerce {} : option RH et paie {}", entreprise.getNom(), active ? "ouverte" : "fermée");
         return relire(idEntreprise);
     }
 

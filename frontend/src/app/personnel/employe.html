@@ -1,0 +1,310 @@
+@let e = employe();
+
+<ng-template #erreurDeSaisie>
+  @if (erreurSaisie(); as m) {
+    <p class="message-erreur" role="alert"><mat-icon aria-hidden="true">error_outline</mat-icon><span>{{ m }}</span></p>
+  }
+</ng-template>
+
+<ng-template #champsDuContrat>
+  <div class="grid items-start gap-3 sm:grid-cols-2">
+    <mat-form-field appearance="outline" subscriptSizing="dynamic">
+      <mat-label>Type de contrat</mat-label>
+      <mat-select [(ngModel)]="k.type">
+        @for (t of contratsPossibles; track t) { <mat-option [value]="t">{{ typesDeContrat[t] }}</mat-option> }
+      </mat-select>
+      @if (k.type === 'CDD') { <mat-hint>Deux ans au plus, renouvelable une fois</mat-hint> }
+    </mat-form-field>
+    <mat-form-field appearance="outline" subscriptSizing="dynamic">
+      <mat-label>Poste</mat-label>
+      <input matInput maxlength="100" [(ngModel)]="k.poste" placeholder="Vendeuse" />
+    </mat-form-field>
+    @if (!nouveau()) {
+      <mat-form-field appearance="outline" subscriptSizing="dynamic">
+        <mat-label>Début</mat-label>
+        <input matInput type="date" [(ngModel)]="k.debut" />
+      </mat-form-field>
+    }
+    @if (k.type !== 'CDI') {
+      <mat-form-field appearance="outline" subscriptSizing="dynamic">
+        <mat-label>Fin</mat-label>
+        <input matInput type="date" [(ngModel)]="k.fin" />
+      </mat-form-field>
+    }
+    <mat-form-field appearance="outline" subscriptSizing="dynamic">
+      <mat-label>Fin de l’essai</mat-label>
+      <input matInput type="date" [(ngModel)]="k.finEssai" />
+    </mat-form-field>
+    <mat-form-field appearance="outline" subscriptSizing="dynamic">
+      <mat-label>Heures par semaine</mat-label>
+      <input matInput type="number" min="1" max="60" step="0.5" [(ngModel)]="k.heuresHebdo" />
+    </mat-form-field>
+    <mat-form-field appearance="outline" subscriptSizing="dynamic">
+      <mat-label>Catégorie</mat-label>
+      <input matInput maxlength="10" [(ngModel)]="k.categorie" placeholder="1 à 12" />
+      <mat-hint>De la convention collective</mat-hint>
+    </mat-form-field>
+    <mat-form-field appearance="outline" subscriptSizing="dynamic">
+      <mat-label>Échelon</mat-label>
+      <input matInput maxlength="5" [(ngModel)]="k.echelon" placeholder="A à F" />
+    </mat-form-field>
+  </div>
+</ng-template>
+
+<div class="page">
+  <a mat-button class="!-ml-2" routerLink="/personnel"><mat-icon>arrow_back</mat-icon> Employés</a>
+
+  @if (erreur(); as m) {
+    <p class="message-erreur" role="alert"><mat-icon aria-hidden="true">error_outline</mat-icon><span>{{ m }}</span></p>
+  } @else if (e || nouveau()) {
+    <gs-en-tete-page
+      [titre]="e ? e.nom + ' ' + (e.prenoms ?? '') : 'Nouvel employé'"
+      [sousTitre]="resume()"
+    >
+      @if (e?.sortie) {
+        <gs-statut ton="neutre" icone="logout">Parti le {{ jour(e?.sortie) }}</gs-statut>
+      }
+      @for (a of e?.alertes ?? []; track a) {
+        <gs-statut ton="alerte" icone="schedule">{{ a }}</gs-statut>
+      }
+    </gs-en-tete-page>
+
+    @if (e) {
+      <div class="barre-outils">
+        <gs-selecteur aria-label="Partie du dossier" [options]="onglets()" [(valeur)]="onglet" />
+      </div>
+    }
+
+    @if (onglet() === 'dossier') {
+      <div class="grid items-start gap-4 xl:grid-cols-2">
+        <gs-section titre="Identité">
+          <div class="grid items-start gap-3 sm:grid-cols-2">
+            <mat-form-field appearance="outline" subscriptSizing="dynamic">
+              <mat-label>Nom</mat-label>
+              <input matInput maxlength="100" [(ngModel)]="d.nom" [disabled]="!peutEcrire()" />
+            </mat-form-field>
+            <mat-form-field appearance="outline" subscriptSizing="dynamic">
+              <mat-label>Prénoms</mat-label>
+              <input matInput maxlength="100" [(ngModel)]="d.prenoms" [disabled]="!peutEcrire()" />
+            </mat-form-field>
+            <mat-form-field appearance="outline" subscriptSizing="dynamic">
+              <mat-label>Sexe</mat-label>
+              <mat-select [(ngModel)]="d.sexe" [disabled]="!peutEcrire()">
+                <mat-option value="F">Féminin</mat-option>
+                <mat-option value="M">Masculin</mat-option>
+              </mat-select>
+            </mat-form-field>
+            <mat-form-field appearance="outline" subscriptSizing="dynamic">
+              <mat-label>Situation</mat-label>
+              <mat-select [(ngModel)]="d.situation" [disabled]="!peutEcrire()">
+                <mat-option [value]="null">—</mat-option>
+                @for (s of situations; track s[0]) { <mat-option [value]="s[0]">{{ s[1] }}</mat-option> }
+              </mat-select>
+            </mat-form-field>
+            <mat-form-field appearance="outline" subscriptSizing="dynamic">
+              <mat-label>Né(e) le</mat-label>
+              <input matInput type="date" [(ngModel)]="d.dateNaissance" [disabled]="!peutEcrire()" />
+            </mat-form-field>
+            <mat-form-field appearance="outline" subscriptSizing="dynamic">
+              <mat-label>À</mat-label>
+              <input matInput maxlength="100" [(ngModel)]="d.lieuNaissance" [disabled]="!peutEcrire()" />
+            </mat-form-field>
+            <mat-form-field appearance="outline" subscriptSizing="dynamic">
+              <mat-label>N° de CNI</mat-label>
+              <input matInput maxlength="30" [(ngModel)]="d.numeroCni" [disabled]="!peutEcrire()" />
+            </mat-form-field>
+            <mat-form-field appearance="outline" subscriptSizing="dynamic">
+              <mat-label>N° CNPS</mat-label>
+              <input matInput maxlength="30" [(ngModel)]="d.numeroCnps" [disabled]="!peutEcrire()" />
+              <mat-hint>Nécessaire pour déclarer</mat-hint>
+            </mat-form-field>
+            <mat-form-field appearance="outline" subscriptSizing="dynamic">
+              <mat-label>NIU</mat-label>
+              <input matInput maxlength="30" [(ngModel)]="d.niu" [disabled]="!peutEcrire()" />
+              <mat-hint>Identifiant unique des impôts</mat-hint>
+            </mat-form-field>
+            <mat-form-field appearance="outline" subscriptSizing="dynamic">
+              <mat-label>Téléphone</mat-label>
+              <input matInput inputmode="tel" maxlength="30" [(ngModel)]="d.telephone" [disabled]="!peutEcrire()" />
+            </mat-form-field>
+          </div>
+          <div class="mt-3 grid gap-3">
+            <mat-form-field appearance="outline" subscriptSizing="dynamic">
+              <mat-label>Quartier, ville</mat-label>
+              <input matInput maxlength="255" [(ngModel)]="d.adresse" [disabled]="!peutEcrire()" />
+            </mat-form-field>
+            <mat-form-field appearance="outline" subscriptSizing="dynamic">
+              <mat-label>Personne à prévenir</mat-label>
+              <input matInput maxlength="200" [(ngModel)]="d.contactUrgence" [disabled]="!peutEcrire()" placeholder="Nom et téléphone" />
+            </mat-form-field>
+          </div>
+        </gs-section>
+
+        <div class="grid gap-4">
+          <gs-section titre="Emploi">
+            <div class="grid items-start gap-3 sm:grid-cols-2">
+              <mat-form-field appearance="outline" subscriptSizing="dynamic">
+                <mat-label>Date d’embauche</mat-label>
+                <input matInput type="date" [(ngModel)]="d.embauche" [disabled]="!peutEcrire()" />
+                <mat-hint>La vraie date, même ancienne</mat-hint>
+              </mat-form-field>
+              <mat-form-field appearance="outline" subscriptSizing="dynamic">
+                <mat-label>Matricule</mat-label>
+                <input matInput maxlength="20" [(ngModel)]="d.matricule" [disabled]="!peutEcrire()" />
+                @if (nouveau()) { <mat-hint>Vide : attribué tout seul</mat-hint> }
+              </mat-form-field>
+              @if (sites.plusieurs()) {
+                <mat-form-field appearance="outline" subscriptSizing="dynamic">
+                  <mat-label>Site</mat-label>
+                  <mat-select [(ngModel)]="d.idSite" [disabled]="!peutEcrire()">
+                    <mat-option [value]="null">Aucun en particulier</mat-option>
+                    @for (s of sites.sites(); track s.id) { <mat-option [value]="s.id">{{ s.nom }}</mat-option> }
+                  </mat-select>
+                </mat-form-field>
+              }
+            </div>
+            @if (nouveau()) {
+              <h3 class="mb-3 mt-5 text-sm font-semibold">Contrat</h3>
+              <ng-container [ngTemplateOutlet]="champsDuContrat" />
+            }
+          </gs-section>
+
+          <gs-section titre="Enfants" description="Une mère a deux jours de congé de plus par an et par enfant de moins de six ans.">
+            @for (n of d.enfants; track $index) {
+              <div class="mb-2 flex items-center gap-2">
+                <mat-form-field appearance="outline" subscriptSizing="dynamic" class="flex-1">
+                  <mat-label>Né(e) le</mat-label>
+                  <input matInput type="date" [(ngModel)]="d.enfants[$index]" [disabled]="!peutEcrire()" />
+                </mat-form-field>
+                @if (peutEcrire()) {
+                  <button mat-icon-button (click)="d.enfants.splice($index, 1)" aria-label="Retirer cet enfant"><mat-icon>close</mat-icon></button>
+                }
+              </div>
+            }
+            @if (peutEcrire()) {
+              <button mat-stroked-button (click)="d.enfants.push('')"><mat-icon>add</mat-icon> Ajouter un enfant</button>
+            }
+          </gs-section>
+
+          <gs-section titre="Reprise des congés" description="Pour un employé déjà en poste : son solde le jour où vous passez à GestionStock. Vide, tout se compte depuis l’embauche.">
+            <div class="grid items-start gap-3 sm:grid-cols-2">
+              <mat-form-field appearance="outline" subscriptSizing="dynamic">
+                <mat-label>Jours restants</mat-label>
+                <input matInput type="number" step="0.5" [(ngModel)]="d.congesReprise" [disabled]="!peutEcrire()" />
+              </mat-form-field>
+              <mat-form-field appearance="outline" subscriptSizing="dynamic">
+                <mat-label>À la date du</mat-label>
+                <input matInput type="date" [(ngModel)]="d.congesRepriseLe" [disabled]="!peutEcrire()" />
+              </mat-form-field>
+            </div>
+          </gs-section>
+        </div>
+      </div>
+
+      @if (peutEcrire()) {
+        <div class="mt-4 grid gap-3">
+          <ng-container [ngTemplateOutlet]="erreurDeSaisie" />
+          <div class="flex flex-wrap items-center gap-2">
+            <button mat-flat-button class="!h-12" [disabled]="envoi() || !d.nom.trim() || !d.sexe || (nouveau() && !k.poste.trim())" (click)="enregistrer()">
+              {{ envoi() ? 'Enregistrement…' : nouveau() ? 'Créer le dossier' : 'Enregistrer' }}
+            </button>
+            @if (e && !e.sortie) {
+              <button mat-button (click)="sortieOuverte = !sortieOuverte">Enregistrer un départ</button>
+            } @else if (e) {
+              <button mat-button [disabled]="envoi()" (click)="revenir()">Annuler le départ</button>
+            }
+          </div>
+          @if (sortieOuverte) {
+            <gs-section titre="Départ" description="Le mois du départ se paie au prorata. Le dossier et les bulletins restent consultables.">
+              <div class="flex flex-wrap items-center gap-3">
+                <mat-form-field appearance="outline" subscriptSizing="dynamic">
+                  <mat-label>Dernier jour travaillé</mat-label>
+                  <input matInput type="date" [(ngModel)]="sortie.date" />
+                </mat-form-field>
+                <mat-form-field appearance="outline" subscriptSizing="dynamic">
+                  <mat-label>Motif</mat-label>
+                  <mat-select [(ngModel)]="sortie.motif">
+                    @for (m of motifsPossibles; track m) { <mat-option [value]="m">{{ motifs[m] }}</mat-option> }
+                  </mat-select>
+                </mat-form-field>
+                <button mat-flat-button [disabled]="envoi() || !sortie.date" (click)="partir()">Confirmer le départ</button>
+              </div>
+            </gs-section>
+          }
+        </div>
+      }
+    }
+
+    @if (e && onglet() === 'contrat') {
+      <gs-section titre="Contrats" description="Le plus récent est celui qui vaut.">
+        @if (peutEcrire()) {
+          <button gs-section-action mat-stroked-button (click)="ouvrirContrat(null)"><mat-icon>add</mat-icon> Nouveau contrat</button>
+        }
+        <ul class="m-0 list-none p-0">
+          @for (c of e.contrats; track c.id; let premier = $first) {
+            <li class="flex flex-wrap items-center gap-3 border-b py-3 last:border-0" style="border-color: var(--gs-trait)">
+              <span class="min-w-0 flex-1 basis-52">
+                <span class="block font-medium">{{ c.poste }} — {{ typesDeContrat[c.type] }}</span>
+                <span class="block text-sm" style="color: var(--gs-encre-2)">
+                  Du {{ jour(c.debut) }}@if (c.fin) { au {{ jour(c.fin) }} } · {{ c.heuresHebdo }} h par semaine
+                  @if (c.categorie) { · catégorie {{ c.categorie }} {{ c.echelon }} }
+                  @if (c.finEssai) { · essai jusqu’au {{ jour(c.finEssai) }} }
+                </span>
+              </span>
+              @if (premier && peutEcrire()) {
+                <button mat-button (click)="ouvrirContrat(c)">Corriger</button>
+              }
+            </li>
+          }
+        </ul>
+        @if (contratOuvert) {
+          <div class="mt-4 grid gap-3">
+            <h3 class="m-0 text-sm font-semibold">{{ k.id ? 'Corriger le contrat' : 'Nouveau contrat' }}</h3>
+            <ng-container [ngTemplateOutlet]="champsDuContrat" />
+            <ng-container [ngTemplateOutlet]="erreurDeSaisie" />
+            <div class="flex gap-2">
+              <button mat-flat-button [disabled]="envoi() || !k.poste.trim()" (click)="enregistrerContrat()">Enregistrer</button>
+              <button mat-button (click)="contratOuvert = false">Annuler</button>
+            </div>
+          </div>
+        }
+      </gs-section>
+    }
+
+    @if (e && onglet() === 'conges') {
+      <div class="grid items-start gap-4 xl:grid-cols-2">
+        <gs-section titre="Congés et absences" [description]="soldeLisible()">
+          <ng-container [ngTemplateOutlet]="erreurDeSaisie" />
+          <ul class="m-0 list-none p-0">
+            @for (c of absences(); track c.id) {
+              <li class="flex flex-wrap items-center gap-3 border-b py-2 last:border-0" style="border-color: var(--gs-trait)">
+                <span class="min-w-0 flex-1 basis-52">
+                  <span class="block font-medium">{{ typesDeConge[c.type] }}</span>
+                  <span class="block text-sm" style="color: var(--gs-encre-2)">
+                    Du {{ jour(c.debut) }} au {{ jour(c.fin) }} · {{ c.jours | number: '1.0-1' }} j · {{ c.paye ? 'payée' : 'non payée' }}@if (c.motif) { · {{ c.motif }} }
+                  </span>
+                </span>
+                @if (peutEcrire()) {
+                  <button mat-button [disabled]="envoi()" (click)="annulerAbsence(c)">Annuler</button>
+                }
+              </li>
+            } @empty {
+              <li class="text-sm" style="color: var(--gs-encre-2)">Aucune absence notée.</li>
+            }
+          </ul>
+        </gs-section>
+        @if (peutEcrire()) {
+          <gs-section titre="Noter une absence">
+            <app-saisie-absence [employes]="liste()" (notee)="relire()" />
+          </gs-section>
+        }
+      </div>
+    }
+
+    @if (e && onglet() === 'salaire' && voitLesSalaires()) {
+      <app-salaire-employe [idEmploye]="e.id" />
+    }
+  } @else {
+    <div class="squelette h-64"></div>
+  }
+</div>

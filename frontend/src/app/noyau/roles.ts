@@ -30,7 +30,7 @@ export const LIBELLE_DES_ROLES: Record<Role, string> = {
  * les pense : ce qu'on vend, ce qu'on a en rayon, ce qu'on commande, ses clients, et les reglages
  * du commerce. `null` : l'entree se place au-dessus des groupes (l'accueil).
  */
-export type GroupeDeMenu = 'plateforme' | 'ventes' | 'stock' | 'achats' | 'rapports' | 'clients' | 'reglages';
+export type GroupeDeMenu = 'plateforme' | 'ventes' | 'stock' | 'achats' | 'rapports' | 'clients' | 'personnel' | 'reglages';
 
 export const GROUPES: { id: GroupeDeMenu; libelle: string }[] = [
   { id: 'plateforme', libelle: 'Plateforme' },
@@ -39,6 +39,7 @@ export const GROUPES: { id: GroupeDeMenu; libelle: string }[] = [
   { id: 'achats', libelle: 'Achats' },
   { id: 'rapports', libelle: 'Rapports' },
   { id: 'clients', libelle: 'Clients et promos' },
+  { id: 'personnel', libelle: 'Personnel' },
   { id: 'reglages', libelle: 'Réglages' },
 ];
 
@@ -51,6 +52,8 @@ export interface EntreeDeMenu {
   groupe: GroupeDeMenu | null;
   /** Les gestes de tous les jours, ceux qui vont dans la barre du bas sur telephone. */
   principal?: boolean;
+  /** Visible seulement si l'editeur a ouvert l'option RH et paie a ce commerce. */
+  optionRh?: boolean;
 }
 
 export const MENU: EntreeDeMenu[] = [
@@ -259,6 +262,40 @@ export const MENU: EntreeDeMenu[] = [
     roles: ['ROLE_ADMIN', 'ROLE_MANAGER'],
   },
   {
+    chemin: '/personnel',
+    groupe: 'personnel',
+    libelle: 'Employés',
+    icone: 'badge',
+    // Les dossiers, sans les salaires : le gerant les tient, le comptable les lit.
+    roles: ['ROLE_ADMIN', 'ROLE_MANAGER', 'ROLE_COMPTABLE'],
+    optionRh: true,
+  },
+  {
+    chemin: '/conges',
+    groupe: 'personnel',
+    libelle: 'Congés et absences',
+    icone: 'beach_access',
+    roles: ['ROLE_ADMIN', 'ROLE_MANAGER', 'ROLE_COMPTABLE'],
+    optionRh: true,
+  },
+  {
+    chemin: '/paie',
+    groupe: 'personnel',
+    libelle: 'Paie',
+    icone: 'payments',
+    // Les salaires : pas le gerant. Le serveur les lui refuse aussi.
+    roles: ['ROLE_ADMIN', 'ROLE_COMPTABLE'],
+    optionRh: true,
+  },
+  {
+    chemin: '/bareme-paie',
+    groupe: 'plateforme',
+    libelle: 'Barème de paie',
+    icone: 'percent',
+    // Les taux de la loi, communs a tous les commerces : l'editeur.
+    roles: ['ROLE_SUPER_ADMIN'],
+  },
+  {
     chemin: '/demarrage',
     groupe: 'reglages',
     libelle: 'Démarrage',
@@ -320,8 +357,10 @@ export function accueilPour(roles: Role[]): string {
   return premiere ? premiere.chemin : '/notifications';
 }
 
-export function menuPour(roles: Role[]): EntreeDeMenu[] {
-  return MENU.filter((entree) => entree.roles.some((role) => roles.includes(role)));
+export function menuPour(roles: Role[], optionRh = false): EntreeDeMenu[] {
+  return MENU.filter(
+    (entree) => entree.roles.some((role) => roles.includes(role)) && (optionRh || !entree.optionRh),
+  );
 }
 
 /** Un groupe tel qu'on l'affiche : son nom, et les entrees que ce role y voit. */
@@ -337,8 +376,8 @@ export interface GroupeAffiche {
  * Le caissier ne voit que « Ventes » et ses clients ; un groupe dont il ne peut ouvrir aucune
  * entree n'a pas a s'afficher. Les entrees sans groupe passent en tete.
  */
-export function groupesPour(roles: Role[]): GroupeAffiche[] {
-  const visibles = menuPour(roles);
+export function groupesPour(roles: Role[], optionRh = false): GroupeAffiche[] {
+  const visibles = menuPour(roles, optionRh);
   const tete = visibles.filter((e) => e.groupe === null);
   const groupes = GROUPES.map((g) => ({
     id: g.id,

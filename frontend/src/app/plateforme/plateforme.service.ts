@@ -60,6 +60,11 @@ export class Plateforme {
     return this.http.post<CommerceDto>(`${API}/plateforme/commerces/${id}/reprise`, {});
   }
 
+  /** Ouvre ou ferme l'option RH et paie. Fermee, le commerce garde ses dossiers et ses bulletins. */
+  ouvrirRhPaie(id: number, active: boolean): Observable<CommerceDto> {
+    return this.http.post<CommerceDto>(`${API}/plateforme/commerces/${id}/rh-paie`, {}, { params: { active } });
+  }
+
   renouveler(id: number): Observable<CommerceDto> {
     return this.http.post<CommerceDto>(`${API}/plateforme/commerces/${id}/renouvellement`, {});
   }

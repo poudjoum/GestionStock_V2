@@ -48,6 +48,9 @@ public interface PlateformeService {
     /** Fixe l'echeance a une date choisie. Nulle, le commerce cesse d'etre soumis a l'abonnement. */
     CommerceDto fixerEcheance(Long idEntreprise, LocalDate echeance);
 
+    /** Ouvre ou ferme l'option RH et paie. Fermee, elle garde ses dossiers et ses bulletins. */
+    CommerceDto ouvrirRhPaie(Long idEntreprise, boolean active);
+
     /** Un commerce, tel que le tableau de bord le montre. */
     CommerceDto fiche(Long idEntreprise);
 }

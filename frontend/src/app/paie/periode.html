@@ -1,0 +1,147 @@
+<div class="page">
+  <a mat-button class="!-ml-2" routerLink="/paie"><mat-icon>arrow_back</mat-icon> Paies</a>
+
+  @if (erreur(); as m) {
+    <p class="message-erreur mb-4" role="alert"><mat-icon aria-hidden="true">error_outline</mat-icon><span>{{ m }}</span></p>
+  }
+
+  @if (detail(); as d) {
+    <gs-en-tete-page
+      [titre]="'Paie de ' + mois(d.periode.mois)"
+      [sousTitre]="brouillon() ? 'Brouillon : rien n’est figé tant que vous n’avez pas validé.' : 'Validée le ' + jour(d.periode.valideeLe) + (d.periode.valideePar ? ' par ' + d.periode.valideePar : '')"
+    >
+      <button mat-stroked-button [disabled]="envoi()" (click)="telecharger()"><mat-icon>table_view</mat-icon> Classeur Excel</button>
+      @if (brouillon()) {
+        <button mat-stroked-button [disabled]="envoi()" (click)="recalculer()"><mat-icon>refresh</mat-icon> Recalculer</button>
+        <button mat-button [disabled]="envoi()" (click)="aConfirmer.set('supprimer')">Supprimer</button>
+        <button mat-flat-button [disabled]="envoi() || !d.bulletins.length" (click)="aConfirmer.set('valider')"><mat-icon>check</mat-icon> Valider</button>
+      } @else {
+        @if (estAdmin() && d.periode.verses === 0) {
+          <button mat-button [disabled]="envoi()" (click)="rouvrir()">Rouvrir</button>
+        }
+        @if (resteAVerser() > 0) {
+          <button mat-flat-button [disabled]="envoi()" (click)="versementPour.set({ id: 'tous', nom: 'tous les salaires encore dus' })"><mat-icon>payments</mat-icon> Tout noter versé</button>
+        }
+      }
+    </gs-en-tete-page>
+
+    @if (aConfirmer(); as geste) {
+      <gs-section class="mb-4" [titre]="geste === 'valider' ? 'Valider cette paie ?' : 'Supprimer ce brouillon ?'"
+                  [description]="geste === 'valider' ? 'Les bulletins ne changeront plus. L’administrateur peut rouvrir le mois tant qu’aucun salaire n’est noté versé.' : 'Les heures supplémentaires et les primes saisies pour ce mois seront perdues. Les dossiers et les salaires restent.'">
+        <div class="flex gap-2">
+          <button mat-flat-button [disabled]="envoi()" (click)="geste === 'valider' ? valider() : supprimer()">{{ geste === 'valider' ? 'Valider' : 'Supprimer le brouillon' }}</button>
+          <button mat-button (click)="aConfirmer.set(null)">Annuler</button>
+        </div>
+      </gs-section>
+    }
+
+    @if (versementPour(); as cible) {
+      <gs-section class="mb-4" [titre]="'Versement : ' + cible.nom" description="GestionStock n’envoie pas d’argent : notez ici ce que vous avez versé.">
+        <div class="flex flex-wrap items-center gap-3">
+          <mat-form-field appearance="outline" subscriptSizing="dynamic">
+            <mat-label>Moyen</mat-label>
+            <mat-select [(ngModel)]="v.moyen">
+              @for (m of moyensPossibles; track m) { <mat-option [value]="m">{{ moyens[m] }}</mat-option> }
+            </mat-select>
+          </mat-form-field>
+          <mat-form-field appearance="outline" subscriptSizing="dynamic">
+            <mat-label>Versé le</mat-label>
+            <input matInput type="date" [(ngModel)]="v.date" />
+          </mat-form-field>
+          <mat-form-field appearance="outline" subscriptSizing="dynamic">
+            <mat-label>Référence</mat-label>
+            <input matInput maxlength="100" [(ngModel)]="v.reference" placeholder="N° de transaction" />
+          </mat-form-field>
+          <button mat-flat-button [disabled]="!v.date" (click)="verser()">Noter le versement</button>
+          <button mat-button (click)="versementPour.set(null)">Annuler</button>
+        </div>
+      </gs-section>
+    }
+
+    @if (d.sansSalaire.length) {
+      <p class="message-erreur mb-4" role="status">
+        <mat-icon aria-hidden="true">info</mat-icon>
+        <span>Sans bulletin, faute de salaire saisi : {{ d.sansSalaire.join(', ') }}. Fixez leur salaire dans leur dossier, puis recalculez.</span>
+      </p>
+    }
+
+    <div class="mb-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+      <gs-tuile libelle="Net à payer" icone="payments" [valeur]="d.periode.net" unite="F" [detail]="d.periode.bulletins + ' bulletin(s)'" />
+      <gs-tuile libelle="Reste à verser" icone="hourglass_bottom" [valeur]="resteAVerser()" unite="F" [detail]="d.periode.verses + ' salaire(s) versé(s)'" />
+      <gs-tuile libelle="À déclarer" icone="account_balance" [valeur]="aDeclarer()" unite="F" [detail]="'CNPS et impôts, avant le ' + jour(d.aDeclarerAvantLe)" />
+      <gs-tuile libelle="Coût total" icone="storefront" [valeur]="d.periode.cout" unite="F" detail="Salaires bruts et charges du commerce" />
+    </div>
+
+    @if (d.bulletins.length) {
+      <div class="carte mb-4 overflow-x-auto">
+        <table class="w-full text-sm">
+          <thead>
+            <tr style="color: var(--gs-encre-3)">
+              <th class="px-4 py-3 text-left font-medium">Employé</th>
+              <th class="px-3 py-3 text-right font-medium">Brut</th>
+              <th class="px-3 py-3 text-right font-medium">Retenues</th>
+              <th class="px-3 py-3 text-right font-medium">Avances</th>
+              <th class="px-3 py-3 text-right font-medium">Net à payer</th>
+              <th class="px-4 py-3 text-left font-medium">Versement</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (b of d.bulletins; track b.id) {
+              <tr class="border-t" style="border-color: var(--gs-trait)">
+                <td class="px-4 py-3">
+                  <a class="font-medium" style="color: var(--mat-sys-primary)" [routerLink]="['/paie/bulletins', b.id]">{{ b.nom }}</a>
+                  <span class="block text-xs" style="color: var(--gs-encre-3)">{{ b.matricule }} · {{ b.poste }}</span>
+                </td>
+                <td class="nombre px-3 py-3 text-right">{{ b.brut | number }}</td>
+                <td class="nombre px-3 py-3 text-right">{{ b.retenues | number }}</td>
+                <td class="nombre px-3 py-3 text-right">{{ b.avances | number }}</td>
+                <td class="nombre px-3 py-3 text-right font-semibold">{{ b.netAPayer | number }}</td>
+                <td class="px-4 py-3">
+                  @if (b.verseLe) {
+                    <span class="inline-flex items-center gap-1">
+                      <gs-statut ton="ok" icone="check">{{ moyens[b.verseMoyen!] }}, le {{ jour(b.verseLe) }}</gs-statut>
+                      <button mat-icon-button [disabled]="envoi()" (click)="retirerVersement(b.id)" [attr.aria-label]="'Retirer le versement de ' + b.nom"><mat-icon>undo</mat-icon></button>
+                    </span>
+                  } @else if (brouillon()) {
+                    <span style="color: var(--gs-encre-3)">Après validation</span>
+                  } @else {
+                    <button mat-stroked-button [disabled]="envoi()" (click)="versementPour.set({ id: b.id, nom: b.nom })">Noter versé</button>
+                  }
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    } @else {
+      <gs-etat-vide icone="payments" titre="Aucun bulletin" texte="Fixez le salaire des employés dans leur dossier, puis recalculez." />
+    }
+
+    <gs-section titre="À déclarer et à payer" [description]="'CNPS et impôts, au plus tard le ' + jour(d.aDeclarerAvantLe) + '. Le classeur Excel donne le détail par employé.'">
+      <div class="overflow-x-auto">
+        <table class="w-full text-sm">
+          <thead>
+            <tr style="color: var(--gs-encre-3)">
+              <th class="py-2 text-left font-medium">Cotisation</th>
+              <th class="px-2 py-2 text-right font-medium">Part salarié</th>
+              <th class="px-2 py-2 text-right font-medium">Part employeur</th>
+              <th class="py-2 text-right font-medium">Total</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (c of d.cotisations; track c.code) {
+              <tr class="border-t" style="border-color: var(--gs-trait)">
+                <td class="py-2">{{ c.libelle }} <span class="text-xs" style="color: var(--gs-encre-3)">{{ c.organisme }}</span></td>
+                <td class="nombre px-2 py-2 text-right">{{ c.salarie | number }}</td>
+                <td class="nombre px-2 py-2 text-right">{{ c.employeur | number }}</td>
+                <td class="nombre py-2 text-right font-medium">{{ c.total | number }}</td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    </gs-section>
+  } @else if (!erreur()) {
+    <div class="squelette h-64"></div>
+  }
+</div>
