@@ -15,5 +15,7 @@ public enum ModeReglement {
     CHEQUE,
     /** Un bon d'achat du programme de fidelite, dont le code est la reference du reglement. */
     BON_ACHAT,
+    /** Le portefeuille Xen du client. Ne se saisit pas : il s'ecrit quand Xen a verse l'argent. */
+    XEN,
     AUTRE
 }

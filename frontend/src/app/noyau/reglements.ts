@@ -1,9 +1,9 @@
 import type { components } from '../api/schema';
 
 /**
- * `BON_ACHAT` est ajoute a la main, en attendant la regeneration des types contre l'API deployee.
+ * `BON_ACHAT` et `XEN` sont ajoutes a la main, en attendant la regeneration des types contre l'API deployee.
  */
-export type ModeReglement = NonNullable<components['schemas']['ReglementDto']['mode']> | 'BON_ACHAT';
+export type ModeReglement = NonNullable<components['schemas']['ReglementDto']['mode']> | 'BON_ACHAT' | 'XEN';
 export type ReglementDto = Omit<components['schemas']['ReglementDto'], 'mode'> & {
   mode?: ModeReglement;
 };
@@ -30,9 +30,18 @@ export const MODES_DE_REGLEMENT: { valeur: ModeReglement; libelle: string; icone
  */
 export const BON_ACHAT = { valeur: 'BON_ACHAT' as const, libelle: 'Bon d’achat', icone: 'redeem' };
 
+/**
+ * Xen, a part lui aussi : il n'est propose que si le commerce l'a active, et il ne se declare pas —
+ * le client scanne un QR, et le reglement s'ecrit quand l'argent est arrive.
+ */
+export const XEN = { valeur: 'XEN' as const, libelle: 'Xen', icone: 'qr_code_2' };
+
 export function libelleDuMode(mode: string | undefined): string {
   if (mode === BON_ACHAT.valeur) {
     return BON_ACHAT.libelle;
+  }
+  if (mode === XEN.valeur) {
+    return XEN.libelle;
   }
   return MODES_DE_REGLEMENT.find((m) => m.valeur === mode)?.libelle ?? mode ?? '—';
 }

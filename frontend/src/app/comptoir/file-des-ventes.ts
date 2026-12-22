@@ -21,7 +21,7 @@ const RELANCE_MS = 30_000;
  * reglement serait date du jour de l'envoi et rangerait les especes de lundi dans la caisse de
  * mardi ; rejoue apres une reponse perdue, il serait encaisse deux fois.
  */
-export type VenteSynchronisee = VenteDto & { encaissement: ReglementDto };
+export type VenteSynchronisee = Omit<VenteDto, 'encaissement'> & { encaissement: ReglementDto };
 
 /** Une vente faite sur cet appareil et pas encore recue par le serveur. */
 export interface VenteEnAttente {

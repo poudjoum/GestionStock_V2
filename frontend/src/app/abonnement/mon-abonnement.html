@@ -56,6 +56,11 @@
               <span class="gs-etiquette">Mensuel</span>
               <strong class="nombre">{{ a.prixMensuel | number: '1.0-0' }} F</strong>
               <span class="par">par mois</span>
+              @if (payable()) {
+                <button mat-stroked-button type="button" class="mt-2" [attr.aria-pressed]="formule() === 'MENSUELLE'" (click)="choisir('MENSUELLE')">
+                  Payer avec Xen
+                </button>
+              }
             </div>
           }
           @if (a.prixAnnuel != null) {
@@ -63,11 +68,41 @@
               <span class="gs-etiquette">Annuel</span>
               <strong class="nombre">{{ a.prixAnnuel | number: '1.0-0' }} F</strong>
               <span class="par">par an</span>
+              @if (payable()) {
+                <button mat-stroked-button type="button" class="mt-2" [attr.aria-pressed]="formule() === 'ANNUELLE'" (click)="choisir('ANNUELLE')">
+                  Payer avec Xen
+                </button>
+              }
             </div>
           }
         </div>
       } @else {
         <p class="gs-encre-3 text-sm">Les tarifs vous seront communiqués par l’éditeur.</p>
+      }
+      @if (formule(); as f) {
+        <div class="xen">
+          <h3>Formule {{ libelleFormule[f].toLowerCase() }}, {{ (f === 'MENSUELLE' ? a.prixMensuel : a.prixAnnuel) | number: '1.0-0' }} F</h3>
+          <form class="xen-numero" (ngSubmit)="payer(true)">
+            <mat-form-field appearance="outline" subscriptSizing="dynamic">
+              <mat-label>Votre numéro Xen</mat-label>
+              <input matInput type="tel" name="numeroXen" autocomplete="tel" placeholder="+237 690 00 00 00"
+                     [ngModel]="numero()" (ngModelChange)="numero.set($event)" />
+            </mat-form-field>
+            <button mat-flat-button type="submit" class="!h-14" [disabled]="envoi() || !numero().trim()">
+              Recevoir la demande
+            </button>
+          </form>
+          <button mat-button type="button" [disabled]="envoi()" (click)="payer(false)">
+            <mat-icon>qr_code_2</mat-icon>
+            Scanner un QR avec un autre téléphone
+          </button>
+        </div>
+      }
+      @if (erreurPaiement(); as message) {
+        <p class="message-erreur mt-3" role="alert">
+          <mat-icon aria-hidden="true">error_outline</mat-icon>
+          <span>{{ message }}</span>
+        </p>
       }
       @if (a.instructionsPaiement) {
         <div class="instructions">
@@ -111,3 +146,7 @@
     </gs-section>
   }
 </div>
+
+@if (enCours(); as paiement) {
+  <gs-paiement-qr [paiement]="paiement" [numero]="destinataire()" libelleAnnuler="Annuler" (fini)="finir($event)" />
+}

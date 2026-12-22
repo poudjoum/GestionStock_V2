@@ -263,6 +263,12 @@ export const routes: Routes = [
         loadComponent: () => import('./abonnement/mon-abonnement').then((m) => m.MonAbonnement),
       },
       {
+        // Le compte Xen du commerce — ou, pour l'editeur, celui qui recoit les abonnements.
+        path: 'compte-xen',
+        canActivate: [gardeRoles('ROLE_ADMIN', 'ROLE_SUPER_ADMIN')],
+        loadComponent: () => import('./xen/compte-xen').then((m) => m.CompteXenEcran),
+      },
+      {
         // L'assistant de demarrage : les premiers pas d'un commerce qu'on vient d'inscrire. Le
         // gerant seul, comme la route qui le sert.
         path: 'demarrage',

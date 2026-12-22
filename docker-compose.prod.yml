@@ -72,6 +72,9 @@ services:
       VAPID_CLE_PUBLIQUE: ${VAPID_CLE_PUBLIQUE:-}
       VAPID_CLE_PRIVEE: ${VAPID_CLE_PRIVEE:-}
       VAPID_SUJET: ${VAPID_SUJET:-}
+      # Xen. Vides, aucun ecran ne le propose.
+      XEN_ADRESSE: ${XEN_ADRESSE:-}
+      XEN_SECRET: ${XEN_SECRET:-}
       FLICKR_API_KEY: ${FLICKR_API_KEY:-}
       FLICKR_API_SECRET: ${FLICKR_API_SECRET:-}
       FLICKR_APP_KEY: ${FLICKR_APP_KEY:-}

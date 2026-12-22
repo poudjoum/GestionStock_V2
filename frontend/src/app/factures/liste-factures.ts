@@ -36,6 +36,9 @@ import { Session } from '../noyau/session';
 import { messageDErreur } from '../noyau/erreurs';
 import type { Page } from '../noyau/api';
 import { statutDeFacture } from '../noyau/statuts';
+import { XEN } from '../noyau/reglements';
+import { PaiementQr } from '../xen/paiement-qr';
+import { PaiementXen, Xen } from '../xen/xen.service';
 import { EnTetePage, EtatVide, OptionSelecteur, Section, Selecteur, Statut } from '../design';
 
 
@@ -65,6 +68,7 @@ import { EnTetePage, EtatVide, OptionSelecteur, Section, Selecteur, Statut } fro
     Section,
     Selecteur,
     Statut,
+    PaiementQr,
   ],
   templateUrl: './liste-factures.html',
   styleUrl: './liste-factures.css',
@@ -116,7 +120,12 @@ export class ListeFactures implements OnInit {
   protected readonly envoiEnCours = signal(false);
   protected readonly erreurDetail = signal<string | null>(null);
 
-  protected readonly modes = MODES_DE_REGLEMENT;
+  private readonly xen = inject(Xen);
+  protected readonly modes = computed(() =>
+    this.xen.actif() ? [...MODES_DE_REGLEMENT, XEN] : MODES_DE_REGLEMENT,
+  );
+  /** Le QR Xen affiche pour la facture ouverte : il regle tout ce qui reste. */
+  protected readonly qr = signal<PaiementXen | null>(null);
   protected readonly libelleDuMode = libelleDuMode;
   protected readonly pastille = statutDeFacture;
 
@@ -149,6 +158,7 @@ export class ListeFactures implements OnInit {
 
   ngOnInit(): void {
     this.charger();
+    this.xen.chargerEtat();
     // Le compte de l'onglet « À encaisser », meme quand on ouvre la liste sur un autre filtre.
     this.service.lister('', 'DUES', 0, 1).subscribe({
       next: (page) => this.nombreDues.set(page.totalElements ?? 0),
@@ -217,6 +227,39 @@ export class ListeFactures implements OnInit {
   /** Remplit le montant avec ce qui reste : le geste ordinaire est de solder. */
   protected soldeEntier(): void {
     this.montant.set(this.ouverte()?.resteAPayer ?? null);
+  }
+
+  protected afficherLeQr(): void {
+    const facture = this.ouverte();
+    if (!facture || this.envoiEnCours()) {
+      return;
+    }
+    this.envoiEnCours.set(true);
+    this.erreurDetail.set(null);
+    this.xen.demander(facture.id!).subscribe({
+      next: (qr) => {
+        this.envoiEnCours.set(false);
+        this.qr.set(qr);
+      },
+      error: (echec: unknown) => {
+        this.envoiEnCours.set(false);
+        this.erreurDetail.set(messageDErreur(echec, 'Le QR Xen n’a pas pu être créé.'));
+      },
+    });
+  }
+
+  protected finirXen(paiement: PaiementXen): void {
+    this.qr.set(null);
+    this.snack.open(
+      paiement.statut === 'PAYE' ? 'Payé avec Xen.' : 'Le client n’a pas payé : la facture reste due.',
+      'Fermer',
+      { duration: 4000 },
+    );
+    const facture = this.ouverte();
+    if (facture) {
+      this.ouvrir(facture);
+    }
+    this.charger();
   }
 
   protected encaisser(): void {

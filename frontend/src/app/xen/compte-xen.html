@@ -1,0 +1,124 @@
+@let c = compte();
+
+<div class="page grid max-w-4xl gap-4">
+  <gs-en-tete-page
+    titre="Compte Xen"
+    [sousTitre]="
+      editeur
+        ? 'L’argent des abonnements payés avec Xen.'
+        : 'Vos clients scannent le QR de la caisse et paient avec leur application Xen.'
+    "
+  />
+
+  @if (chargement()) {
+    <mat-progress-bar mode="indeterminate" />
+  }
+  @if (erreur(); as message) {
+    <p class="message-erreur" role="alert">
+      <mat-icon aria-hidden="true">error_outline</mat-icon>
+      <span>{{ message }}</span>
+      <button mat-button type="button" (click)="charger()">Réessayer</button>
+    </p>
+  }
+
+  @if (c && !c.disponible) {
+    <gs-section>
+      <gs-etat-vide icone="qr_code_2" titre="Xen n’est pas encore ouvert" texte="Le paiement Xen n’est pas configuré sur cette installation." />
+    </gs-section>
+  }
+
+  @if (c?.numeroGerant && !modification()) {
+    <gs-section>
+      <div class="solde">
+        <div>
+          <span class="gs-etiquette">Solde</span>
+          <strong class="nombre">{{ c!.solde | number: '1.0-0' }} F</strong>
+        </div>
+        <div>
+          <span class="gs-etiquette">Numéro Xen {{ editeur ? 'de l’éditeur' : 'du gérant' }}</span>
+          <span class="nombre numero">{{ c!.numeroGerant }}</span>
+        </div>
+        <div class="gestes">
+          <button mat-stroked-button type="button" (click)="modifier()">Changer le numéro</button>
+          @if (!editeur) {
+            <button mat-button type="button" [disabled]="envoi()" (click)="desactiver()">Ne plus proposer Xen</button>
+          }
+        </div>
+      </div>
+      <p class="aide">
+        Ce numéro voit le compte dans son application Xen, et c’est lui qui peut en retirer l’argent.
+      </p>
+    </gs-section>
+  }
+
+  @if (formulaire()) {
+    <gs-section
+      [titre]="modification() ? 'Changer le numéro' : 'Encaisser avec Xen'"
+      [description]="
+        editeur
+          ? 'Le numéro Xen qui recevra les abonnements.'
+          : 'Donnez le numéro Xen du gérant. L’argent des ventes arrive sur le compte du commerce ; Xen retient 1 % par paiement.'
+      "
+    >
+      <form class="saisie" (ngSubmit)="enregistrer()">
+        <mat-form-field appearance="outline" subscriptSizing="dynamic">
+          <mat-label>Numéro Xen</mat-label>
+          <input matInput type="tel" name="numero" autocomplete="tel" placeholder="+237 690 00 00 00"
+                 [ngModel]="numero()" (ngModelChange)="numero.set($event)" />
+        </mat-form-field>
+        <button mat-flat-button type="submit" class="!h-14" [disabled]="envoi() || !numero().trim()">
+          {{ envoi() ? 'Enregistrement…' : modification() ? 'Enregistrer' : 'Activer Xen' }}
+        </button>
+        @if (modification()) {
+          <button mat-button type="button" class="!h-14" (click)="modification.set(false)">Annuler</button>
+        }
+      </form>
+    </gs-section>
+  }
+
+  @if (c?.numeroGerant) {
+    <gs-section titre="Mouvements">
+      @if (c!.mouvements.length) {
+        <ul class="mouvements">
+          @for (m of c!.mouvements; track $index) {
+            @let cle = $index + '';
+            <li>
+              <button type="button" [attr.aria-expanded]="ouvert() === cle" (click)="basculer(cle)">
+                <span class="quoi">
+                  <strong>{{ libelle(m) }}</strong>
+                  <span>{{ m.date | date: 'd MMM y, HH:mm' }}{{ m.numeroFacture ? ' · ' + m.numeroFacture : '' }}</span>
+                </span>
+                <span class="nombre montant" [class.sortie]="m.montant < 0">
+                  {{ m.montant > 0 ? '+' : '' }}{{ m.montant | number: '1.0-0' }} F
+                </span>
+                <mat-icon aria-hidden="true">{{ ouvert() === cle ? 'expand_less' : 'expand_more' }}</mat-icon>
+              </button>
+              @if (ouvert() === cle) {
+                <dl>
+                  @if (m.numeroFacture) {
+                    <div><dt>Facture</dt><dd>{{ m.numeroFacture }}</dd></div>
+                  }
+                  @if (m.numeroClient) {
+                    <div><dt>Client</dt><dd class="nombre">{{ m.numeroClient }}</dd></div>
+                  }
+                  @if (m.paye != null) {
+                    <div>
+                      <dt>{{ m.montant < 0 ? 'Rendu au client' : 'Payé par le client' }}</dt>
+                      <dd class="nombre">{{ m.paye | number: '1.0-0' }} F</dd>
+                    </div>
+                  }
+                  @if (m.commission != null) {
+                    <div><dt>Commission Xen</dt><dd class="nombre">{{ m.commission | number: '1.0-0' }} F</dd></div>
+                  }
+                  <div><dt>Référence</dt><dd class="reference">{{ m.reference ?? '—' }}</dd></div>
+                </dl>
+              }
+            </li>
+          }
+        </ul>
+      } @else {
+        <gs-etat-vide icone="qr_code_2" titre="Aucun mouvement" texte="Le premier paiement Xen apparaîtra ici." />
+      }
+    </gs-section>
+  }
+</div>

@@ -589,6 +589,29 @@ qui restait du.
 La liste des factures porte le reste a payer de chacune, charge en une seule requete — les
 demander facture par facture ferait une requete par ligne affichee.
 
+## Payer avec Xen
+
+Xen est le portefeuille commun des applications (`E:\ProjetSpring\XenProject2`). Au comptoir, la caisse
+montre un QR, le client le scanne avec son application Xen et paie ; le gerant regle son abonnement de la
+meme facon. Decisions du 22/12/2026 : commission de 1 % a la charge du commerce, prelevee par Xen.
+
+- **Rien n'est regle tant que Xen ne l'a pas dit.** La facture d'abord, puis le QR de ce qui reste du. Le
+  client accepte, `PaiementsXen` encaisse et ecrit le reglement `XEN`. On ne peut pas en saisir un a la main.
+- **Un seul QR a la fois** par facture, valable dix minutes. Tant qu'il est affiche, tout autre reglement et
+  l'annulation de la facture sont refuses : le client pourrait payer deux fois.
+- **La caisse peut se fermer au milieu** : toutes les trente secondes, la reprise termine les paiements en
+  attente. L'argent bloque pour une facture reglee entre-temps est rendu au client.
+- **Des francs entiers** : 2 443,40 F se paient 2 443 F, et la facture est soldee.
+- **Reprendre un reglement Xen rembourse le client**, depuis le compte Xen du commerce. Solde trop court : refuse,
+  et rien n'est repris. La commission de 1 % n'est pas rendue au commerce.
+- **En ligne seulement**, comme le bon d'achat.
+- Le gerant active Xen dans « Compte Xen » en donnant son numero : c'est lui qui peut retirer l'argent. L'editeur
+  a le meme ecran, pour les abonnements. Le commerce deja ferme (abonnement echu depuis plus de sept jours) ne peut
+  pas entrer pour payer : l'editeur enregistre son paiement a la main.
+
+Configuration : `XEN_ADRESSE` et `XEN_SECRET` (compte technique `app-stock` du Keycloak de Xen). Vides, aucun ecran
+n'en parle. Tests : `PaiementXenTest`.
+
 ## Etat du stock
 
 ```

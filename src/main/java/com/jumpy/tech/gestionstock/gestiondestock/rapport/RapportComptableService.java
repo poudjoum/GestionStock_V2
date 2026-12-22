@@ -38,6 +38,7 @@ public class RapportComptableService {
             "VIREMENT", "Virement",
             "CHEQUE", "Chèque",
             "BON_ACHAT", "Bon d’achat",
+            "XEN", "Xen",
             "AUTRE", "Autre");
 
     private static final String CLIENT = "coalesce(nullif(trim(coalesce(cl.prenoms, '') || ' ' || coalesce(cl.noms, '')), ''), "

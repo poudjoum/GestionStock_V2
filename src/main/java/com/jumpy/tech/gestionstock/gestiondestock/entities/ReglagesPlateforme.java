@@ -34,4 +34,8 @@ public class ReglagesPlateforme extends AbstractEntity {
     /** Comment payer : numeros Mobile Money, coordonnees bancaires, a qui s'adresser. */
     @Column(name = "instructions_paiement", length = 2000)
     private String instructionsPaiement;
+
+    /** Le numero Xen de l'editeur : vide, les abonnements ne se paient pas avec Xen. */
+    @Column(name = "xen_numero_editeur", length = 20)
+    private String xenNumeroEditeur;
 }

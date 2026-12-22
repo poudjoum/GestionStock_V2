@@ -26,6 +26,7 @@ const MODES: Record<string, string> = {
   VIREMENT: 'Virement',
   CHEQUE: 'Chèque',
   BON_ACHAT: 'Bon d’achat',
+  XEN: 'Xen',
   AUTRE: 'Autre',
 };
 

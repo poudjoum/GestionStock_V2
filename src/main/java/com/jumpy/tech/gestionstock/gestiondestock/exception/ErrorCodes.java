@@ -65,7 +65,11 @@ public enum ErrorCodes {
     /** Trop d'echecs de connexion : le compte ou le poste est freine un quart d'heure. */
     TROP_DE_TENTATIVES(22500),
     SESSION_CAISSE_NOT_FOUND(23000),
-    SESSION_CAISSE_NOT_VALID(23100)
+    SESSION_CAISSE_NOT_VALID(23100),
+    PAIEMENT_XEN_NOT_FOUND(24000),
+    PAIEMENT_XEN_NOT_VALID(24100),
+    /** Xen ne repond pas : rien n'est perdu, on reessaie. */
+    XEN_INJOIGNABLE(24200)
 
     ;
 

@@ -8,6 +8,7 @@ import com.jumpy.tech.gestionstock.gestiondestock.abonnement.AbonnementDtos.Tari
 import com.jumpy.tech.gestionstock.gestiondestock.config.security.Cloisonnement;
 import com.jumpy.tech.gestionstock.gestiondestock.entities.ERole;
 import com.jumpy.tech.gestionstock.gestiondestock.entities.Entreprise;
+import com.jumpy.tech.gestionstock.gestiondestock.entities.FormuleAbonnement;
 import com.jumpy.tech.gestionstock.gestiondestock.entities.MoyenPaiement;
 import com.jumpy.tech.gestionstock.gestiondestock.entities.PaiementAbonnement;
 import com.jumpy.tech.gestionstock.gestiondestock.entities.ReglagesPlateforme;
@@ -40,8 +41,8 @@ import java.util.List;
  * L'abonnement des commerces : ce que le commercant en lit, et ce que l'editeur en fait — activer,
  * enregistrer un paiement, regler les tarifs.
  *
- * Le paiement est saisi par l'editeur, a la reception d'un Mobile Money, d'un virement ou d'especes :
- * il n'y a pas encore de paiement en ligne. Chaque paiement est conserve avec l'echeance qu'il a
+ * Le paiement est saisi par l'editeur, a la reception d'un Mobile Money, d'un virement ou d'especes ;
+ * paye avec Xen, il s'enregistre seul. Chaque paiement est conserve avec l'echeance qu'il a
  * trouvee et celle qu'il a laissee.
  */
 @Service
@@ -200,6 +201,25 @@ public class Abonnements {
             throw new InvalidEntityException("Le paiement n'est pas valide", ErrorCodes.ABONNEMENT_NOT_VALID, erreurs);
         }
 
+        var auteur = SecurityContextHolder.getContext().getAuthentication();
+        return PaiementDto.de(prolonger(entreprise, saisie, payeLe, auteur == null ? null : auteur.getName()));
+    }
+
+    /**
+     * Un abonnement paye avec Xen : l'argent est deja sur le compte de l'editeur, il n'a rien a
+     * saisir. Rend l'identifiant du paiement. N'est appele que par {@code PaiementsXen}, une fois
+     * l'encaissement confirme.
+     */
+    @Transactional
+    public Long enregistrerPaiementXen(Long idEntreprise, FormuleAbonnement formule, BigDecimal montant,
+                                       String reference, String par) {
+        return prolonger(entreprise(idEntreprise),
+                new NouveauPaiementDto(formule, montant, MoyenPaiement.XEN, reference, null), LocalDate.now(), par)
+                .getId();
+    }
+
+    private PaiementAbonnement prolonger(Entreprise entreprise, NouveauPaiementDto saisie, LocalDate payeLe, String par) {
+        LocalDate aujourdhui = LocalDate.now();
         LocalDate avant = entreprise.getAbonnementEcheance();
         LocalDate depart = avant != null && entreprise.accesOuvert(aujourdhui) ? avant : aujourdhui;
         LocalDate apres = saisie.formule().prolonger(depart);
@@ -213,8 +233,7 @@ public class Abonnements {
         paiement.setPayeLe(payeLe);
         paiement.setEcheanceAvant(avant);
         paiement.setEcheanceApres(apres);
-        paiement.setEnregistrePar(SecurityContextHolder.getContext().getAuthentication() == null ? null
-                : SecurityContextHolder.getContext().getAuthentication().getName());
+        paiement.setEnregistrePar(par);
         PaiementAbonnement enregistre = paiementRepository.save(paiement);
 
         entreprise.setAbonnementEcheance(apres);
@@ -229,7 +248,7 @@ public class Abonnements {
                 "Votre paiement de " + montant(saisie.montant()) + " est enregistré. Votre abonnement court "
                         + "désormais jusqu'au " + apres.format(DATE) + ".",
                 "paiement:" + enregistre.getId());
-        return PaiementDto.de(enregistre);
+        return enregistre;
     }
 
     @Transactional(readOnly = true)

@@ -39,7 +39,9 @@ import { identifiantDeVente } from '../noyau/identifiants';
 import { nouveauCodeDeTicket } from '../noyau/code-ticket';
 import { imprimerLeTicket } from '../noyau/impression';
 import { PaiementDuTicket, Ticket } from '../ticket/ticket';
-import { MODES_DE_REGLEMENT } from '../noyau/reglements';
+import { MODES_DE_REGLEMENT, XEN } from '../noyau/reglements';
+import { PaiementQr } from '../xen/paiement-qr';
+import { PaiementXen, StatutPaiementXen, Xen } from '../xen/xen.service';
 import { EtatVide } from '../design/etat-vide';
 import { Statut } from '../design/statut';
 import { ScanCamera, cameraDisponible } from '../design/scan-camera';
@@ -55,6 +57,13 @@ import { CaisseSessions } from '../caisse/caisse.service';
 function arrondi(montant: number): number {
   return Math.round(montant * 100) / 100;
 }
+
+/** Pourquoi le QR s'est ferme sans paiement. */
+const MOTIFS_XEN: Partial<Record<StatutPaiementXen, string>> = {
+  ANNULE: 'Le QR est annulé : le client n’a rien payé.',
+  EXPIRE: 'Le QR a expiré : le client n’a rien payé.',
+  REFUSE: 'Le client a refusé le paiement.',
+};
 
 /** Ce qu'on tend au comptoir : les coupures qui evitent de compter la monnaie a l'unite. */
 const COUPURES = [500, 1000, 2000, 5000, 10000];
@@ -155,6 +164,7 @@ interface Instantane {
     Ticket,
     ScanCamera,
     RouterLink,
+    PaiementQr,
   ],
   templateUrl: './vente-au-comptoir.html',
   styleUrl: './vente-au-comptoir.css',
@@ -338,7 +348,24 @@ export class VenteAuComptoir {
   protected readonly mode = signal<ModeReglement>('ESPECES');
   /** Ce que le client tend. Nul veut dire « le compte exact ». */
   protected readonly recu = signal<number | null>(null);
-  protected readonly modes = MODES_DE_REGLEMENT;
+  private readonly xen = inject(Xen);
+  /** Xen juste apres les especes quand le commerce l'a active — et en ligne : hors reseau, personne ne scanne rien. */
+  protected readonly modes = computed(() =>
+    this.xen.actif() && this.enLigne() ? [MODES_DE_REGLEMENT[0], XEN, ...MODES_DE_REGLEMENT.slice(1)] : MODES_DE_REGLEMENT,
+  );
+  protected readonly modesSansXen = MODES_DE_REGLEMENT;
+
+  /**
+   * Une vente deja facturee, que le client regle avec Xen. `qr` : il scanne. Sans `qr` : il n'a pas
+   * paye, et le caissier choisit la suite — la vente, elle, existe.
+   */
+  protected readonly attenteXen = signal<{
+    facture: FactureDto;
+    vente: VenteDto;
+    bon?: { code: string; montant: number };
+    qr: PaiementXen | null;
+    message: string | null;
+  } | null>(null);
 
   /**
    * Le bon d'achat que tend le client, une fois lu. Il vient en deduction du total avant tout
@@ -442,6 +469,7 @@ export class VenteAuComptoir {
   private readonly caisses = inject(CaisseSessions);
 
   constructor() {
+    this.xen.chargerEtat();
     this.caisses
       .reglages()
       .pipe(takeUntilDestroyed())
@@ -921,6 +949,16 @@ export class VenteAuComptoir {
     const mode = this.mode();
     const deduction = this.deductionDuBon();
     const horsLigne = () => {
+      if (mode === 'XEN') {
+        // Personne n'a paye : la vente part sans encaissement, et la facture reste due.
+        this.garderHorsLigne(vente, instantane, 0, 'ESPECES');
+        this.snack.open(
+          'Réseau coupé avant le paiement Xen : le client n’a pas payé. Encaissez la facture au retour du réseau.',
+          'Fermer',
+          { duration: 12000 },
+        );
+        return;
+      }
       this.garderHorsLigne(vente, instantane, tendu, mode);
       if (bon) {
         this.snack.open(
@@ -934,6 +972,11 @@ export class VenteAuComptoir {
     // Le serveur ne repondait deja plus : inutile de lui laisser vingt secondes pour le redire,
     // pendant que le client attend.
     if (!this.reseau.joignable()) {
+      if (mode === 'XEN') {
+        this.envoiEnCours.set(false);
+        this.erreur.set('Le réseau est coupé : Xen ne peut pas encaisser. Choisissez un autre moyen.');
+        return;
+      }
       if (bon) {
         // Un bon ne se verifie qu'en ligne : sans reseau, rien ne dit qu'il n'a pas deja servi.
         this.envoiEnCours.set(false);
@@ -1135,6 +1178,11 @@ export class VenteAuComptoir {
       return;
     }
 
+    if (mode === 'XEN') {
+      this.demanderXen(facture, vente, bon);
+      return;
+    }
+
     this.service.regler(facture.id!, { montant: encaisse, mode }).subscribe({
       next: () => {
         // Ce qui reste du se deduit sans rien redemander au serveur : il vient d'accepter ce
@@ -1182,6 +1230,83 @@ export class VenteAuComptoir {
         );
       },
     });
+  }
+
+  /** Demande a Xen le QR de ce qui reste du : le serveur le calcule sur la facture. */
+  private demanderXen(facture: FactureDto, vente: VenteDto, bon?: { code: string; montant: number }): void {
+    this.envoiEnCours.set(true);
+    this.xen.demander(facture.id!).subscribe({
+      next: (qr) => {
+        this.envoiEnCours.set(false);
+        this.attenteXen.set({ facture, vente, bon, qr, message: null });
+      },
+      error: (echec: unknown) => {
+        this.envoiEnCours.set(false);
+        this.attenteXen.set({
+          facture,
+          vente,
+          bon,
+          qr: null,
+          message: messageDErreur(echec, 'Xen n’a pas répondu.'),
+        });
+      },
+    });
+  }
+
+  protected reessayerXen(): void {
+    const attente = this.attenteXen();
+    if (attente && !this.envoiEnCours()) {
+      this.demanderXen(attente.facture, attente.vente, attente.bon);
+    }
+  }
+
+  /** Le QR a fini sa vie : paye, le ticket sort ; sinon le caissier choisit la suite. */
+  protected finirXen(paiement: PaiementXen): void {
+    const attente = this.attenteXen();
+    if (!attente) {
+      return;
+    }
+    if (paiement.statut !== 'PAYE') {
+      this.attenteXen.set({ ...attente, qr: null, message: MOTIFS_XEN[paiement.statut] ?? null });
+      return;
+    }
+    this.attenteXen.set(null);
+    const total = attente.facture.totalTtc ?? 0;
+    this.presenterLeTicket(
+      { ...attente.facture, montantRegle: total, resteAPayer: 0 },
+      { mode: 'XEN', recu: arrondi(total - (attente.bon?.montant ?? 0)), monnaie: 0, bon: attente.bon },
+      'Payé avec Xen.',
+    );
+  }
+
+  /** Le client paie finalement autrement, au compte exact. */
+  protected payerAutrement(mode: ModeReglement): void {
+    const attente = this.attenteXen();
+    if (!attente || this.envoiEnCours()) {
+      return;
+    }
+    this.attenteXen.set(null);
+    this.envoiEnCours.set(true);
+    this.encaisserLaFacture(attente.facture, null, mode, attente.vente, attente.bon);
+  }
+
+  /** Le client ne paie pas maintenant : le ticket dit ce qu'il doit, la facture attend. */
+  protected laisserDu(): void {
+    const attente = this.attenteXen();
+    if (!attente) {
+      return;
+    }
+    const parBon = attente.bon?.montant ?? 0;
+    this.attenteXen.set(null);
+    this.presenterLeTicket(
+      {
+        ...attente.facture,
+        montantRegle: parBon,
+        resteAPayer: arrondi((attente.facture.totalTtc ?? 0) - parBon),
+      },
+      { mode: 'ESPECES', recu: 0, monnaie: 0, bon: attente.bon },
+      'Vente enregistrée — la facture reste due.',
+    );
   }
 
   /** Pose le ticket a l'ecran, vide le panier, et rend le comptoir pret pour le client suivant. */

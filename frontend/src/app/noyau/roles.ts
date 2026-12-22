@@ -275,6 +275,14 @@ export const MENU: EntreeDeMenu[] = [
     roles: ['ROLE_ADMIN'],
   },
   {
+    chemin: '/compte-xen',
+    groupe: 'reglages',
+    libelle: 'Compte Xen',
+    icone: 'qr_code_2',
+    // Encaisser par QR, le solde et ses mouvements : le gerant ; l'editeur y a le sien.
+    roles: ['ROLE_ADMIN', 'ROLE_SUPER_ADMIN'],
+  },
+  {
     chemin: '/comptes',
     groupe: 'reglages',
     libelle: 'Équipe',

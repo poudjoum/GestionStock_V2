@@ -137,6 +137,8 @@ public class Entreprise extends AbstractEntity{
      * Le gerant a ferme l'assistant de demarrage. Il ne s'ouvre plus de lui-meme sur l'accueil,
      * mais reste joignable depuis les reglages.
      */
+    @Column(name="xen_numero_gerant", length = 20)
+    private String xenNumeroGerant;
     @Column(name="demarrage_masque", nullable = false)
     private boolean demarrageMasque;
     @OneToMany(mappedBy="entreprise")

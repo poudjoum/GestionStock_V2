@@ -327,7 +327,12 @@ public class SecurityConfiguration {
 
                         // Encaisser se fait au comptoir : le caissier doit pouvoir enregistrer un
                         // reglement, la ou la regle des factures juste apres l'en exclurait.
-                        .requestMatchers(HttpMethod.POST, API + "/factures/*/reglements")
+                        // Le QR Xen s'affiche et se retire par qui encaisse. Le compte Xen, son solde et
+                        // l'abonnement sont l'affaire du gerant seul.
+                        .requestMatchers(API + "/xen/compte", API + "/xen/abonnement").hasRole(ADMIN)
+                        .requestMatchers(HttpMethod.GET, API + "/xen/etat").access(personnel)
+                        .requestMatchers(API + "/xen/paiements/*").hasAnyRole(ADMIN, MANAGER, CAISSIER, COMPTABLE)
+                        .requestMatchers(HttpMethod.POST, API + "/factures/*/reglements", API + "/factures/*/xen")
                             .hasAnyRole(ADMIN, MANAGER, CAISSIER, COMPTABLE)
                         // Reprendre un encaissement, en revanche, touche a une recette deja
                         // constatee : cela ne s'improvise pas au comptoir.

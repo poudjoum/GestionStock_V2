@@ -127,6 +127,18 @@ app:
     # Dix secondes, et non la minute des courriels : une alerte de rupture est faite pour arriver
     # pendant que le client est encore au comptoir.
     intervalleMs: ${PUSH_INTERVALLE_MS:10000}
+  # Xen, le portefeuille commun des applications : QR au comptoir, abonnement.
+  #
+  # L'adresse ou le secret vides, rien n'est propose. Le compte technique est `app-stock`, dans le
+  # Keycloak de Xen. L'adresse est la publique : c'est elle que porte le QR.
+  xen:
+    adresse: ${XEN_ADRESSE:}
+    # Ailleurs que derriere la meme adresse, en developpement seulement.
+    adresseDuJeton: ${XEN_ADRESSE_JETON:}
+    client: ${XEN_CLIENT:app-stock}
+    secret: ${XEN_SECRET:}
+    # Entre deux reprises des paiements que la caisse n'a pas vu finir.
+    repriseMs: ${XEN_REPRISE_MS:30000}
 
 #
 # L'amorcage du super-administrateur.

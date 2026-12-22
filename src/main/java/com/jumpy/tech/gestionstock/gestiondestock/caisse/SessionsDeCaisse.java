@@ -767,7 +767,7 @@ public class SessionsDeCaisse {
     }
 
     private static String libelle(ModeReglement mode) {
-        return mode == ModeReglement.CHEQUE ? "chèques" : mode == ModeReglement.ESPECES ? "espèces"
+        return mode == ModeReglement.CHEQUE ? "chèques" : mode == ModeReglement.ESPECES ? "espèces" : mode == ModeReglement.XEN ? "Xen"
                 : mode.name().toLowerCase(Locale.ROOT).replace('_', ' ');
     }
 

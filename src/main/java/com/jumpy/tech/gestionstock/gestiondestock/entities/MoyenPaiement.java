@@ -11,5 +11,8 @@ public enum MoyenPaiement {
 
     CARTE,
 
+    /** Paye par le gerant avec son portefeuille Xen : l'echeance est reportee sans l'editeur. */
+    XEN,
+
     AUTRE
 }

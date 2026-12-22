@@ -470,7 +470,7 @@
   Une couche par-dessus l'ecran plutot qu'un panneau de plus : a ce moment-la le caissier ne fait
   qu'une chose, prendre l'argent, et rien d'autre ne doit pouvoir etre clique.
 -->
-@if (encaissement()) {
+@if (encaissement() && !attenteXen()) {
   <div
     class="fixed inset-0 z-40 flex items-end justify-center sm:items-center"
     style="background: rgba(0, 0, 0, 0.5)"
@@ -585,7 +585,7 @@
           {{ bon() ? 'Le reste, payé en' : 'Moyen de paiement' }}
         </div>
         <div class="mb-4 flex flex-wrap gap-2">
-          @for (m of modes; track m.valeur) {
+          @for (m of modes(); track m.valeur) {
             <button
               type="button"
               class="flex cursor-pointer items-center gap-1.5 rounded-full border px-4 py-2 text-sm"
@@ -695,12 +695,58 @@
           [disabled]="envoiEnCours()"
           (click)="encaisser()"
         >
-          <mat-icon>print</mat-icon>
-          {{ envoiEnCours() ? 'Enregistrement…' : 'Valider et imprimer' }}
+          <mat-icon>{{ mode() === 'XEN' && aPayer() > 0 ? 'qr_code_2' : 'print' }}</mat-icon>
+          {{
+            envoiEnCours()
+              ? 'Enregistrement…'
+              : mode() === 'XEN' && aPayer() > 0
+                ? 'Valider et afficher le QR'
+                : 'Valider et imprimer'
+          }}
         </button>
       </div>
     </div>
   </div>
+}
+
+<!-- Le client paie avec Xen : le QR, puis, s'il n'a pas paye, ce qu'on fait de la facture. -->
+@if (attenteXen(); as attente) {
+  @if (attente.qr; as qr) {
+    <gs-paiement-qr [paiement]="qr" (fini)="finirXen($event)" />
+  } @else {
+    <div class="fixed inset-0 z-50 flex items-center justify-center p-4" style="background: rgba(0, 0, 0, 0.55)">
+      <div
+        class="w-full max-w-sm rounded-xl p-5"
+        style="background: var(--gs-surface); color: var(--gs-encre)"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="titre-autrement"
+      >
+        <h2 id="titre-autrement" class="m-0 text-lg font-semibold">Encaisser autrement</h2>
+        @if (attente.message; as message) {
+          <p class="mt-1 text-sm" role="alert">{{ message }}</p>
+        }
+        <p class="nombre my-3 text-3xl font-bold">
+          {{ (attente.facture.totalTtc ?? 0) - (attente.bon?.montant ?? 0) | number: '1.0-0' }} F
+        </p>
+        <div class="grid grid-cols-2 gap-2">
+          @for (m of modesSansXen; track m.valeur) {
+            <button mat-stroked-button type="button" class="!h-12" [disabled]="envoiEnCours()" (click)="payerAutrement(m.valeur)">
+              <mat-icon>{{ m.icone }}</mat-icon>
+              {{ m.libelle }}
+            </button>
+          }
+          <button mat-stroked-button type="button" class="!h-12" [disabled]="envoiEnCours()" (click)="reessayerXen()">
+            <mat-icon>qr_code_2</mat-icon>
+            Xen
+          </button>
+        </div>
+        <button mat-button type="button" class="mt-3 w-full" [disabled]="envoiEnCours()" (click)="laisserDu()">
+          Le client paiera plus tard
+        </button>
+      </div>
+    </div>
+  }
 }
 
 <!--

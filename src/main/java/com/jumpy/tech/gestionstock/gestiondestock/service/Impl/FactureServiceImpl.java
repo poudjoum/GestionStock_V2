@@ -26,6 +26,9 @@ import com.jumpy.tech.gestionstock.gestiondestock.repository.ReglementRepository
 import com.jumpy.tech.gestionstock.gestiondestock.repository.VenteRepository;
 import com.jumpy.tech.gestionstock.gestiondestock.service.FactureService;
 import com.jumpy.tech.gestionstock.gestiondestock.service.NotificationService;
+import com.jumpy.tech.gestionstock.gestiondestock.repository.PaiementXenRepository;
+import com.jumpy.tech.gestionstock.gestiondestock.xen.PaiementsXen;
+import com.jumpy.tech.gestionstock.gestiondestock.xen.StatutPaiementXen;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -65,6 +68,8 @@ public class FactureServiceImpl implements FactureService {
     private final NotificationService notifications;
     private final PaiementParBon paiementParBon;
     private final SessionsDeCaisse sessionsDeCaisse;
+    private final PaiementsXen paiementsXen;
+    private final PaiementXenRepository paiementXenRepository;
 
     public FactureServiceImpl(FactureRepository factureRepository,
                               LigneFactureRepository ligneFactureRepository,
@@ -75,7 +80,11 @@ public class FactureServiceImpl implements FactureService {
                               Cloisonnement cloisonnement,
                               NotificationService notifications,
                               PaiementParBon paiementParBon,
-                              SessionsDeCaisse sessionsDeCaisse) {
+                              SessionsDeCaisse sessionsDeCaisse,
+                              PaiementsXen paiementsXen,
+                              PaiementXenRepository paiementXenRepository) {
+        this.paiementsXen = paiementsXen;
+        this.paiementXenRepository = paiementXenRepository;
         this.sessionsDeCaisse = sessionsDeCaisse;
         this.notifications = notifications;
         this.paiementParBon = paiementParBon;
@@ -86,6 +95,15 @@ public class FactureServiceImpl implements FactureService {
         this.ligneFactureRepository = ligneFactureRepository;
         this.venteRepository = venteRepository;
         this.ligneVenteRepository = ligneVenteRepository;
+    }
+
+    /** Tant qu'un QR est affiche, le client peut payer : encaisser autrement ferait payer deux fois. */
+    private void exigerSansQrXen(Long idFacture) {
+        if (paiementXenRepository.existsByIdFactureAndStatut(idFacture, StatutPaiementXen.EN_ATTENTE)) {
+            throw new InvalidEntityException("Un QR Xen attend encore le client pour cette facture",
+                    ErrorCodes.PAIEMENT_XEN_NOT_VALID,
+                    List.of("Annulez le QR avant de choisir un autre moyen de paiement"));
+        }
     }
 
     @Override
@@ -398,6 +416,7 @@ public class FactureServiceImpl implements FactureService {
                     List.of("Encaissé sur " + facture.getNumero() + " : "
                             + reglementRepository.totalReglePour(id)));
         }
+        exigerSansQrXen(id);
         facture.setAnnulee(true);
         return FactureDto.avecLignes(factureRepository.save(facture),
                 ligneFactureRepository.findAllByFactureId(id))
@@ -424,6 +443,14 @@ public class FactureServiceImpl implements FactureService {
             throw new InvalidEntityException("Un règlement dit par quel moyen il a été reçu",
                     ErrorCodes.VENTE_NOT_VALID);
         }
+
+        // Xen seul dit que l'argent est arrive : le declarer a la main serait le croire sur parole.
+        if (demande.getMode() == ModeReglement.XEN) {
+            throw new InvalidEntityException("Un paiement Xen s'enregistre tout seul, quand le client a payé",
+                    ErrorCodes.PAIEMENT_XEN_NOT_VALID,
+                    List.of("Affichez le QR et faites-le scanner avec l'application Xen"));
+        }
+        exigerSansQrXen(idFacture);
 
         BigDecimal dejaRegle = reglementRepository.totalReglePour(idFacture);
         BigDecimal reste = facture.getTotalTtc().subtract(dejaRegle);
@@ -495,8 +522,10 @@ public class FactureServiceImpl implements FactureService {
             // Un bon ne se verifie qu'en ligne : la caisse ne le propose pas sans reseau. S'il en
             // arrive un quand meme, la vente passe sans son reglement — refuser l'envoi le
             // bloquerait pour toujours dans la file du poste — et la facture reste a encaisser.
-            if (encaissement.getMode() == ModeReglement.BON_ACHAT) {
-                log.warn("Vente synchronisee {} : reglement par bon ignore, a encaisser en caisse", idVente);
+            // Il en va de meme de Xen, qui n'existe qu'en ligne.
+            if (encaissement.getMode() == ModeReglement.BON_ACHAT || encaissement.getMode() == ModeReglement.XEN) {
+                log.warn("Vente synchronisee {} : reglement {} ignore, a encaisser en caisse", idVente,
+                        encaissement.getMode());
                 return findByVente(idVente);
             }
             Reglement reglement = new Reglement();
@@ -557,6 +586,11 @@ public class FactureServiceImpl implements FactureService {
         // que le magasin a garde sans rien en deduire.
         if (reglement.getMode() == ModeReglement.BON_ACHAT) {
             paiementParBon.rendre(reglement.getReference());
+        }
+        // De meme pour Xen : l'argent retourne au client avant que le reglement ne disparaisse. Si
+        // Xen refuse, rien n'est repris.
+        if (reglement.getMode() == ModeReglement.XEN) {
+            paiementsXen.rembourser(reglement);
         }
         reglementRepository.delete(reglement);
     }

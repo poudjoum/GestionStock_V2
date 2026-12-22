@@ -7,7 +7,7 @@ const API = `${environnement.api}/gestiondestock/v1`;
 
 export type StatutAbonnement = 'EN_ATTENTE' | 'ESSAI' | 'ACTIF' | 'EN_RETARD' | 'ECHU' | 'SUSPENDU';
 export type FormuleAbonnement = 'MENSUELLE' | 'ANNUELLE';
-export type MoyenPaiement = 'MOBILE_MONEY' | 'VIREMENT' | 'ESPECES' | 'CARTE' | 'AUTRE';
+export type MoyenPaiement = 'MOBILE_MONEY' | 'VIREMENT' | 'ESPECES' | 'CARTE' | 'XEN' | 'AUTRE';
 
 export interface Paiement {
   id: number;
@@ -94,6 +94,7 @@ export const LIBELLE_MOYEN: Record<MoyenPaiement, string> = {
   VIREMENT: 'Virement',
   ESPECES: 'Espèces',
   CARTE: 'Carte',
+  XEN: 'Xen',
   AUTRE: 'Autre',
 };
 
