@@ -33,6 +33,7 @@ const GROUPES: { titre: string; description?: string; champs: [string, string, U
     champs: [
       ['seuilImposition', 'Seuil d’imposition mensuel', 'F'],
       ['fraisProfessionnels', 'Frais professionnels', '%'],
+      ['plafondFraisProfessionnels', 'Frais professionnels, plafond annuel', 'F'],
       ['deductionAnnuelle', 'Abattement annuel', 'F'],
       ['cac', 'Centimes additionnels', '%'],
       ['cfcSalarie', 'Crédit foncier, salarié', '%'],
@@ -62,6 +63,10 @@ const GROUPES: { titre: string; description?: string; champs: [string, string, U
       ['avantageElectricite', 'Électricité', '%'],
       ['avantageEau', 'Eau', '%'],
       ['avantageNourriture', 'Nourriture', '%'],
+      ['avantageTelephone', 'Téléphone', '%'],
+      ['avantageCarburant', 'Carburant', '%'],
+      ['avantageGardiennage', 'Gardiennage', '%'],
+      ['avantageInternet', 'Internet', '%'],
       ['avantageDomestique', 'Par domestique', '%'],
       ['avantageVehicule', 'Par véhicule', '%'],
     ],

@@ -29,7 +29,7 @@ import { Employe, LIBELLE_CONTRAT, LIBELLE_SORTIE, Personnel, jourLisible } from
   ],
   template: `
     <div class="page">
-      <gs-en-tete-page titre="Employés" sousTitre="Les dossiers du personnel : identité, contrat, congés. Distinct des comptes qui ouvrent l’application.">
+      <gs-en-tete-page titre="Employés" sousTitre="Les dossiers du personnel : identité, contrat, congés. Ce ne sont pas les comptes pour se connecter.">
         @if (peutEcrire()) {
           <a mat-flat-button routerLink="/personnel/nouveau"><mat-icon>person_add</mat-icon> Nouvel employé</a>
         }
@@ -49,12 +49,12 @@ import { Employe, LIBELLE_CONTRAT, LIBELLE_SORTIE, Personnel, jourLisible } from
       } @else if (chargement()) {
         <div class="grid gap-2">@for (i of [1, 2, 3]; track i) { <div class="squelette h-20"></div> }</div>
       } @else if (visibles().length) {
-        <ul class="m-0 grid list-none gap-2 p-0 md:grid-cols-2">
+        <ul class="m-0 grid list-none grid-cols-1 gap-2 p-0 md:grid-cols-2">
           @for (e of visibles(); track e.id) {
             <li>
-              <a class="carte carte-cliquable flex items-start gap-3 p-4 no-underline"
+              <a class="carte carte-cliquable flex flex-col items-start gap-2 p-4 sm:flex-row sm:gap-3 no-underline"
                  style="color: var(--mat-sys-on-surface)" [routerLink]="['/personnel', e.id]">
-                <span class="min-w-0 flex-1">
+                <span class="w-full min-w-0 sm:flex-1">
                   <span class="block truncate font-medium">{{ e.nom }} {{ e.prenoms }}</span>
                   <span class="block truncate text-sm" style="color: var(--gs-encre-2)">
                     {{ e.contrat?.poste ?? 'Sans contrat' }}@if (e.contrat) { · {{ contrats[e.contrat.type] }} }@if (e.nomSite) { · {{ e.nomSite }} }
@@ -66,7 +66,7 @@ import { Employe, LIBELLE_CONTRAT, LIBELLE_SORTIE, Personnel, jourLisible } from
                   </span>
                 </span>
                 @if (e.alertes.length) {
-                  <span class="grid justify-items-end gap-1">
+                  <span class="grid gap-1 sm:justify-items-end">
                     @for (a of e.alertes; track a) { <gs-statut ton="alerte" icone="schedule">{{ a }}</gs-statut> }
                   </span>
                 }

@@ -282,7 +282,8 @@ public class Personnel {
                     e.getAdresse(), e.getSituation(), e.getContactUrgence(), e.getIdSite(),
                     e.getIdSite() == null ? null : nomsDesSites.get(e.getIdSite()), List.copyOf(e.getEnfants()),
                     e.getEmbauche(), e.anciennete(e.getSortie() == null ? aujourdhui : e.getSortie()), e.getSortie(),
-                    e.getMotifSortie(), e.getCongesReprise(), e.getCongesRepriseLe(),
+                    e.getMotifSortie(), e.getCongesReprise(), e.getCongesRepriseLe(), e.getCarteInvaliditeAu(),
+                    e.getPremierEmploiLe(),
                     actuel == null ? null : ContratDto.de(actuel), siens.stream().map(ContratDto::de).toList(),
                     solde, alertes(e, siens, aujourdhui));
         }).toList();
@@ -312,6 +313,10 @@ public class Personnel {
         if (!StringUtils.hasText(e.getNumeroCnps()) && (dernier == null || dernier.getType() != TypeContrat.STAGE)) {
             alertes.add("Numéro CNPS manquant");
         }
+        LocalDate carte = e.getCarteInvaliditeAu();
+        if (carte != null && !carte.isAfter(aujourdhui.plusDays(JOURS_D_ALERTE))) {
+            alertes.add((carte.isBefore(aujourdhui) ? "Carte d'invalidité expirée depuis le " : "Carte d'invalidité valable jusqu'au ") + jour(carte));
+        }
         return alertes;
     }
 
@@ -338,6 +343,16 @@ public class Personnel {
             erreurs.add("La reprise des congés doit se situer entre l'embauche et aujourd'hui");
         } else if (d.congesReprise() != null && d.congesReprise().abs().compareTo(BigDecimal.valueOf(999)) > 0) {
             erreurs.add("Le solde de congés repris n'est pas vraisemblable");
+        }
+        if (d.premierEmploiLe() != null) {
+            if (d.dateNaissance() == null) {
+                erreurs.add("Pour le premier emploi, indiquez la date de naissance : l'employé doit avoir moins de 35 ans");
+            } else if (!d.premierEmploiLe().isBefore(d.dateNaissance().plusYears(35))) {
+                erreurs.add("Le premier emploi ne concerne que les personnes de moins de 35 ans le jour de la signature");
+            }
+            if (d.embauche() != null && d.premierEmploiLe().isAfter(d.embauche())) {
+                erreurs.add("Le contrat du premier emploi se signe au plus tard le jour de l'embauche");
+            }
         }
         if (d.idSite() != null && sites.findById(d.idSite())
                 .filter(s -> Objects.equals(s.getIdEntreprise(), entreprise.getId())).isEmpty()) {
@@ -375,6 +390,8 @@ public class Personnel {
         e.setEmbauche(d.embauche());
         e.setCongesReprise(d.congesReprise());
         e.setCongesRepriseLe(d.congesRepriseLe());
+        e.setCarteInvaliditeAu(d.carteInvaliditeAu());
+        e.setPremierEmploiLe(d.premierEmploiLe());
         e.getEnfants().clear();
         e.getEnfants().addAll(enfants);
     }

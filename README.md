@@ -737,6 +737,9 @@ personne ne peut alors l'autoriser.
 
 ## Personnel et paie
 
+Le mode d'emploi illustre, ecrit pour les commercants : [docs/guide-personnel-et-paie.md](docs/guide-personnel-et-paie.md).
+Ici, la note technique.
+
 Une **option**, fermee par defaut : l'editeur l'ouvre commerce par commerce (icone « badge » sur
 l'ecran Commerces). Fermee, le menu n'en montre rien et l'API repond `403 RH_PAIE_FERMEE` ; les
 dossiers et les bulletins deja la sont gardes.
@@ -763,8 +766,19 @@ dossiers et les bulletins deja la sont gardes.
 Ils vivent dans `Bareme.java` pour le bareme livre, et dans la table des baremes quand l'editeur en
 enregistre un autre (`/bareme-paie`), avec sa date d'effet. Rien n'est a redeployer quand une loi de
 finances change un taux. CNPS, heures supplementaires et part saisissable viennent des decrets ;
-IRPP, CFC, FNE, redevance audiovisuelle et taxe de developpement local viennent de sources
-secondaires concordantes : **a faire confirmer par un comptable avant la premiere paie reelle**.
+IRPP, avantages en nature, taxe de developpement local, credit foncier, FNE et redevance
+audiovisuelle, du Code general des impots, edition 2026 — les articles sont cites dans `Bareme.java`.
+
+### Les dispenses
+
+Deux dates du dossier les declenchent, lues au dernier jour du mois paye. La CNPS reste toujours due.
+
+- **Carte d'invalidite** (article 124 quater) : ni IRPP, ni taxe de developpement local, ni credit
+  foncier, ni FNE, tant que la carte est valable. Le dossier previent avant qu'elle n'expire.
+- **Premier emploi** (article 105) : le commerce ne doit ni sa part du credit foncier ni le FNE, pendant
+  trois ans. L'application verifie l'age ; le diplome et le regime fiscal du commerce, non.
+
+La liste des beneficiaires se transmet a l'administration fiscale : elle n'est pas produite ici.
 
 ### Ce que la paie ne fait pas
 
@@ -772,6 +786,7 @@ secondaires concordantes : **a faire confirmer par un comptable avant la premier
 - Pendant un conge annuel, le salaire est maintenu ; l'allocation legale (1/16 de la remuneration de
   la periode de reference) n'est pas calculee a part.
 - Ni indemnite de licenciement, ni solde de tout compte.
+- L'impot sur un revenu exceptionnel (article 65 bis) n'est pas calcule a part.
 
 ## Tests
 

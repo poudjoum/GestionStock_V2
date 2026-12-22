@@ -15,6 +15,7 @@ public final class CalculPaie {
 
     private static final BigDecimal ZERO = BigDecimal.ZERO;
     private static final BigDecimal CENT = BigDecimal.valueOf(100);
+    private static final BigDecimal MILLE = BigDecimal.valueOf(1000);
 
     private CalculPaie() {
     }
@@ -23,12 +24,28 @@ public final class CalculPaie {
     }
 
     public record Avantages(boolean logement, boolean electricite, boolean eau, boolean nourriture, int domestiques,
-                            int vehicules) {
-        public static final Avantages AUCUN = new Avantages(false, false, false, false, 0, 0);
+                            int vehicules, boolean telephone, boolean carburant, boolean gardiennage, boolean internet) {
+        public static final Avantages AUCUN = new Avantages(false, false, false, false, 0, 0, false, false, false, false);
     }
 
     public record HeuresSup(BigDecimal jour1, BigDecimal jour2, BigDecimal jour3, BigDecimal dimanche, BigDecimal nuit) {
         public static final HeuresSup AUCUNE = new HeuresSup(ZERO, ZERO, ZERO, ZERO, ZERO);
+    }
+
+    /**
+     * Les dispenses du Code general des impots. Aucune ne touche la CNPS.
+     * - HANDICAP, article 124 quater : ni IRPP, ni taxe de developpement local, ni credit foncier des deux
+     *   parts, ni FNE. La redevance audiovisuelle n'est pas citee par la circulaire : elle reste due.
+     * - PREMIER_EMPLOI, article 105 : le commerce seul est exempte, de sa part du credit foncier et du FNE.
+     */
+    public enum Dispense {
+        AUCUNE(null), HANDICAP("Dispense d'impôts : carte d'invalidité"), PREMIER_EMPLOI("Charges réduites : premier emploi");
+
+        private final String libelle;
+
+        Dispense(String libelle) {
+            this.libelle = libelle;
+        }
     }
 
     /** Ce qu'il reste a rendre sur une avance, et ce qu'on en reprend d'ordinaire chaque mois. */
@@ -38,7 +55,7 @@ public final class CalculPaie {
     public record Entree(BigDecimal salaireBase, BigDecimal heuresHebdo, int anciennete, boolean primeAnciennete,
                          List<Prime> primes, List<Prime> primesDuMois, BigDecimal transport, Avantages avantages,
                          BigDecimal joursOuvrables, BigDecimal joursPayes, HeuresSup heuresSup, RegimeCnps regime,
-                         GroupeRisque groupe, List<ARendre> avances) {
+                         GroupeRisque groupe, List<ARendre> avances, Dispense dispense) {
     }
 
     public record Ligne(String code, String libelle, BigDecimal base, BigDecimal taux, BigDecimal gain,
@@ -105,6 +122,10 @@ public final class CalculPaie {
                 .add(a.electricite() ? b.avantageElectricite() : ZERO)
                 .add(a.eau() ? b.avantageEau() : ZERO)
                 .add(a.nourriture() ? b.avantageNourriture() : ZERO)
+                .add(a.telephone() ? b.avantageTelephone() : ZERO)
+                .add(a.carburant() ? b.avantageCarburant() : ZERO)
+                .add(a.gardiennage() ? b.avantageGardiennage() : ZERO)
+                .add(a.internet() ? b.avantageInternet() : ZERO)
                 .add(b.avantageDomestique().multiply(BigDecimal.valueOf(a.domestiques())))
                 .add(b.avantageVehicule().multiply(BigDecimal.valueOf(a.vehicules())));
         BigDecimal nature = pourcent(imposable, tauxAvantages);
@@ -123,17 +144,26 @@ public final class CalculPaie {
         cotisation(lignes, "RISQUE", "CNPS – accidents du travail", taxable, null, null,
                 b.tauxRisque(e.groupe()), pourcent(taxable, b.tauxRisque(e.groupe())));
 
-        boolean imposableCeMois = taxable.compareTo(b.seuilImposition()) >= 0;
-        BigDecimal irpp = b.irppMensuel(taxable, pension);
+        boolean handicap = e.dispense() == Dispense.HANDICAP;
+        boolean imposableCeMois = !handicap && taxable.compareTo(b.seuilImposition()) >= 0;
+        BigDecimal irpp = handicap ? ZERO : b.irppMensuel(taxable, pension);
         cotisation(lignes, "IRPP", "IRPP", taxable, null, irpp, null, null);
         cotisation(lignes, "CAC", "Centimes additionnels communaux", irpp, b.cac(), pourcent(irpp, b.cac()), null, null);
-        cotisation(lignes, "CFC", "Crédit foncier", taxable, imposableCeMois ? b.cfcSalarie() : null,
-                imposableCeMois ? pourcent(taxable, b.cfcSalarie()) : null, b.cfcEmployeur(), pourcent(taxable, b.cfcEmployeur()));
-        cotisation(lignes, "FNE", "Fonds national de l'emploi", taxable, null, null, b.fne(), pourcent(taxable, b.fne()));
+        // Loi 90/050 : la base s'arrete au millier inferieur, et l'enseignement prive ne doit pas la part patronale.
+        BigDecimal milliers = taxable.divideToIntegralValue(MILLE).multiply(MILLE);
+        boolean patronale = e.dispense() == Dispense.AUCUNE && e.regime() != RegimeCnps.ENSEIGNEMENT;
+        cotisation(lignes, "CFC", "Crédit foncier", milliers, imposableCeMois ? b.cfcSalarie() : null,
+                imposableCeMois ? pourcent(milliers, b.cfcSalarie()) : null,
+                patronale ? b.cfcEmployeur() : null, patronale ? pourcent(milliers, b.cfcEmployeur()) : null);
+        cotisation(lignes, "FNE", "Fonds national de l'emploi", milliers, null, null,
+                patronale ? b.fne() : null, patronale ? pourcent(milliers, b.fne()) : null);
         cotisation(lignes, "RAV", "Redevance audiovisuelle", taxable, null, Bareme.montant(b.redevance(), taxable), null, null);
-        BigDecimal local = base.signum() == 0 ? ZERO
+        BigDecimal local = handicap || base.signum() == 0 ? ZERO
                 : Bareme.montant(b.developpementLocal(), e.salaireBase()).divide(BigDecimal.valueOf(12), 0, RoundingMode.HALF_UP);
         cotisation(lignes, "TDL", "Taxe de développement local", e.salaireBase(), null, local, null, null);
+        if (e.dispense() != Dispense.AUCUNE) {
+            lignes.add(new Ligne("DISPENSE", e.dispense().libelle, null, null, null, null, null, null));
+        }
 
         BigDecimal retenues = somme(lignes, Ligne::retenue);
         BigDecimal charges = somme(lignes, Ligne::chargePatronale);

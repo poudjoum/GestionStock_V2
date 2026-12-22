@@ -61,6 +61,10 @@ create table employe (
     -- jour-la. Sans reprise, tout se compte depuis l'embauche.
     conges_reprise       numeric(6, 2),
     conges_reprise_le    date,
+    -- Les dispenses du Code general des impots. La carte d'invalidite (article 124 quater) vaut jusqu'a
+    -- sa date ; le premier emploi d'un jeune diplome (article 105), trois ans depuis la signature.
+    carte_invalidite_au  date,
+    premier_emploi_le    date,
     creation_date        timestamp(6) with time zone not null,
     last_modified_date   timestamp(6) with time zone,
     constraint ux_employe_matricule unique (id_entreprise, matricule),
@@ -132,6 +136,10 @@ create table remuneration (
     nourriture           boolean not null,
     domestiques          integer not null,
     vehicules            integer not null,
+    telephone            boolean not null,
+    carburant            boolean not null,
+    gardiennage          boolean not null,
+    internet             boolean not null,
     creation_date        timestamp(6) with time zone not null,
     last_modified_date   timestamp(6) with time zone,
     constraint ux_remuneration unique (id_employe, effet_le),

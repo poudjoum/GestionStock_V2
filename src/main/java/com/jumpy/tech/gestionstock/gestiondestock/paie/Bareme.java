@@ -15,13 +15,16 @@ import java.util.List;
  * Sources du bareme par defaut, relevees le 22/12/2026 :
  * - CNPS : decret 2016/072 du 15 fevrier 2016 (texte lu).
  * - Heures supplementaires : decret 95/677/PM, article 12. Part saisissable : decret 94/197/PM, article 2.
- * - IRPP, CAC, credit foncier, FNE, redevance audiovisuelle, taxe de developpement local, avantages en
- *   nature : sources secondaires concordantes, le Code general des impots n'ayant pas pu etre lu.
+ * - Impots : Code general des impots, edition officielle 2026 (texte lu). IRPP, articles 29, 34, 69, 71
+ *   et 81 ; avantages en nature, article 33 ; taxe de developpement local, article C 86 ; credit
+ *   foncier et FNE, loi 90/050, article 6 ; redevance audiovisuelle, ordonnance 89/004, article 3.
  */
 public record Bareme(
         /** Sous ce brut taxable mensuel : ni IRPP, ni CAC, ni credit foncier du salarie. */
         BigDecimal seuilImposition,
         BigDecimal fraisProfessionnels,
+        /** Par an : au-dela, les frais professionnels ne montent plus. */
+        BigDecimal plafondFraisProfessionnels,
         BigDecimal deductionAnnuelle,
         /** Par an ; la valeur est un taux, applique a la part du revenu dans la tranche. */
         List<Palier> irpp,
@@ -48,6 +51,10 @@ public record Bareme(
         BigDecimal avantageDomestique,
         BigDecimal avantageVehicule,
         BigDecimal avantageNourriture,
+        BigDecimal avantageTelephone,
+        BigDecimal avantageCarburant,
+        BigDecimal avantageGardiennage,
+        BigDecimal avantageInternet,
         BigDecimal hsJour1,
         BigDecimal hsJour2,
         BigDecimal hsJour3,
@@ -67,7 +74,7 @@ public record Bareme(
     private static final BigDecimal CENT = BigDecimal.valueOf(100);
 
     public static Bareme parDefaut() {
-        return new Bareme(n("62000"), n("30"), n("500000"),
+        return new Bareme(n("62000"), n("30"), n("4800000"), n("500000"),
                 grille("2000000:10", "3000000:15", "5000000:25", ":35"),
                 n("10"), n("1"), n("1.5"), n("1"),
                 n("4.2"), n("4.2"), n("750000"), n("7"), n("5.65"), n("3.7"), n("1.75"), n("2.5"), n("5"),
@@ -75,7 +82,7 @@ public record Bareme(
                         "600000:7150", "700000:8450", "800000:9750", "900000:11050", "1000000:12350", ":13000"),
                 grille("61999:0", "75000:3000", "100000:6000", "125000:9000", "150000:12000", "200000:15000",
                         "250000:18000", "300000:24000", "500000:27000", ":30000"),
-                n("15"), n("4"), n("2"), n("5"), n("10"), n("10"),
+                n("15"), n("4"), n("2"), n("5"), n("10"), n("10"), n("5"), n("10"), n("5"), n("5"),
                 n("20"), n("30"), n("40"), n("40"), n("50"),
                 2, n("4"), n("2"),
                 grille("18750:10", "37500:20", "75000:25", "112500:33.3333", "142500:50", ":100"),
@@ -113,7 +120,9 @@ public record Bareme(
             return BigDecimal.ZERO;
         }
         BigDecimal douze = BigDecimal.valueOf(12);
-        BigDecimal revenu = brutTaxable.multiply(douze).multiply(CENT.subtract(fraisProfessionnels)).divide(CENT, 6, RoundingMode.HALF_UP)
+        BigDecimal annuel = brutTaxable.multiply(douze);
+        BigDecimal frais = annuel.multiply(fraisProfessionnels).divide(CENT, 6, RoundingMode.HALF_UP).min(plafondFraisProfessionnels);
+        BigDecimal revenu = annuel.subtract(frais)
                 .subtract(pension.multiply(douze)).subtract(deductionAnnuelle);
         if (revenu.signum() <= 0) {
             return BigDecimal.ZERO;
@@ -151,13 +160,13 @@ public record Bareme(
         for (BigDecimal taux : new BigDecimal[]{fraisProfessionnels, cac, cfcSalarie, cfcEmployeur, fne, pensionSalarie,
                 pensionEmployeur, familleGeneral, familleAgricole, familleEnseignement, risqueA, risqueB, risqueC,
                 avantageLogement, avantageElectricite, avantageEau, avantageDomestique, avantageVehicule,
-                avantageNourriture, hsJour1, hsJour2, hsJour3, hsDimanche, hsNuit, anciennetePremierTaux, ancienneteParAnnee}) {
+                avantageNourriture, avantageTelephone, avantageCarburant, avantageGardiennage, avantageInternet, hsJour1, hsJour2, hsJour3, hsDimanche, hsNuit, anciennetePremierTaux, ancienneteParAnnee}) {
             if (taux == null || taux.signum() < 0 || taux.compareTo(CENT) > 0) {
                 erreurs.add("Un taux doit être compris entre 0 et 100");
                 break;
             }
         }
-        for (BigDecimal montant : new BigDecimal[]{seuilImposition, deductionAnnuelle, plafondCnps, smig}) {
+        for (BigDecimal montant : new BigDecimal[]{seuilImposition, plafondFraisProfessionnels, deductionAnnuelle, plafondCnps, smig}) {
             if (montant == null || montant.signum() < 0) {
                 erreurs.add("Un montant manque ou est négatif");
                 break;

@@ -46,6 +46,14 @@ public class Remuneration extends AbstractEntity {
     private int domestiques;
     @Column(name = "vehicules", nullable = false)
     private int vehicules;
+    @Column(name = "telephone", nullable = false)
+    private boolean telephone;
+    @Column(name = "carburant", nullable = false)
+    private boolean carburant;
+    @Column(name = "gardiennage", nullable = false)
+    private boolean gardiennage;
+    @Column(name = "internet", nullable = false)
+    private boolean internet;
 
     @ToString.Exclude
     @EqualsAndHashCode.Exclude

@@ -89,7 +89,8 @@ export class SalaireEmploye implements OnInit {
       ? { ...actuel, id: null, primes: actuel.primes.map((p) => ({ ...p })) }
       : {
           id: null, effetLe: '', salaireBase: null, transport: null, logement: false, electricite: false, eau: false,
-          nourriture: false, domestiques: 0, vehicules: 0, primes: [],
+          nourriture: false, domestiques: 0, vehicules: 0, telephone: false, carburant: false, gardiennage: false,
+          internet: false, primes: [],
         };
     this.moisEffet = iso(new Date()).slice(0, 7);
     this.erreur.set(null);

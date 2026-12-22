@@ -26,7 +26,8 @@ public final class RhDtos {
                              String lieuNaissance, String numeroCni, String numeroCnps, String niu, String telephone,
                              String email, String adresse, String situation, String contactUrgence, Long idSite,
                              List<LocalDate> enfants, LocalDate embauche, BigDecimal congesReprise,
-                             LocalDate congesRepriseLe, ContratDto contrat) {
+                             LocalDate congesRepriseLe, LocalDate carteInvaliditeAu, LocalDate premierEmploiLe,
+                             ContratDto contrat) {
     }
 
     public record EmployeDto(Long id, String matricule, String nom, String prenoms, Sexe sexe, LocalDate dateNaissance,
@@ -34,7 +35,8 @@ public final class RhDtos {
                              String email, String adresse, String situation, String contactUrgence, Long idSite,
                              String nomSite, List<LocalDate> enfants, LocalDate embauche, int anciennete,
                              LocalDate sortie, MotifSortie motifSortie, BigDecimal congesReprise,
-                             LocalDate congesRepriseLe, ContratDto contrat, List<ContratDto> contrats,
+                             LocalDate congesRepriseLe, LocalDate carteInvaliditeAu, LocalDate premierEmploiLe,
+                             ContratDto contrat, List<ContratDto> contrats,
                              SoldeConges conges, List<String> alertes) {
     }
 

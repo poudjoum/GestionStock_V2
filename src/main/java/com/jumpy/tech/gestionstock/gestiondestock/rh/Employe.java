@@ -77,6 +77,10 @@ public class Employe extends AbstractEntity {
     private BigDecimal congesReprise;
     @Column(name = "conges_reprise_le")
     private LocalDate congesRepriseLe;
+    @Column(name = "carte_invalidite_au")
+    private LocalDate carteInvaliditeAu;
+    @Column(name = "premier_emploi_le")
+    private LocalDate premierEmploiLe;
 
     @ToString.Exclude
     @EqualsAndHashCode.Exclude
@@ -87,6 +91,16 @@ public class Employe extends AbstractEntity {
 
     public String nomComplet() {
         return prenoms == null || prenoms.isBlank() ? nom : nom + " " + prenoms;
+    }
+
+    /** CGI, article 124 quater : la carte expiree, la dispense cesse. */
+    public boolean dispenseHandicap(LocalDate jour) {
+        return carteInvaliditeAu != null && !carteInvaliditeAu.isBefore(jour);
+    }
+
+    /** CGI, article 105 : trois ans a compter de la signature du contrat. */
+    public boolean dispensePremierEmploi(LocalDate jour) {
+        return premierEmploiLe != null && !premierEmploiLe.isAfter(jour) && jour.isBefore(premierEmploiLe.plusYears(3));
     }
 
     public int anciennete(LocalDate jour) {

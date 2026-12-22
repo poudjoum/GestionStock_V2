@@ -26,10 +26,12 @@ public final class PaieDtos {
 
     public record RemunerationDto(Long id, LocalDate effetLe, BigDecimal salaireBase, BigDecimal transport,
                                   boolean logement, boolean electricite, boolean eau, boolean nourriture,
-                                  int domestiques, int vehicules, List<PrimeDto> primes) {
+                                  int domestiques, int vehicules, boolean telephone, boolean carburant,
+                                  boolean gardiennage, boolean internet, List<PrimeDto> primes) {
         static RemunerationDto de(Remuneration r) {
             return new RemunerationDto(r.getId(), r.getEffetLe(), r.getSalaireBase(), r.getTransport(), r.isLogement(),
                     r.isElectricite(), r.isEau(), r.isNourriture(), r.getDomestiques(), r.getVehicules(),
+                    r.isTelephone(), r.isCarburant(), r.isGardiennage(), r.isInternet(),
                     r.getPrimes().stream().map(PrimeDto::de).toList());
         }
     }

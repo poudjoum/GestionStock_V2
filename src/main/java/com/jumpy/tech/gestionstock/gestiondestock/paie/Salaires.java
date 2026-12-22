@@ -144,6 +144,10 @@ public class Salaires {
         r.setElectricite(d.electricite());
         r.setEau(d.eau());
         r.setNourriture(d.nourriture());
+        r.setTelephone(d.telephone());
+        r.setCarburant(d.carburant());
+        r.setGardiennage(d.gardiennage());
+        r.setInternet(d.internet());
         r.setDomestiques(d.domestiques());
         r.setVehicules(d.vehicules());
         r.getPrimes().clear();

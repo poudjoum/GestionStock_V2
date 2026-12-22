@@ -39,6 +39,10 @@ export interface Remuneration {
   nourriture: boolean;
   domestiques: number;
   vehicules: number;
+  telephone: boolean;
+  carburant: boolean;
+  gardiennage: boolean;
+  internet: boolean;
   primes: Prime[];
 }
 

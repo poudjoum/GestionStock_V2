@@ -151,7 +151,7 @@
               <mat-form-field appearance="outline" subscriptSizing="dynamic">
                 <mat-label>Matricule</mat-label>
                 <input matInput maxlength="20" [(ngModel)]="d.matricule" [disabled]="!peutEcrire()" />
-                @if (nouveau()) { <mat-hint>Vide : attribué tout seul</mat-hint> }
+                @if (nouveau()) { <mat-hint>Laissez vide : GestionStock en donne un</mat-hint> }
               </mat-form-field>
               @if (sites.plusieurs()) {
                 <mat-form-field appearance="outline" subscriptSizing="dynamic">
@@ -186,7 +186,7 @@
             }
           </gs-section>
 
-          <gs-section titre="Reprise des congés" description="Pour un employé déjà en poste : son solde le jour où vous passez à GestionStock. Vide, tout se compte depuis l’embauche.">
+          <gs-section titre="Reprise des congés" description="Pour un employé déjà en poste : les jours de congé qu’il lui restait quand vous avez commencé avec GestionStock. Laissez vide pour tout compter depuis l’embauche.">
             <div class="grid items-start gap-3 sm:grid-cols-2">
               <mat-form-field appearance="outline" subscriptSizing="dynamic">
                 <mat-label>Jours restants</mat-label>
@@ -195,6 +195,21 @@
               <mat-form-field appearance="outline" subscriptSizing="dynamic">
                 <mat-label>À la date du</mat-label>
                 <input matInput type="date" [(ngModel)]="d.congesRepriseLe" [disabled]="!peutEcrire()" />
+              </mat-form-field>
+            </div>
+          </gs-section>
+
+          <gs-section titre="Dispenses d’impôts" description="Deux situations où la loi réduit les impôts sur le salaire. La CNPS se paie toujours. Laissez vide si l’employé n’est pas concerné.">
+            <div class="grid gap-3">
+              <mat-form-field appearance="outline" subscriptSizing="dynamic">
+                <mat-label>Carte d’invalidité valable jusqu’au</mat-label>
+                <input matInput type="date" [(ngModel)]="d.carteInvaliditeAu" [disabled]="!peutEcrire()" />
+                <mat-hint>Invalidité d’au moins 50 %. L’employé ne paie presque plus d’impôt sur son salaire tant que la carte est valable.</mat-hint>
+              </mat-form-field>
+              <mat-form-field appearance="outline" subscriptSizing="dynamic">
+                <mat-label>Premier emploi : contrat signé le</mat-label>
+                <input matInput type="date" [(ngModel)]="d.premierEmploiLe" [disabled]="!peutEcrire()" />
+                <mat-hint>Diplômé camerounais de moins de 35 ans. Pendant trois ans, vous payez moins de charges pour lui. Demandez à votre comptable si votre commerce y a droit.</mat-hint>
               </mat-form-field>
             </div>
           </gs-section>
@@ -215,7 +230,7 @@
             }
           </div>
           @if (sortieOuverte) {
-            <gs-section titre="Départ" description="Le mois du départ se paie au prorata. Le dossier et les bulletins restent consultables.">
+            <gs-section titre="Départ" description="Le dernier mois, seuls les jours travaillés sont payés. Le dossier et les bulletins restent consultables.">
               <div class="flex flex-wrap items-center gap-3">
                 <mat-form-field appearance="outline" subscriptSizing="dynamic">
                   <mat-label>Dernier jour travaillé</mat-label>

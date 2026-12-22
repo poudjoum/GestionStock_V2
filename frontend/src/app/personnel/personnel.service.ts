@@ -84,6 +84,10 @@ export interface Dossier {
   embauche: string | null;
   congesReprise: number | null;
   congesRepriseLe: string | null;
+  /** Dispense d'impots du salarie handicape : le dernier jour de validite de sa carte. */
+  carteInvaliditeAu: string | null;
+  /** Exoneration patronale du premier emploi : la date de signature. */
+  premierEmploiLe: string | null;
   contrat: Contrat | null;
 }
 

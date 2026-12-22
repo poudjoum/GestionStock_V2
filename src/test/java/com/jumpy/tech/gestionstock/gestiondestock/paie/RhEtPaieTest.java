@@ -324,11 +324,11 @@ class RhEtPaieTest extends AbstractIntegrationTest {
         Long client = commerce;
         connecter(null, ERole.ROLE_SUPER_ADMIN);
         Bareme b = baremes.lire(null).bareme();
-        baremes.enregistrer(new BaremeDto(MOIS.plusMonths(1), "Loi de finances", new Bareme(b.seuilImposition(), b.fraisProfessionnels(),
+        baremes.enregistrer(new BaremeDto(MOIS.plusMonths(1), "Loi de finances", new Bareme(b.seuilImposition(), b.fraisProfessionnels(), b.plafondFraisProfessionnels(),
                 b.deductionAnnuelle(), b.irpp(), b.cac(), new BigDecimal("2"), b.cfcEmployeur(), b.fne(), b.pensionSalarie(),
                 b.pensionEmployeur(), b.plafondCnps(), b.familleGeneral(), b.familleAgricole(), b.familleEnseignement(), b.risqueA(),
                 b.risqueB(), b.risqueC(), b.redevance(), b.developpementLocal(), b.avantageLogement(), b.avantageElectricite(),
-                b.avantageEau(), b.avantageDomestique(), b.avantageVehicule(), b.avantageNourriture(), b.hsJour1(), b.hsJour2(),
+                b.avantageEau(), b.avantageDomestique(), b.avantageVehicule(), b.avantageNourriture(), b.avantageTelephone(), b.avantageCarburant(), b.avantageGardiennage(), b.avantageInternet(), b.hsJour1(), b.hsJour2(),
                 b.hsJour3(), b.hsDimanche(), b.hsNuit(), b.ancienneteAPartirDe(), b.anciennetePremierTaux(), b.ancienneteParAnnee(),
                 b.partSaisissable(), b.smig()), null));
         connecter(client, ERole.ROLE_ADMIN);
@@ -350,6 +350,41 @@ class RhEtPaieTest extends AbstractIntegrationTest {
                 .isInstanceOf(InvalidEntityException.class);
     }
 
+    @Test
+    void les_dispenses_suivent_leurs_dates() {
+        LocalDate fin = MOIS.withDayOfMonth(MOIS.lengthOfMonth());
+        EmployeDto e = embaucher("Kamga", "400000");
+        PeriodeDetailDto p = paies.preparer(mois(MOIS));
+        BigDecimal plein = p.bulletins().get(0).netAPayer();
+
+        personnel.modifier(e.id(), avecDispense(e, null, fin, null));
+        PeriodeDetailDto dispense = paies.recalculer(p.periode().id());
+        assertThat(dispense.bulletins().get(0).netAPayer()).isGreaterThan(plein);
+        assertThat(dispense.cotisations()).filteredOn(c -> List.of("IRPP", "CAC", "TDL", "CFC", "FNE").contains(c.code()))
+                .hasSize(5).allSatisfy(c -> assertThat(c.total()).isZero());
+
+        // Expiree la veille de la fin du mois : plus de dispense.
+        personnel.modifier(e.id(), avecDispense(e, null, fin.minusDays(1), null));
+        assertThat(paies.recalculer(p.periode().id()).bulletins().get(0).netAPayer()).isEqualByComparingTo(plein);
+    }
+
+    @Test
+    void le_premier_emploi_vaut_trois_ans_et_avant_trente_cinq_ans() {
+        EmployeDto e = embaucher("Kamga", "400000");
+        LocalDate naissance = EMBAUCHE.minusYears(30);
+        personnel.modifier(e.id(), avecDispense(e, naissance, null, EMBAUCHE));
+        com.jumpy.tech.gestionstock.gestiondestock.rh.Employe fiche = new com.jumpy.tech.gestionstock.gestiondestock.rh.Employe();
+        fiche.setPremierEmploiLe(EMBAUCHE);
+        assertThat(fiche.dispensePremierEmploi(EMBAUCHE)).isTrue();
+        assertThat(fiche.dispensePremierEmploi(EMBAUCHE.plusYears(3).minusDays(1))).isTrue();
+        assertThat(fiche.dispensePremierEmploi(EMBAUCHE.plusYears(3))).isFalse();
+
+        assertThatThrownBy(() -> personnel.modifier(e.id(), avecDispense(e, null, null, EMBAUCHE)))
+                .isInstanceOf(InvalidEntityException.class);
+        assertThatThrownBy(() -> personnel.modifier(e.id(), avecDispense(e, EMBAUCHE.minusYears(35), null, EMBAUCHE)))
+                .isInstanceOf(InvalidEntityException.class);
+    }
+
     // --- Outils -------------------------------------------------------------------------------
 
     private EmployeDto embaucher(String nom, String salaire) {
@@ -362,7 +397,12 @@ class RhEtPaieTest extends AbstractIntegrationTest {
 
     private static DossierDto dossier(String nom, String matricule, ContratDto contrat) {
         return new DossierDto(matricule, nom, null, Sexe.F, null, null, null, null, null, null, null, null, null, null, null,
-                List.of(), EMBAUCHE, null, null, contrat);
+                List.of(), EMBAUCHE, null, null, null, null, contrat);
+    }
+
+    private static DossierDto avecDispense(EmployeDto e, LocalDate naissance, LocalDate carte, LocalDate premierEmploi) {
+        return new DossierDto(e.matricule(), e.nom(), null, Sexe.F, naissance, null, null, null, null, null, null, null, null, null, null,
+                List.of(), e.embauche(), null, null, carte, premierEmploi, null);
     }
 
     private static ContratDto cdi() {
@@ -374,7 +414,7 @@ class RhEtPaieTest extends AbstractIntegrationTest {
     }
 
     private static RemunerationDto salaire(String base) {
-        return new RemunerationDto(null, MOIS, new BigDecimal(base), null, false, false, false, false, 0, 0, List.of());
+        return new RemunerationDto(null, MOIS, new BigDecimal(base), null, false, false, false, false, 0, 0, false, false, false, false, List.of());
     }
 
     private static AvanceDto avance(TypeAvance type, String montant, String mensualite) {

@@ -36,7 +36,8 @@ function dossierVierge(): Dossier {
   return {
     matricule: null, nom: '', prenoms: null, sexe: null, dateNaissance: null, lieuNaissance: null, numeroCni: null,
     numeroCnps: null, niu: null, telephone: null, email: null, adresse: null, situation: null, contactUrgence: null,
-    idSite: null, enfants: [], embauche: iso(new Date()), congesReprise: null, congesRepriseLe: null, contrat: null,
+    idSite: null, enfants: [], embauche: iso(new Date()), congesReprise: null, congesRepriseLe: null,
+    carteInvaliditeAu: null, premierEmploiLe: null, contrat: null,
   };
 }
 
@@ -185,7 +186,8 @@ export class EmployeEcran implements OnInit {
       numeroCnps: ouNul(d.numeroCnps), niu: ouNul(d.niu), telephone: ouNul(d.telephone), email: ouNul(d.email),
       adresse: ouNul(d.adresse), situation: d.situation, contactUrgence: ouNul(d.contactUrgence), idSite: d.idSite,
       enfants: d.enfants.filter(Boolean), embauche: d.embauche || null, congesReprise: d.congesReprise,
-      congesRepriseLe: d.congesRepriseLe || null, contrat: this.nouveau() ? contratAEnvoyer(this.k) : null,
+      congesRepriseLe: d.congesRepriseLe || null, carteInvaliditeAu: d.carteInvaliditeAu || null,
+      premierEmploiLe: d.premierEmploiLe || null, contrat: this.nouveau() ? contratAEnvoyer(this.k) : null,
     };
     const cree = this.nouveau();
     this.envoyer(this.service.enregistrer(this.employe()?.id ?? null, corps), 'Dossier enregistré.', (e) => {

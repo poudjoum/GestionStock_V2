@@ -2,6 +2,7 @@ package com.jumpy.tech.gestionstock.gestiondestock.paie;
 
 import com.jumpy.tech.gestionstock.gestiondestock.paie.CalculPaie.ARendre;
 import com.jumpy.tech.gestionstock.gestiondestock.paie.CalculPaie.Avantages;
+import com.jumpy.tech.gestionstock.gestiondestock.paie.CalculPaie.Dispense;
 import com.jumpy.tech.gestionstock.gestiondestock.paie.CalculPaie.Entree;
 import com.jumpy.tech.gestionstock.gestiondestock.paie.CalculPaie.HeuresSup;
 import com.jumpy.tech.gestionstock.gestiondestock.paie.CalculPaie.Ligne;
@@ -42,6 +43,54 @@ class CalculPaieTest {
         assertThat(retenue(r, "IRPP")).isEqualByComparingTo("107642");
         // L'accident du travail, lui, porte sur tout le salaire.
         assertThat(charge(r, "RISQUE")).isEqualByComparingTo("14875");
+    }
+
+    @Test
+    void les_frais_professionnels_s_arretent_a_quatre_millions_huit_cent_mille() {
+        // CGI, article 34 : 24 000 000 - 4 800 000 - 378 000 - 500 000 = 18 322 000, soit 5 512 700 F d'impot par an.
+        assertThat(retenue(simple("2000000"), "IRPP")).isEqualByComparingTo("459392");
+    }
+
+    @Test
+    void le_credit_foncier_et_le_fne_portent_sur_le_millier_inferieur() {
+        Resultat r = simple("83600");
+        assertThat(retenue(r, "CFC")).isEqualByComparingTo("830");
+        assertThat(charge(r, "CFC")).isEqualByComparingTo("1245");
+        assertThat(charge(r, "FNE")).isEqualByComparingTo("830");
+    }
+
+    @Test
+    void l_enseignement_prive_ne_doit_ni_credit_foncier_patronal_ni_fne() {
+        Resultat r = CalculPaie.calculer(new Entree(n("400000"), n("40"), 0, true, List.of(), List.of(), ZERO, Avantages.AUCUN,
+                n("26"), n("26"), HeuresSup.AUCUNE, RegimeCnps.ENSEIGNEMENT, GroupeRisque.A, List.of(), Dispense.AUCUNE), BAREME);
+        assertThat(charge(r, "CFC")).isZero();
+        assertThat(charge(r, "FNE")).isZero();
+        assertThat(retenue(r, "CFC")).isEqualByComparingTo("4000");
+    }
+
+    @Test
+    void un_salarie_handicape_ne_paie_que_la_cnps_et_la_redevance() {
+        Resultat r = dispense(Dispense.HANDICAP);
+        assertThat(retenue(r, "IRPP")).isZero();
+        assertThat(retenue(r, "CAC")).isZero();
+        assertThat(retenue(r, "TDL")).isZero();
+        assertThat(retenue(r, "CFC")).isZero();
+        // 400 000 - 16 800 de pension - 4 550 de redevance.
+        assertThat(r.netAPayer()).isEqualByComparingTo("378650");
+        // La CNPS seule : 16 800 + 28 000 + 7 000.
+        assertThat(r.chargesPatronales()).isEqualByComparingTo("51800");
+    }
+
+    @Test
+    void un_premier_emploi_n_exempte_que_le_commerce() {
+        Resultat r = dispense(Dispense.PREMIER_EMPLOI);
+        assertThat(r.netAPayer()).isEqualByComparingTo("345019");
+        assertThat(r.chargesPatronales()).isEqualByComparingTo("51800");
+    }
+
+    private static Resultat dispense(Dispense dispense) {
+        return CalculPaie.calculer(new Entree(n("400000"), n("40"), 0, true, List.of(), List.of(), ZERO, Avantages.AUCUN,
+                n("26"), n("26"), HeuresSup.AUCUNE, RegimeCnps.GENERAL, GroupeRisque.A, List.of(), dispense), BAREME);
     }
 
     @Test
@@ -87,9 +136,16 @@ class CalculPaieTest {
 
     @Test
     void un_avantage_en_nature_est_impose_mais_pas_verse() {
-        Resultat r = calculer("200000", 0, "0", new Avantages(true, false, true, false, 0, 0), "26", HeuresSup.AUCUNE, List.of(), List.of());
+        Resultat r = calculer("200000", 0, "0", new Avantages(true, false, true, false, 0, 0, false, false, false, false), "26", HeuresSup.AUCUNE, List.of(), List.of());
         assertThat(r.brut()).isEqualByComparingTo("200000");
         assertThat(r.brutTaxable()).isEqualByComparingTo("234000");
+    }
+
+    @Test
+    void le_telephone_le_carburant_le_gardiennage_et_internet_s_evaluent_aussi() {
+        Resultat r = calculer("200000", 0, "0", new Avantages(false, false, false, false, 0, 0, true, true, true, true), "26",
+                HeuresSup.AUCUNE, List.of(), List.of());
+        assertThat(r.brutTaxable()).isEqualByComparingTo("250000");
     }
 
     @Test
@@ -126,7 +182,7 @@ class CalculPaieTest {
     private static Resultat calculer(String salaire, int anciennete, String transport, Avantages avantages, String jours,
                                      HeuresSup heures, List<Prime> primes, List<ARendre> avances) {
         return CalculPaie.calculer(new Entree(n(salaire), n("40"), anciennete, true, primes, List.of(), n(transport), avantages,
-                n("26"), n(jours), heures, RegimeCnps.GENERAL, GroupeRisque.A, avances), BAREME);
+                n("26"), n(jours), heures, RegimeCnps.GENERAL, GroupeRisque.A, avances, Dispense.AUCUNE), BAREME);
     }
 
     private static BigDecimal retenue(Resultat r, String code) {

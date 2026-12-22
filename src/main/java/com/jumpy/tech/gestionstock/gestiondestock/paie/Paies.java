@@ -345,6 +345,12 @@ public class Paies {
         bulletins.saveAllAndFlush(faits);
     }
 
+    /** Au dernier jour du mois. Celle du salarie handicape l'emporte : elle couvre aussi la part patronale. */
+    private static CalculPaie.Dispense dispense(Employe e, LocalDate fin) {
+        return e.dispenseHandicap(fin) ? CalculPaie.Dispense.HANDICAP
+                : e.dispensePremierEmploi(fin) ? CalculPaie.Dispense.PREMIER_EMPLOI : CalculPaie.Dispense.AUCUNE;
+    }
+
     private void remplir(BulletinPaie b, PeriodePaie p, Employe e, Remuneration r, ContratEmploye contrat,
                          List<CongeEmploye> absences, ReglagesPaie reglages, Bareme bareme) {
         LocalDate debut = p.getMois();
@@ -369,10 +375,11 @@ public class Paies {
                 r.getPrimes().stream().map(PrimePaie::pourLeCalcul).toList(),
                 b.getPrimesDuMois().stream().map(PrimePaie::pourLeCalcul).toList(), r.getTransport(),
                 new CalculPaie.Avantages(r.isLogement(), r.isElectricite(), r.isEau(), r.isNourriture(),
-                        r.getDomestiques(), r.getVehicules()),
+                        r.getDomestiques(), r.getVehicules(), r.isTelephone(), r.isCarburant(),
+                        r.isGardiennage(), r.isInternet()),
                 ouvrables, payes,
                 new CalculPaie.HeuresSup(b.getHsJour1(), b.getHsJour2(), b.getHsJour3(), b.getHsDimanche(), b.getHsNuit()),
-                reglages.getRegimeCnps(), reglages.getGroupeRisque(), aRendre), bareme);
+                reglages.getRegimeCnps(), reglages.getGroupeRisque(), aRendre, dispense(e, fin)), bareme);
 
         b.setMatricule(e.getMatricule());
         b.setNom(e.nomComplet());

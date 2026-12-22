@@ -38,7 +38,7 @@
               <mat-label>Indemnité de transport</mat-label>
               <input matInput type="number" min="0" step="1" [(ngModel)]="r.transport" />
               <span matTextSuffix>F</span>
-              <mat-hint>Ni imposée, ni cotisée</mat-hint>
+              <mat-hint>Versée en entier, sans impôt ni CNPS</mat-hint>
             </mat-form-field>
           </div>
           <div>
@@ -47,11 +47,15 @@
           </div>
           <div>
             <h3 class="mb-1 mt-1 text-sm font-semibold">Avantages en nature</h3>
-            <p class="m-0 mb-1 text-sm" style="color: var(--gs-encre-2)">Évalués selon le barème fiscal : imposés, mais pas versés.</p>
+            <p class="m-0 mb-1 text-sm" style="color: var(--gs-encre-2)">Ce que vous fournissez en plus du salaire. L’employé paie l’impôt dessus, mais ne reçoit pas d’argent pour cela.</p>
             <mat-checkbox [(ngModel)]="r.logement">Logement</mat-checkbox>
             <mat-checkbox [(ngModel)]="r.electricite">Électricité</mat-checkbox>
             <mat-checkbox [(ngModel)]="r.eau">Eau</mat-checkbox>
             <mat-checkbox [(ngModel)]="r.nourriture">Nourriture</mat-checkbox>
+            <mat-checkbox [(ngModel)]="r.telephone">Téléphone</mat-checkbox>
+            <mat-checkbox [(ngModel)]="r.carburant">Carburant</mat-checkbox>
+            <mat-checkbox [(ngModel)]="r.gardiennage">Gardiennage</mat-checkbox>
+            <mat-checkbox [(ngModel)]="r.internet">Internet</mat-checkbox>
             <div class="mt-2 grid grid-cols-2 gap-3">
               <mat-form-field appearance="outline" subscriptSizing="dynamic">
                 <mat-label>Domestiques</mat-label>
@@ -109,7 +113,7 @@
                 <mat-option value="ACOMPTE">Acompte sur le mois</mat-option>
                 <mat-option value="AVANCE">Avance à rembourser</mat-option>
               </mat-select>
-              <mat-hint>{{ a.type === 'ACOMPTE' ? 'Repris en entier au prochain bulletin' : 'Reprise dans la limite légale de retenue' }}</mat-hint>
+              <mat-hint>{{ a.type === 'ACOMPTE' ? 'Repris en entier au prochain bulletin' : 'Reprise petit à petit, sans dépasser ce que la loi permet de retenir' }}</mat-hint>
             </mat-form-field>
             <mat-form-field appearance="outline" subscriptSizing="dynamic">
               <mat-label>Montant remis</mat-label>
