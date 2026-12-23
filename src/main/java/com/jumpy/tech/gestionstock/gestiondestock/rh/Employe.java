@@ -101,9 +101,23 @@ public class Employe extends AbstractEntity {
         return carteInvaliditeAu != null && !carteInvaliditeAu.isBefore(jour);
     }
 
-    /** CGI, article 105 : trois ans a compter de la signature du contrat. */
+    /** CGI, article 105 : trois ans a compter de la signature du contrat, cinq pour une femme des 2027. */
     public boolean dispensePremierEmploi(LocalDate jour) {
-        return premierEmploiLe != null && !premierEmploiLe.isAfter(jour) && jour.isBefore(premierEmploiLe.plusYears(3));
+        return premierEmploiLe != null && !premierEmploiLe.isAfter(jour)
+                && jour.isBefore(premierEmploiLe.plusYears(femmeDes2027(sexe, premierEmploiLe) ? 5 : 3));
+    }
+
+    /** CGI, article 105 : avoir moins de cet age le jour de la signature. */
+    static int ageLimitePremierEmploi(Sexe sexe, LocalDate signature) {
+        return femmeDes2027(sexe, signature) ? 40 : 35;
+    }
+
+    /**
+     * Projet de loi de finances 2027. Le texte ne dit rien des contrats signes avant : ils gardent
+     * l'ancienne regle, pour ne pas dispenser un commerce de charges qu'il devrait.
+     */
+    private static boolean femmeDes2027(Sexe sexe, LocalDate signature) {
+        return sexe == Sexe.F && signature.getYear() >= 2027;
     }
 
     public int anciennete(LocalDate jour) {

@@ -470,10 +470,11 @@ public class Personnel {
             erreurs.add("Le solde de congés repris n'est pas vraisemblable");
         }
         if (d.premierEmploiLe() != null) {
+            int limite = Employe.ageLimitePremierEmploi(d.sexe(), d.premierEmploiLe());
             if (d.dateNaissance() == null) {
-                erreurs.add("Pour le premier emploi, indiquez la date de naissance : l'employé doit avoir moins de 35 ans");
-            } else if (!d.premierEmploiLe().isBefore(d.dateNaissance().plusYears(35))) {
-                erreurs.add("Le premier emploi ne concerne que les personnes de moins de 35 ans le jour de la signature");
+                erreurs.add("Pour le premier emploi, indiquez la date de naissance : l'employé doit avoir moins de " + limite + " ans");
+            } else if (!d.premierEmploiLe().isBefore(d.dateNaissance().plusYears(limite))) {
+                erreurs.add("Le premier emploi ne concerne que les personnes de moins de " + limite + " ans le jour de la signature");
             }
             if (d.embauche() != null && d.premierEmploiLe().isAfter(d.embauche())) {
                 erreurs.add("Le contrat du premier emploi se signe au plus tard le jour de l'embauche");

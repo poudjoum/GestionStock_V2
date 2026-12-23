@@ -8,14 +8,16 @@ import java.time.LocalDate;
 import java.time.Month;
 
 /**
- * Les regles du Code general des impots, edition 2026, sans base ni date du jour.
+ * Les regles du Code general des impots, edition 2026, sans base ni date du jour. Ce que change la loi de
+ * finances 2027 depend de l'annee ; ses chiffres viennent du projet de loi depose au Parlement (novembre
+ * 2026), a relire sur le texte promulgue.
  *
  * - Acompte mensuel au reel : 2 % des ventes hors taxe, plus 10 % de centimes additionnels
  *   communaux (articles 21 et 91).
  * - TVA deductible (articles 143 et 144) : regime du reel, facture electronique d'un fournisseur
- *   identifie, et pas d'especes a partir de 100 000 F.
+ *   identifie, et pas d'especes a partir de 100 000 F. Des 2027, l'avis de debit d'une banque vaut facture.
  * - IGS : un tarif par tranche de ventes annuelles, reduit de moitie pour l'adherent d'un centre de
- *   gestion agree (articles C 38 a C 41).
+ *   gestion agree (articles C 38 a C 41). L'annee est celle des ventes, pas celle du paiement.
  */
 public final class CalculFiscal {
 
@@ -26,11 +28,16 @@ public final class CalculFiscal {
 
     private static final BigDecimal ACOMPTE = new BigDecimal("0.02");
     private static final BigDecimal CENTIMES = new BigDecimal("0.10");
+    private static final int LOI_2027 = 2027;
     /** Borne haute exclue de chaque classe, et son tarif. */
-    private static final long[][] IGS = {
+    private static final long[][] IGS_2026 = {
             {500_000, 20_000}, {1_000_000, 30_000}, {1_500_000, 40_000}, {2_000_000, 50_000}, {2_500_000, 60_000},
             {5_000_000, 150_000}, {10_000_000, 300_000}, {20_000_000, 500_000}, {30_000_000, 1_000_000},
             {50_000_000, 2_000_000}};
+    private static final long[][] IGS_2027 = {
+            {500_000, 20_000}, {1_000_000, 30_000}, {1_500_000, 40_000}, {2_000_000, 50_000}, {2_500_000, 60_000},
+            {5_000_000, 100_000}, {7_500_000, 240_000}, {10_000_000, 300_000}, {15_000_000, 400_000},
+            {20_000_000, 600_000}, {30_000_000, 800_000}, {50_000_000, 1_200_000}};
 
     private CalculFiscal() {
     }
@@ -56,9 +63,11 @@ public final class CalculFiscal {
         return new Tva(net.max(BigDecimal.ZERO), net.negate().max(BigDecimal.ZERO));
     }
 
-    public static BigDecimal igs(BigDecimal ventes, boolean adherentCga) {
-        long tarif = IGS[IGS.length - 1][1];
-        for (long[] classe : IGS) {
+    /** L'impot unique sur les ventes faites pendant `annee`. */
+    public static BigDecimal igs(BigDecimal ventes, boolean adherentCga, int annee) {
+        long[][] classes = annee >= LOI_2027 ? IGS_2027 : IGS_2026;
+        long tarif = classes[classes.length - 1][1];
+        for (long[] classe : classes) {
             if (ventes.compareTo(BigDecimal.valueOf(classe[0])) < 0) {
                 tarif = classe[1];
                 break;
@@ -82,7 +91,12 @@ public final class CalculFiscal {
         if (d.getCategorie() == CategorieDepense.RECEPTION) {
             return "La TVA des restaurants, hôtels et réceptions ne se récupère pas";
         }
-        if (!d.isFactureElectronique() || d.getNiuFournisseur() == null) {
+        // Article 143 (5) : l'avis de debit remplace la facture, mais il porte aussi le NIU de la banque.
+        boolean avisDeDebit = d.getCategorie() == CategorieDepense.BANQUE && d.getJour().getYear() >= LOI_2027;
+        if (avisDeDebit && d.getNiuFournisseur() == null) {
+            return "Il faut le NIU de la banque, écrit sur l'avis de débit";
+        }
+        if (!avisDeDebit && (!d.isFactureElectronique() || d.getNiuFournisseur() == null)) {
             return "Il faut une facture électronique et le NIU du fournisseur";
         }
         if (d.getMoyen() == ModeReglement.ESPECES && d.getMontantTtc().compareTo(ESPECES_MAX) >= 0) {

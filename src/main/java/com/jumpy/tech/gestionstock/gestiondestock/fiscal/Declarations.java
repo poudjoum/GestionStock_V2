@@ -227,7 +227,7 @@ public class Declarations {
                 }
                 BigDecimal ventes = Fiscalite.ventesAnnee(r, mois, annee);
                 liste.add(ligne(faites, TypeDeclaration.IGS, "Impôt unique (IGS)", LocalDate.of(annee, 1, 1), LocalDate.of(annee, 12, 31),
-                        echeance, aujourdhui, ventes == null ? null : CalculFiscal.igs(ventes, r.isAdherentCga()), ZERO,
+                        echeance, aujourdhui, ventes == null ? null : CalculFiscal.igs(ventes, r.isAdherentCga(), annee), ZERO,
                         ventes == null ? List.of() : List.of(new LigneDeclaration("Ventes de l'année, hors taxe", ventes)),
                         ventes == null ? "Indiquez les ventes de " + annee + " dans les réglages" : null));
             }
@@ -261,7 +261,7 @@ public class Declarations {
             // tarif au rythme de l'annee, et le quatrieme trimestre solde sur les ventes reelles.
             BigDecimal cumul = cumul(r, mois, dernier);
             BigDecimal rythme = cumul.multiply(BigDecimal.valueOf(4)).divide(BigDecimal.valueOf(rang), 0, RoundingMode.HALF_UP);
-            BigDecimal du = CalculFiscal.franc(CalculFiscal.igs(rythme, r.isAdherentCga()).multiply(BigDecimal.valueOf(suivis))
+            BigDecimal du = CalculFiscal.franc(CalculFiscal.igs(rythme, r.isAdherentCga(), annee).multiply(BigDecimal.valueOf(suivis))
                     .divide(BigDecimal.valueOf(4), 2, RoundingMode.HALF_UP)).subtract(deja).max(ZERO);
             DeclarationDto d = ligne(faites, TypeDeclaration.IGS, "Impôt unique (IGS)", t.atDay(1), dernier.atEndOfMonth(), echeance,
                     aujourdhui, du, ZERO, List.of(new LigneDeclaration("Ventes depuis janvier, hors taxe", cumul),

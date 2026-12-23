@@ -10,7 +10,7 @@ import java.time.LocalDate;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-/** Les regles du Code general des impots 2026, nombre par nombre. */
+/** Les regles du Code general des impots 2026, et du projet de loi de finances 2027, nombre par nombre. */
 class CalculFiscalTest {
 
     @Test
@@ -22,12 +22,45 @@ class CalculFiscalTest {
 
     /** Article C 40 : chaque classe exclut sa borne haute. */
     @ParameterizedTest
-    @CsvSource({"0,20000", "499999,20000", "500000,30000", "1000000,40000", "1500000,50000", "2000000,60000", "2499999,60000",
-            "2500000,150000", "5000000,300000", "10000000,500000", "20000000,1000000", "30000000,2000000", "49999999,2000000",
-            "60000000,2000000"})
-    void l_impot_unique_suit_le_tarif(String ventes, String tarif) {
-        assertThat(CalculFiscal.igs(new BigDecimal(ventes), false)).isEqualByComparingTo(tarif);
-        assertThat(CalculFiscal.igs(new BigDecimal(ventes), true).multiply(BigDecimal.valueOf(2))).isEqualByComparingTo(tarif);
+    @CsvSource({"0,20000", "499999,20000", "500000,30000", "999999,30000", "1000000,40000", "1499999,40000", "1500000,50000",
+            "1999999,50000", "2000000,60000", "2499999,60000", "2500000,150000", "4999999,150000", "5000000,300000",
+            "9999999,300000", "10000000,500000", "19999999,500000", "20000000,1000000", "29999999,1000000",
+            "30000000,2000000", "49999999,2000000", "60000000,2000000"})
+    void l_impot_unique_2026_suit_ses_dix_classes(String ventes, String tarif) {
+        tarif(ventes, 2026, tarif);
+        tarif(ventes, 2025, tarif);
+    }
+
+    @ParameterizedTest
+    @CsvSource({"0,20000", "499999,20000", "500000,30000", "999999,30000", "1000000,40000", "1499999,40000", "1500000,50000",
+            "1999999,50000", "2000000,60000", "2499999,60000", "2500000,100000", "4999999,100000", "5000000,240000",
+            "7499999,240000", "7500000,300000", "9999999,300000", "10000000,400000", "14999999,400000", "15000000,600000",
+            "19999999,600000", "20000000,800000", "29999999,800000", "30000000,1200000", "49999999,1200000", "60000000,1200000"})
+    void l_impot_unique_2027_suit_ses_douze_classes(String ventes, String tarif) {
+        tarif(ventes, 2027, tarif);
+        tarif(ventes, 2028, tarif);
+    }
+
+    private static void tarif(String ventes, int annee, String tarif) {
+        assertThat(CalculFiscal.igs(new BigDecimal(ventes), false, annee)).isEqualByComparingTo(tarif);
+        assertThat(CalculFiscal.igs(new BigDecimal(ventes), true, annee).multiply(BigDecimal.valueOf(2))).isEqualByComparingTo(tarif);
+    }
+
+    @Test
+    void l_avis_de_debit_d_une_banque_vaut_facture_des_2027() {
+        Depense d = depense("50000", ModeReglement.VIREMENT);
+        d.setCategorie(CategorieDepense.BANQUE);
+        d.setFactureElectronique(false);
+        d.setJour(LocalDate.of(2026, 12, 31));
+        assertThat(CalculFiscal.refusDeduction(RegimeFiscal.REEL, d)).contains("facture électronique");
+        d.setJour(LocalDate.of(2027, 1, 1));
+        assertThat(CalculFiscal.refusDeduction(RegimeFiscal.REEL, d)).isNull();
+        d.setNiuFournisseur(null);
+        assertThat(CalculFiscal.refusDeduction(RegimeFiscal.REEL, d)).contains("NIU de la banque");
+        d = depense("50000", ModeReglement.VIREMENT);
+        d.setFactureElectronique(false);
+        d.setJour(LocalDate.of(2027, 1, 1));
+        assertThat(CalculFiscal.refusDeduction(RegimeFiscal.REEL, d)).contains("facture électronique");
     }
 
     @Test
@@ -75,6 +108,7 @@ class CalculFiscalTest {
 
     private static Depense depense(String ttc, ModeReglement moyen) {
         Depense d = new Depense();
+        d.setJour(LocalDate.of(2026, 6, 15));
         d.setCategorie(CategorieDepense.FOURNITURES);
         d.setMontantTtc(new BigDecimal(ttc));
         d.setMontantTva(new BigDecimal("5000"));

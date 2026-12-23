@@ -182,6 +182,10 @@ pourquoi.*
 Indiquez la date de signature du contrat. Pendant trois ans, vous ne payez ni le crédit foncier ni le
 Fonds national de l'emploi pour cette personne. Son propre salaire ne change pas.
 
+Pour **une femme dont le contrat est signé à partir du 1er janvier 2027**, la limite passe à 40 ans et la
+réduction dure cinq ans. Pour un homme, ou pour un contrat signé avant, rien ne change. Cette règle vient du
+projet de loi de finances 2027 : au 23 décembre 2026, nous n'avons pas trouvé le texte promulgué.
+
 > **Avant de remplir ces dates, parlez-en à votre comptable.** Tous les commerces n'ont pas droit à la
 > réduction pour un premier emploi. Vous devez aussi garder les justificatifs et envoyer aux impôts la
 > liste des employés concernés : GestionStock ne le fait pas pour vous.
@@ -236,5 +240,8 @@ verte quand l'option est ouverte. La refermer n'efface aucun dossier.
 **Changer un taux.** Quand une loi modifie un taux, corrigez-le dans **Barème de paie** et choisissez le
 mois où il commence à s'appliquer. Tous les commerces en profitent. Les bulletins déjà validés ne changent
 pas.
+
+**Loi de finances 2027.** Le projet de loi ne change aucun taux de cet écran : il n'y a pas de nouveau barème
+de paie à enregistrer pour janvier 2027. Vérifiez-le sur le texte promulgué.
 
 ![Les taux de la CNPS et des impôts, modifiables à l'écran](images/personnel-et-paie/09-bareme.png)

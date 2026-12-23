@@ -148,7 +148,7 @@ public class Bilans {
             // L'annee n'est pas finie : le tarif se lit sur les ventes qu'elle fera a ce rythme.
             ventes = ventes.multiply(DOUZE).divide(BigDecimal.valueOf(courant.getMonthValue()), 0, RoundingMode.HALF_UP);
         }
-        return CalculFiscal.igs(ventes, r.isAdherentCga()).divide(DOUZE, 0, RoundingMode.HALF_UP);
+        return CalculFiscal.igs(ventes, r.isAdherentCga(), m.getYear()).divide(DOUZE, 0, RoundingMode.HALF_UP);
     }
 
     private static List<String> alertes(ReglagesFiscaux r, TreeMap<YearMonth, ChiffresDuMois> mois, YearMonth debut,

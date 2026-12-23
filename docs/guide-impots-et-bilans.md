@@ -26,6 +26,10 @@ demandez à l'éditeur de GestionStock de l'ouvrir pour votre commerce.
 L'administrateur et le comptable voient ces écrans. Le gérant et le caissier ne les voient pas, car on
 y lit le total des salaires.
 
+> **Loi de finances 2027.** Les règles « à partir de 2027 » de ce guide viennent du projet de loi déposé au
+> Parlement en novembre 2026. Au 23 décembre 2026, nous n'avons pas trouvé le texte promulgué : à
+> confirmer avec votre comptable ou votre centre des impôts.
+
 Trois habitudes rendent les chiffres justes :
 
 - **Enregistrez toutes vos ventes**, et émettez leur facture si vous facturez la TVA.
@@ -82,6 +86,9 @@ Tout cela est déjà compté. Le noter deux fois ferait baisser votre bénéfice
 
 La TVA des restaurants, des hôtels et des réceptions ne se récupère pas.
 
+**À partir de 2027, pour les frais de banque**, l'avis de débit remplace la facture électronique. Il doit
+porter le NIU de la banque et le vôtre. Notez la dépense dans « Frais de banque », avec le NIU de la banque.
+
 Deux dépenses ne font pas baisser le bénéfice du mois : les **marchandises**, qui comptent le jour où
 vous les vendez, et le **matériel**, qui sert plusieurs années.
 
@@ -123,20 +130,33 @@ dépasser.
 
 *Cette épicerie a vendu pour 46 millions. GestionStock la prévient qu'elle approche de la limite.*
 
-| Ventes de l'année, hors taxe | Impôt de l'année |
-|---|---|
-| Moins de 500 000 F | 20 000 F |
-| De 500 000 F à moins de 1 million | 30 000 F |
-| De 1 à moins de 1,5 million | 40 000 F |
-| De 1,5 à moins de 2 millions | 50 000 F |
-| De 2 à moins de 2,5 millions | 60 000 F |
-| De 2,5 à moins de 5 millions | 150 000 F |
-| De 5 à moins de 10 millions | 300 000 F |
-| De 10 à moins de 20 millions | 500 000 F |
-| De 20 à moins de 30 millions | 1 000 000 F |
-| De 30 à moins de 50 millions | 2 000 000 F |
+| Ventes de l'année, hors taxe | Ventes de 2026 | Ventes de 2027 |
+|---|---|---|
+| Moins de 500 000 F | 20 000 F | 20 000 F |
+| De 500 000 F à moins de 1 million | 30 000 F | 30 000 F |
+| De 1 à moins de 1,5 million | 40 000 F | 40 000 F |
+| De 1,5 à moins de 2 millions | 50 000 F | 50 000 F |
+| De 2 à moins de 2,5 millions | 60 000 F | 60 000 F |
+| De 2,5 à moins de 5 millions | 150 000 F | 100 000 F |
+| De 5 à moins de 7,5 millions | 300 000 F | 240 000 F |
+| De 7,5 à moins de 10 millions | 300 000 F | 300 000 F |
+| De 10 à moins de 15 millions | 500 000 F | 400 000 F |
+| De 15 à moins de 20 millions | 500 000 F | 600 000 F |
+| De 20 à moins de 30 millions | 1 000 000 F | 800 000 F |
+| De 30 à moins de 50 millions | 2 000 000 F | 1 200 000 F |
+
+GestionStock choisit la colonne d'après l'année des ventes. L'impôt sur vos ventes de 2026, payé en 2027,
+suit donc la colonne 2026.
 
 Les membres d'un centre de gestion agréé paient la moitié.
+
+**Ce qui change aussi à partir de 2027 :**
+
+- L'impôt unique remplace la taxe de développement local de votre commerce. Celle de vos employés reste
+  retenue sur leur salaire.
+- Certains clients, chargés par la loi de retenir l'impôt, gardent 2 % de vos factures. Ce n'est pas perdu :
+  cette somme se déduit de votre impôt unique. Demandez-leur l'attestation. **GestionStock ne connaît pas ces
+  retenues : ôtez-les vous-même du montant affiché.**
 
 **Si vous payez en quatre fois**, GestionStock estime chaque trimestre d'après vos ventes depuis janvier.
 Le quatrième trimestre fait le compte juste. La loi ne dit pas comment couper l'impôt en quatre :
@@ -196,10 +216,14 @@ Votre comptable s'en sert pour préparer la déclaration annuelle, appelée DSF.
   ni la valeur de votre stock au début et à la fin de l'année.
 - Il ne calcule pas l'impôt final sur le bénéfice. Il montre seulement les acomptes de 2,2 % ; votre
   comptable calcule le solde.
+- Il ne calcule pas le timbre de 1 % prévu à partir de 2027 sur les paiements en espèces de 100 000 F ou
+  plus. Le client le paie ; vous l'encaissez, vous l'écrivez à part sur le reçu et vous le versez avant le
+  15 du mois suivant. Vous devrez aussi accepter un autre moyen de paiement que les espèces.
 - Il ne connaît pas les cas particuliers : ventes à l'État, retenues faites par vos clients, produits à
   marge fixée par l'État, exportations, loyers, taxes de la commune.
 
-Les règles viennent du Code général des impôts, édition 2026. Faites relire votre première déclaration
+Les règles viennent du Code général des impôts, édition 2026, et du projet de loi de finances 2027 pour ce
+qui commence en 2027. Faites relire votre première déclaration
 par un comptable.
 
 ## Les mots difficiles

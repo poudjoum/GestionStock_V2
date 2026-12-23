@@ -255,7 +255,7 @@ class ImpotsEtBilansTest extends AbstractIntegrationTest {
         assertThat(declarations.echeancier().declarations()).extracting(DeclarationDto::type)
                 .doesNotContain(TypeDeclaration.TVA, TypeDeclaration.ACOMPTE);
         DeclarationDto igs = trouver(TypeDeclaration.IGS, janvier);
-        assertThat(igs.montant()).isEqualByComparingTo("150000");
+        assertThat(igs.montant()).isEqualByComparingTo(janvier.getYear() >= 2027 ? "100000" : "150000");
         assertThat(igs.echeance()).isEqualTo(LocalDate.of(aujourdhui.getYear() + 1, 4, 15));
         assertThat(igs.etat()).isEqualTo(EtatDeclaration.EN_COURS);
         // Sous 10 millions, pas de declaration annuelle detaillee ; l'annee d'avant, inconnue, reste a dire.
@@ -274,9 +274,10 @@ class ImpotsEtBilansTest extends AbstractIntegrationTest {
         List<DeclarationDto> quatre = declarations.echeancier().declarations().stream()
                 .filter(d -> d.type() == TypeDeclaration.IGS && d.debut().getYear() == janvier.getYear()).toList();
         assertThat(quatre).hasSize(4);
-        assertThat(quatre.get(0).montant()).isEqualByComparingTo("37500");
+        boolean loi2027 = janvier.getYear() >= 2027;
+        assertThat(quatre.get(0).montant()).isEqualByComparingTo(loi2027 ? "25000" : "37500");
         assertThat(quatre.get(0).echeance()).isEqualTo(janvier.withMonth(4).withDayOfMonth(15));
-        assertThat(quatre.stream().map(DeclarationDto::montant).reduce(BigDecimal.ZERO, BigDecimal::add)).isEqualByComparingTo("300000");
+        assertThat(quatre.stream().map(DeclarationDto::montant).reduce(BigDecimal.ZERO, BigDecimal::add)).isEqualByComparingTo(loi2027 ? "240000" : "300000");
     }
 
     @Test

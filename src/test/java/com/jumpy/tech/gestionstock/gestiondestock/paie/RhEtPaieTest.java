@@ -371,7 +371,7 @@ class RhEtPaieTest extends AbstractIntegrationTest {
     }
 
     @Test
-    void le_premier_emploi_vaut_trois_ans_et_avant_trente_cinq_ans() {
+    void le_premier_emploi_a_une_duree_et_une_limite_d_age() {
         EmployeDto e = embaucher("Kamga", "400000");
         LocalDate naissance = EMBAUCHE.minusYears(30);
         personnel.modifier(e.id(), avecDispense(e, naissance, null, EMBAUCHE));
@@ -383,7 +383,7 @@ class RhEtPaieTest extends AbstractIntegrationTest {
 
         assertThatThrownBy(() -> personnel.modifier(e.id(), avecDispense(e, null, null, EMBAUCHE)))
                 .isInstanceOf(InvalidEntityException.class);
-        assertThatThrownBy(() -> personnel.modifier(e.id(), avecDispense(e, EMBAUCHE.minusYears(35), null, EMBAUCHE)))
+        assertThatThrownBy(() -> personnel.modifier(e.id(), avecDispense(e, EMBAUCHE.minusYears(40), null, EMBAUCHE)))
                 .isInstanceOf(InvalidEntityException.class);
     }
 
