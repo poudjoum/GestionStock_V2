@@ -114,8 +114,10 @@ public class Fiscalite {
 
     /** Ce qui se deduit, et le premier mois encore ouvert pour le deduire. */
     void attribuerTva(Depense d, ReglagesFiscaux r) {
-        LocalDate mois = d.getJour().withDayOfMonth(1);
-        boolean deductible = r != null && !mois.isBefore(r.getDepuis()) && CalculFiscal.refusDeduction(r.getRegime(), d) == null;
+        // La TVA d'un service attend que la facture soit payee ; celle d'un bien, sa livraison.
+        LocalDate exigible = d.getIdFactureFournisseur() == null ? d.getJour() : d.getJourTva();
+        LocalDate mois = (exigible == null ? d.getJour() : exigible).withDayOfMonth(1);
+        boolean deductible = r != null && exigible != null && !mois.isBefore(r.getDepuis()) && CalculFiscal.refusDeduction(r.getRegime(), d) == null;
         List<LocalDate> declares = !deductible ? List.of() : declarations.findAllByIdEntrepriseOrderByDebut(d.getIdEntreprise()).stream()
                 .filter(x -> x.getType() == TypeDeclaration.TVA).map(DeclarationFiscale::getDebut).toList();
         while (declares.contains(mois)) {

@@ -834,6 +834,32 @@ les retenues a la source des clients, la facturation electronique de l'administr
 
 Tests : `CalculFiscalTest`, `ImpotsEtBilansTest`.
 
+## Comptes et factures fournisseurs
+
+Le mode d'emploi illustre, ecrit pour les commercants :
+[docs/guide-comptes-et-fournisseurs.md](docs/guide-comptes-et-fournisseurs.md). Ici, la note technique
+(paquet `tresorerie/`, migration V51). Ouvert a tous les commerces, sans option ; `/tresorerie/**` est
+reserve a l'administrateur et au comptable.
+
+- **Aucun solde n'est stocke.** `Mouvements` reunit en une requete tout ce qui fait bouger l'argent
+  (reglements, sorties et ecarts de caisse, depenses, salaires, avances, fournisseurs, operations) et
+  le solde se calcule a la lecture, a partir du montant et du jour de depart du compte.
+- **`affectation_moyen`** dit quel compte recoit un moyen de paiement, et depuis quel jour. Changer de
+  banque ne deplace pas le passe. Un moyen sans compte est signale, jamais perdu.
+- **Une facture ecrit sa depense** : le bilan, la TVA recuperable et le classeur la lisent la, et elle ne
+  se corrige que depuis la facture. Payee au tiroir, elle cree la sortie de caisse, que le bilan ne
+  recompte pas.
+- **Une commande recue sans facture** est proposee. Les anciennes se reprennent « deja payees », sans
+  toucher aucun solde, ou « encore dues ».
+
+Regles du Code general des impots, edition 2026 : especes a partir de 100 000 F (articles 8 bis et 143),
+retenue de 10 % sur les loyers (articles 87 et 88), retenue de 5,5 % sur les honoraires (article 92 bis),
+TVA d'un service recuperable a son paiement (articles 134 et 143), precompte sur achats (article 21).
+La retenue de TVA de l'article 149 n'est pas traitee : elle ne vise que l'Etat et les entreprises d'une
+liste ministerielle. La commission de Xen n'est pas deduite du compte Xen : elle se corrige a la main.
+
+Tests : `ComptesEtFournisseursTest`.
+
 ## Tests
 
 ```bash

@@ -39,6 +39,7 @@
           <li><a href="#lots">Lots et dates de péremption</a></li>
           <li><a href="#commandes-clients">Commandes clients</a></li>
           <li><a href="#achats">Commander et recevoir</a></li>
+          <li><a href="#argent">Comptes et factures fournisseurs</a></li>
           <li><a href="#rapports">Ventes et marge</a></li>
           <li><a href="#pertes">Pertes et impayés</a></li>
           <li><a href="#comptabilite">Comptabilité</a></li>
@@ -468,6 +469,7 @@
             incomplète laisse la commande en <strong>reliquat</strong> : elle reste dans « À
             recevoir » pour la suite.
           </p>
+          <p>L’administrateur et le comptable trouvent ici <strong>Noter la facture</strong>, pour la payer ensuite : voir <a href="#argent">Comptes et factures fournisseurs</a>.</p>
           <p>Si le reliquat n’arrivera jamais, <strong>clôturez-le</strong> avec son motif. Rien n’entre en stock : clôturer, c’est constater une absence.</p>
           <h3>Réapprovisionner</h3>
           <p>
@@ -482,6 +484,60 @@
             fournisseur d’un article jamais acheté, puis <strong>Créer les commandes</strong> : une par
             fournisseur, <strong>en préparation</strong>. Rien ne part sans être relu et validé dans les achats.
           </p>
+        </section>
+
+        <section id="argent">
+          <h2><span class="pastille-icone"><svg aria-hidden="true"><use href="/images/icones.svg?v=2#caisse" /></svg></span>Comptes et factures fournisseurs</h2>
+          <ul class="qui"><li>Administrateur</li><li>Comptable</li></ul>
+          <p>
+            Le menu <strong>Argent</strong> répond à deux questions : combien me reste-t-il, et combien
+            dois-je à mes fournisseurs ? GestionStock ne déplace pas l’argent : vous payez comme d’habitude,
+            puis vous le notez.
+          </p>
+          <h3>Suivre ses comptes</h3>
+          <ol>
+            <li>Dans <strong>Comptes et soldes</strong>, ajoutez un compte par endroit où vous gardez de l’argent : la caisse, la banque, votre numéro Mobile Money.</li>
+            <li>Écrivez ce qu’il contenait le matin du jour de départ.</li>
+            <li>Cochez les paiements qui arrivent dessus : les virements à la banque, par exemple.</li>
+          </ol>
+          <p>
+            Ensuite, le solde bouge tout seul : les clients qui paient, les fournisseurs, les dépenses, les
+            salaires. <strong>Voir le détail</strong> montre chaque mouvement du mois.
+          </p>
+          <figure class="capture">
+            <img src="/images/comptes-et-soldes.webp" alt="La caisse, la banque et le compte Mobile Money, avec ce qu’il reste sur chacun" width="1400" height="831" loading="lazy" />
+            <figcaption>Tout votre argent en haut, puis compte par compte. Montants inventés.</figcaption>
+          </figure>
+          <h3>Dire ce qui est déjà payé</h3>
+          <p>
+            La première fois, <strong>Factures fournisseurs</strong> montre les commandes que vous avez reçues
+            par le passé. Cochez-les, puis choisissez <strong>Déjà payées</strong> ou <strong>Encore dues</strong>.
+            « Déjà payées » ne change aucun solde.
+          </p>
+          <figure class="capture">
+            <img src="/images/reprise-fournisseurs.webp" alt="Les commandes reçues sans facture, à marquer déjà payées ou encore dues" width="1400" height="831" loading="lazy" />
+            <figcaption>Plusieurs commandes se rangent d’un coup. Fournisseurs inventés.</figcaption>
+          </figure>
+          <h3>Noter et payer une facture</h3>
+          <ol>
+            <li>Une commande reçue prépare sa facture : touchez <strong>Noter la facture</strong> et vérifiez le montant. Pour un loyer ou une réparation, prenez <strong>Noter une facture</strong>.</li>
+            <li>Ouvrez la facture, puis <strong>Payer</strong> : choisissez le compte et le montant. Vous pouvez payer en plusieurs fois.</li>
+            <li>L’argent vient d’un tiroir de caisse ? Dites lequel : le caissier n’aura pas de manque le soir.</li>
+          </ol>
+          <figure class="capture">
+            <img src="/images/payer-fournisseur.webp" alt="Le paiement d’une facture fournisseur, avec un avertissement sur les espèces" width="1400" height="1368" loading="lazy" />
+            <figcaption>L’application prévient avant un paiement en espèces qui coûterait cher. Montants inventés.</figcaption>
+          </figure>
+          <h3>Ce que la loi demande</h3>
+          <ul>
+            <li><strong>À partir de 100 000 F, évitez les espèces.</strong> Au régime du réel, la facture ne baisse plus votre impôt et sa TVA est perdue.</li>
+            <li><strong>Gardez 10 % du loyer</strong> et versez-les aux impôts avant le 15 du mois suivant. L’application calcule les deux parts et vous le rappelle.</li>
+            <li><strong>Demandez une facture électronique</strong> avec le numéro d’impôt (NIU) du fournisseur.</li>
+          </ul>
+          <div class="encadre">
+            <svg aria-hidden="true"><use href="/images/icones.svg?v=2#info" /></svg>
+            <p>Il existe des exceptions : demandez à votre comptable en cas de doute. Le <a href="https://github.com/poudjoum/GestionStock_V2/blob/master/docs/guide-comptes-et-fournisseurs.md" rel="noopener">guide complet des comptes et des fournisseurs</a> explique chaque écran.</p>
+          </div>
         </section>
 
         <section id="rapports">
@@ -586,7 +642,8 @@
           <h3>Noter ses dépenses</h3>
           <p>
             Dans <strong>Dépenses</strong>, notez le loyer, l’électricité, les factures. Laissez de côté ce qui
-            est déjà sorti de la caisse, les impôts versés et la paie faite ici : c’est déjà compté.
+            est déjà sorti de la caisse, les <a href="#argent">factures fournisseurs</a>, les impôts versés et
+            la paie faite ici : c’est déjà compté.
           </p>
           <h3>Suivre ses déclarations</h3>
           <p>

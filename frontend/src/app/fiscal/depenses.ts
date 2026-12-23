@@ -1,5 +1,6 @@
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { DecimalPipe } from '@angular/common';
+import { RouterLink } from '@angular/router';
 import { FormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { MatCheckboxModule } from '@angular/material/checkbox';
@@ -13,6 +14,7 @@ import { messageDErreur } from '../noyau/erreurs';
 import { MODES_DE_REGLEMENT, XEN, libelleDuMode } from '../noyau/reglements';
 import { jourLisible, ouNul } from '../personnel/personnel.service';
 import { iso } from '../rapports/periodes';
+import { Compte, Tresorerie } from '../tresorerie/tresorerie.service';
 import { CategorieDepense, Depense, Fiscal, tvaComprise } from './fiscal.service';
 
 /** Ce que le commerce paie hors du tiroir-caisse : le loyer, la banque, une facture par virement. */
@@ -27,6 +29,7 @@ import { CategorieDepense, Depense, Fiscal, tvaComprise } from './fiscal.service
     MatIconModule,
     MatInputModule,
     MatSelectModule,
+    RouterLink,
     EnTetePage,
     EtatVide,
     Section,
@@ -36,6 +39,7 @@ import { CategorieDepense, Depense, Fiscal, tvaComprise } from './fiscal.service
 })
 export class DepensesEcran implements OnInit {
   private readonly service = inject(Fiscal);
+  private readonly tresorerie = inject(Tresorerie);
   private readonly snack = inject(MatSnackBar);
 
   protected readonly jour = jourLisible;
@@ -47,6 +51,7 @@ export class DepensesEcran implements OnInit {
   protected readonly depenses = signal<Depense[] | null>(null);
   /** La TVA ne se demande qu'au reel : a l'IGS, elle ne se recupere jamais. */
   protected readonly reel = signal(false);
+  protected readonly comptes = signal<Compte[]>([]);
   protected readonly saisie = signal<Depense | null>(null);
   protected readonly aSupprimer = signal<number | null>(null);
   protected readonly erreur = signal<string | null>(null);
@@ -58,6 +63,7 @@ export class DepensesEcran implements OnInit {
   ngOnInit(): void {
     this.service.categories().subscribe({ next: (c) => this.categories.set(c), error: () => undefined });
     this.service.reglages().subscribe({ next: (r) => this.reel.set(r.regime === 'REEL'), error: () => undefined });
+    this.tresorerie.comptes().subscribe({ next: (v) => this.comptes.set(v.comptes.filter((c) => !c.ferme)), error: () => undefined });
     this.charger();
   }
 
@@ -85,6 +91,8 @@ export class DepensesEcran implements OnInit {
       tvaDeductible: null,
       moisTva: null,
       tvaRefusee: null,
+      idCompte: null,
+      idFactureFournisseur: null,
     });
   }
 

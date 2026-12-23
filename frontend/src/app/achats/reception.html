@@ -15,6 +15,9 @@
         Reliquat
       </span>
     }
+    @if (peutPayer() && c?.id) {
+      <a mat-button routerLink="/factures-fournisseurs" [queryParams]="{ commande: c?.id }">Noter la facture</a>
+    }
     @if (!chargement() && attendu() > 0) {
       <button mat-button (click)="toutRecu()">Tout reçu</button>
     }

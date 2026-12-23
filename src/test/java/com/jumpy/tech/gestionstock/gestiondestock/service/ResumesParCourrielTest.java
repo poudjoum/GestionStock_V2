@@ -158,7 +158,7 @@ class ResumesParCourrielTest extends AbstractIntegrationTest {
     @Test
     void une_journee_sans_vente_n_envoie_rien() {
         resumes.envoyer(hier.plusDays(20));
-        assertThat(courriels()).isEmpty();
+        assertThat(resumesDeLaVeille()).isEmpty();
     }
 
     @Test

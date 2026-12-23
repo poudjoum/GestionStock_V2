@@ -41,13 +41,18 @@ export interface Depense {
   niuFournisseur: string | null;
   montantTtc: number | null;
   montantTva: number | null;
-  moyen: ModeReglement;
+  /** Nul : une facture fournisseur pas encore payee. */
+  moyen: ModeReglement | null;
   reference: string | null;
   factureElectronique: boolean;
   tvaDeductible: number | null;
   moisTva: string | null;
   /** Pourquoi la TVA ne se recupere pas ; nul quand elle se recupere. */
   tvaRefusee: string | null;
+  /** Le compte d'ou l'argent est parti ; nul : celui qui recoit ce moyen de paiement. */
+  idCompte: number | null;
+  /** Nee d'une facture fournisseur : elle se corrige la-bas. */
+  idFactureFournisseur: number | null;
 }
 
 export interface CategorieDepense {

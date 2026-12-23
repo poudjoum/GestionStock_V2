@@ -1,0 +1,172 @@
+<div class="page">
+  <gs-en-tete-page titre="Comptes et soldes" sousTitre="Où est l’argent du commerce, et combien il en reste à chaque endroit.">
+    @if (ouverts().length) {
+      <button mat-stroked-button (click)="nouvelleOperation()"><mat-icon>swap_horiz</mat-icon> Noter une opération</button>
+      <button mat-flat-button (click)="nouveau('BANQUE')"><mat-icon>add</mat-icon> Ajouter un compte</button>
+    }
+  </gs-en-tete-page>
+
+  @if (erreur(); as m) {
+    <p class="message-erreur mb-4" role="alert"><mat-icon aria-hidden="true">error_outline</mat-icon><span>{{ m }}</span></p>
+  }
+
+  @if (saisie(); as c) {
+    <gs-section class="mb-4" [titre]="c.id ? 'Modifier le compte' : 'Nouveau compte'"
+                description="Choisissez un jour de départ et écrivez ce qu’il y avait sur ce compte ce matin-là, avant la première vente. L’application compte la suite.">
+      <div class="grid items-start gap-3 sm:grid-cols-2">
+        <mat-form-field appearance="outline" subscriptSizing="dynamic">
+          <mat-label>Quel genre de compte ?</mat-label>
+          <mat-select [(ngModel)]="c.type" (selectionChange)="c.id ? null : nouveau($event.value)">
+            @for (t of types; track t.code) { <mat-option [value]="t.code">{{ t.libelle }}</mat-option> }
+          </mat-select>
+        </mat-form-field>
+        <mat-form-field appearance="outline" subscriptSizing="dynamic">
+          <mat-label>Nom du compte</mat-label>
+          <input matInput maxlength="80" [(ngModel)]="c.nom" placeholder="Afriland, Orange Money…" />
+        </mat-form-field>
+        <mat-form-field appearance="outline" subscriptSizing="dynamic">
+          <mat-label>Suivi depuis le matin du</mat-label>
+          <input matInput type="date" [max]="aujourdhui" [(ngModel)]="c.depuis" />
+          <mat-hint>Ce qui s’est passé avant ce jour n’est pas compté</mat-hint>
+        </mat-form-field>
+        <mat-form-field appearance="outline" subscriptSizing="dynamic">
+          <mat-label>Ce qu’il contenait ce matin-là (F)</mat-label>
+          <input matInput type="number" inputmode="numeric" [(ngModel)]="c.soldeDepart" />
+        </mat-form-field>
+        @if (c.type !== 'CAISSE') {
+          <mat-form-field appearance="outline" subscriptSizing="dynamic">
+            <mat-label>{{ c.type === 'BANQUE' ? 'Numéro du compte' : 'Numéro de téléphone' }} (facultatif)</mat-label>
+            <input matInput maxlength="60" [(ngModel)]="c.numero" />
+          </mat-form-field>
+        }
+      </div>
+      <h3 class="mb-1 mt-4 font-medium">Quels paiements arrivent sur ce compte ?</h3>
+      <p class="mb-2 text-sm" style="color: var(--gs-encre-3)">Quand un client paie ainsi, l’argent s’ajoute ici tout seul. Un moyen de paiement va sur un seul compte à la fois.</p>
+      <div class="flex flex-col">
+        @for (m of moyens; track m.valeur) {
+          <mat-checkbox [ngModel]="c.recoit.includes(m.valeur)" (ngModelChange)="basculer(c, m.valeur, $event)">
+            {{ m.libelle }}
+            @if (dejaRecu(m.valeur, c); as nom) { <span class="text-xs" style="color: var(--gs-encre-3)">(va aujourd’hui sur « {{ nom }} »)</span> }
+          </mat-checkbox>
+        }
+      </div>
+      @if (c.type === 'XEN') {
+        <p class="mt-2 text-sm" style="color: var(--gs-encre-3)">Xen garde 1 % sur chaque paiement. Le solde exact se lit dans « Compte Xen » ; corrigez celui-ci de temps en temps.</p>
+      }
+      <div class="mt-4 flex flex-wrap gap-2">
+        <button mat-flat-button [disabled]="envoi() || !c.nom || c.soldeDepart === null || !c.depuis" (click)="enregistrer(c)">Enregistrer</button>
+        <button mat-button (click)="saisie.set(null)">Annuler</button>
+        @if (c.id) { <button mat-button class="ml-auto" [disabled]="envoi()" (click)="fermer(c, true)">Fermer ce compte</button> }
+      </div>
+    </gs-section>
+  }
+
+  @if (operation(); as o) {
+    <gs-section class="mb-4" titre="Noter une opération" description="Pour l’argent qui bouge sans vente ni achat. Les ventes, les factures fournisseurs, les dépenses et les salaires se comptent déjà tout seuls.">
+      <div class="grid items-start gap-3 sm:grid-cols-2">
+        <mat-form-field class="sm:col-span-2" appearance="outline" subscriptSizing="dynamic">
+          <mat-label>Quelle opération ?</mat-label>
+          <mat-select [(ngModel)]="o.type">
+            @for (t of operations; track t.code) { <mat-option [value]="t.code">{{ t.libelle }}</mat-option> }
+          </mat-select>
+          <mat-hint>{{ aide(o.type) }}</mat-hint>
+        </mat-form-field>
+        <mat-form-field appearance="outline" subscriptSizing="dynamic">
+          <mat-label>{{ o.type === 'TRANSFERT' ? 'L’argent part de' : 'Compte' }}</mat-label>
+          <mat-select [(ngModel)]="o.idCompte">
+            @for (c of ouverts(); track c.id) { <mat-option [value]="c.id">{{ c.nom }} · {{ c.solde | number }} F</mat-option> }
+          </mat-select>
+        </mat-form-field>
+        @if (o.type === 'TRANSFERT') {
+          <mat-form-field appearance="outline" subscriptSizing="dynamic">
+            <mat-label>Il arrive sur</mat-label>
+            <mat-select [(ngModel)]="o.idCompteDestination">
+              @for (c of ouverts(); track c.id) { @if (c.id !== o.idCompte) { <mat-option [value]="c.id">{{ c.nom }} · {{ c.solde | number }} F</mat-option> } }
+            </mat-select>
+          </mat-form-field>
+        }
+        <mat-form-field appearance="outline" subscriptSizing="dynamic">
+          <mat-label>Montant (F)</mat-label>
+          <input matInput type="number" inputmode="numeric" [(ngModel)]="o.montant" />
+        </mat-form-field>
+        <mat-form-field appearance="outline" subscriptSizing="dynamic">
+          <mat-label>Le</mat-label>
+          <input matInput type="date" [max]="aujourdhui" [(ngModel)]="o.jour" />
+        </mat-form-field>
+        <mat-form-field appearance="outline" subscriptSizing="dynamic">
+          <mat-label>{{ o.type === 'AJUSTEMENT' ? 'Pourquoi ?' : 'Précision (facultatif)' }}</mat-label>
+          <input matInput maxlength="200" [(ngModel)]="o.motif" />
+        </mat-form-field>
+        <mat-form-field appearance="outline" subscriptSizing="dynamic">
+          <mat-label>N° du reçu ou du bordereau (facultatif)</mat-label>
+          <input matInput maxlength="100" [(ngModel)]="o.reference" />
+        </mat-form-field>
+      </div>
+      <div class="mt-4 flex gap-2">
+        <button mat-flat-button [disabled]="envoi() || !o.montant || !o.idCompte || !o.jour || (o.type === 'TRANSFERT' && !o.idCompteDestination)" (click)="noter(o)">Enregistrer</button>
+        <button mat-button (click)="operation.set(null)">Annuler</button>
+      </div>
+    </gs-section>
+  }
+
+  @if (vue(); as v) {
+    @if (ouverts().length) {
+      @for (s of v.sansCompte; track s.moyen) {
+        <p class="mb-3 flex gap-2 rounded-lg px-4 py-3 text-sm" style="background: var(--gs-alerte-fond); color: var(--gs-alerte)">
+          <mat-icon aria-hidden="true" class="shrink-0">help_outline</mat-icon>
+          <span>{{ moyen(s.moyen) }} :
+            @if (s.entrees) { {{ s.entrees | number }} F reçus }@if (s.entrees && s.sorties) { et }@if (s.sorties) { {{ s.sorties | number }} F payés }
+            sans compte. Dites sur quel compte va ce moyen de paiement : modifiez un compte ou ajoutez-en un.</span>
+        </p>
+      }
+      <div class="mb-4 grid gap-3 sm:grid-cols-2">
+        <gs-tuile libelle="En tout" icone="account_balance_wallet" [valeur]="v.total" unite="F" [detail]="'Sur ' + ouverts().length + ' compte(s), à cet instant'"
+                  [ton]="v.total < 0 ? 'danger' : 'normal'" />
+      </div>
+      <ul class="m-0 grid list-none gap-3 p-0 sm:grid-cols-2">
+        @for (c of ouverts(); track c.id) {
+          <li class="carte p-4">
+            <div class="flex items-start gap-3">
+              <mat-icon aria-hidden="true" style="color: var(--gs-encre-3)">{{ typeDeCompte(c.type).icone }}</mat-icon>
+              <div class="min-w-0 flex-1">
+                <h2 class="m-0 truncate text-base font-medium">{{ c.nom }}</h2>
+                <p class="m-0 text-xs" style="color: var(--gs-encre-3)">{{ c.numero || typeDeCompte(c.type).libelle }}</p>
+              </div>
+              <button mat-icon-button (click)="corriger(c)" [attr.aria-label]="'Modifier ' + c.nom"><mat-icon>edit</mat-icon></button>
+            </div>
+            <p class="nombre my-2 text-2xl font-semibold" [style.color]="(c.solde ?? 0) < 0 ? 'var(--gs-danger)' : null">{{ c.solde | number }} F</p>
+            @if ((c.solde ?? 0) < 0) {
+              <p class="mb-2 mt-0 text-sm" style="color: var(--gs-danger)">Il est sorti plus que ce qu’il y avait : une entrée manque, ou le solde de départ est faux.</p>
+            }
+            <div class="flex items-center gap-2">
+              <span class="min-w-0 flex-1 text-xs" style="color: var(--gs-encre-3)">
+                @if (c.recoit.length) { Reçoit : @for (m of c.recoit; track m) { {{ moyen(m) }}{{ $last ? '' : ', ' }} } } @else { Ne reçoit aucun paiement de client }
+              </span>
+              <a mat-button [routerLink]="['/tresorerie', c.id]">Voir le détail</a>
+            </div>
+          </li>
+        }
+      </ul>
+      @if (fermes().length) {
+        <button mat-button class="mt-3" (click)="voirFermes.set(!voirFermes())">{{ voirFermes() ? 'Masquer' : 'Voir' }} les comptes fermés ({{ fermes().length }})</button>
+        @if (voirFermes()) {
+          @for (c of fermes(); track c.id) {
+            <p class="carte mt-2 flex items-center gap-2 px-4 py-2"><span class="flex-1">{{ c.nom }}</span>
+              <a mat-button [routerLink]="['/tresorerie', c.id]">Détail</a><button mat-button [disabled]="envoi()" (click)="fermer(c, false)">Rouvrir</button></p>
+          }
+        }
+      }
+    } @else if (!saisie()) {
+      <gs-etat-vide icone="account_balance_wallet" titre="Commencez par vos comptes"
+                    texte="Ajoutez un compte par endroit où vous gardez de l’argent : la caisse, la banque, votre numéro Orange Money ou MTN. Vous verrez ensuite ce qu’il reste sur chacun.">
+        <div class="mt-3 flex flex-wrap justify-center gap-2">
+          <button mat-flat-button (click)="nouveau('CAISSE')"><mat-icon>point_of_sale</mat-icon> Ma caisse</button>
+          <button mat-stroked-button (click)="nouveau('BANQUE')"><mat-icon>account_balance</mat-icon> Ma banque</button>
+          <button mat-stroked-button (click)="nouveau('MOBILE_MONEY')"><mat-icon>smartphone</mat-icon> Mobile Money</button>
+        </div>
+      </gs-etat-vide>
+    }
+  } @else if (!erreur()) {
+    <div class="squelette h-48"></div>
+  }
+</div>

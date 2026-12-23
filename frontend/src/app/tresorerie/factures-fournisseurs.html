@@ -1,0 +1,304 @@
+<div class="page">
+  <gs-en-tete-page titre="Factures fournisseurs" sousTitre="Ce que vous devez à vos fournisseurs, et ce que vous leur avez payé.">
+    <button mat-flat-button (click)="nouvelle()"><mat-icon>add</mat-icon> Noter une facture</button>
+  </gs-en-tete-page>
+
+  @if (erreur(); as m) {
+    <p class="message-erreur mb-4" role="alert"><mat-icon aria-hidden="true">error_outline</mat-icon><span>{{ m }}</span></p>
+  }
+
+  @if (saisie(); as f) {
+    <gs-section class="mb-4" [titre]="f.id ? 'Corriger la facture' : 'Nouvelle facture'"
+                [description]="f.idCommande ? 'Commande ' + f.codeCommande + '. Le montant vient de la commande : vérifiez-le avec la facture papier.' : 'Pour une facture sans commande : loyer, réparation, comptable, publicité…'">
+      <div class="grid items-start gap-3 sm:grid-cols-2">
+        @if (f.idCommande) {
+          <p class="m-0 self-center"><span class="block text-xs" style="color: var(--gs-encre-3)">Fournisseur</span><span class="font-medium">{{ f.fournisseur }}</span></p>
+        } @else {
+          <mat-form-field appearance="outline" subscriptSizing="dynamic">
+            <mat-label>Fournisseur</mat-label>
+            <mat-select [(ngModel)]="f.idFournisseur" (selectionChange)="changerFournisseur(f)">
+              @for (x of fournisseurs(); track x.id) { <mat-option [value]="x.id">{{ x.prenom }} {{ x.nom }}</mat-option> }
+            </mat-select>
+            <mat-hint>Il manque ? Ajoutez-le dans <a routerLink="/fournisseurs">Fournisseurs</a></mat-hint>
+          </mat-form-field>
+        }
+        <mat-form-field appearance="outline" subscriptSizing="dynamic">
+          <mat-label>Pour quoi ?</mat-label>
+          <mat-select [(ngModel)]="f.categorie" (selectionChange)="changerCategorie(f)" [disabled]="!!f.idCommande">
+            @for (c of categories(); track c.code) { <mat-option [value]="c.code">{{ c.libelle }}</mat-option> }
+          </mat-select>
+        </mat-form-field>
+        <mat-form-field appearance="outline" subscriptSizing="dynamic">
+          <mat-label>N° de la facture</mat-label>
+          <input matInput maxlength="60" [(ngModel)]="f.numero" />
+        </mat-form-field>
+        <mat-form-field appearance="outline" subscriptSizing="dynamic">
+          <mat-label>Total de la facture (F)</mat-label>
+          <input matInput type="number" min="1" inputmode="numeric" [(ngModel)]="f.montantTtc" />
+          <mat-hint>Taxes comprises</mat-hint>
+        </mat-form-field>
+        <mat-form-field appearance="outline" subscriptSizing="dynamic">
+          <mat-label>Date de la facture</mat-label>
+          <input matInput type="date" [max]="aujourdhui" [(ngModel)]="f.jour" />
+        </mat-form-field>
+        <mat-form-field appearance="outline" subscriptSizing="dynamic">
+          <mat-label>À payer avant le (facultatif)</mat-label>
+          <input matInput type="date" [min]="f.jour" [(ngModel)]="f.echeance" />
+        </mat-form-field>
+        <mat-form-field class="sm:col-span-2" appearance="outline" subscriptSizing="dynamic">
+          <mat-label>Précision (facultatif)</mat-label>
+          <input matInput maxlength="200" [(ngModel)]="f.libelle" />
+        </mat-form-field>
+      </div>
+
+      <h3 class="mb-3 mt-4 font-medium">Les impôts sur cette facture</h3>
+      <div class="grid items-start gap-3 sm:grid-cols-2">
+        <div class="flex flex-wrap items-center gap-2">
+          <mat-form-field class="grow" appearance="outline" subscriptSizing="dynamic">
+            <mat-label>TVA écrite sur la facture (F)</mat-label>
+            <input matInput type="number" min="0" inputmode="numeric" [(ngModel)]="f.montantTva" />
+            <mat-hint>Laissez vide s’il n’y en a pas</mat-hint>
+          </mat-form-field>
+          <button mat-stroked-button type="button" [disabled]="!f.montantTtc" (click)="calculerTva(f)">Calculer à 19,25 %</button>
+        </div>
+        <mat-form-field appearance="outline" subscriptSizing="dynamic">
+          <mat-label>NIU du fournisseur (numéro d’impôt)</mat-label>
+          <input matInput maxlength="30" [(ngModel)]="f.niuFournisseur" />
+        </mat-form-field>
+        @if (f.categorie === 'MARCHANDISES') {
+          <mat-form-field appearance="outline" subscriptSizing="dynamic">
+            <mat-label>Précompte sur achats (F)</mat-label>
+            <input matInput type="number" min="0" inputmode="numeric" [(ngModel)]="f.precompte" />
+            <mat-hint>Écrit sur la facture d’un industriel ou d’un importateur. C’est une avance sur votre impôt.</mat-hint>
+          </mat-form-field>
+        } @else {
+          <mat-form-field appearance="outline" subscriptSizing="dynamic">
+            <mat-label>Retenue pour les impôts</mat-label>
+            <mat-select [(ngModel)]="f.retenue" [disabled]="f.reglements.length > 0">
+              <mat-option value="AUCUNE">Aucune</mat-option>
+              <mat-option value="LOYER">Loyer : 10 %</mat-option>
+              <mat-option value="HONORAIRES">Honoraires : 5,5 %</mat-option>
+            </mat-select>
+            @if (f.categorie === 'LOYER') {
+              <mat-hint>La loi vous demande de garder 10 % du loyer et de les verser aux impôts. {{ vue()?.regime === 'REEL' ? 'Sauf si le bailleur en est dispensé.' : 'À l’IGS, mettez « Aucune » si votre bailleur est au régime réel.' }}</mat-hint>
+            } @else if (f.categorie === 'HONORAIRES') {
+              <mat-hint>Demandée si vous dépendez de la DGE ou d’un CIME (centres des grandes et moyennes entreprises).</mat-hint>
+            }
+          </mat-form-field>
+        }
+      </div>
+      <mat-checkbox class="mt-2" [(ngModel)]="f.factureElectronique">C’est une facture électronique des impôts</mat-checkbox>
+      @if (f.retenue !== 'AUCUNE' && f.montantTtc) {
+        <p class="mb-0 mt-3 rounded-lg px-4 py-3 text-sm" style="background: var(--gs-surface-2, var(--gs-alerte-fond))">
+          Vous paierez <strong class="nombre">{{ f.montantTtc - retenueDe(f) | number }} F</strong> au fournisseur, et <strong class="nombre">{{ retenueDe(f) | number }} F</strong> aux impôts, avant le 15 du mois qui suit le paiement.
+        </p>
+      }
+      <div class="mt-4 flex gap-2">
+        <button mat-flat-button [disabled]="envoi() || !f.montantTtc || !f.jour || !f.idFournisseur" (click)="enregistrer(f)">Enregistrer</button>
+        <button mat-button (click)="saisie.set(null)">Annuler</button>
+      </div>
+    </gs-section>
+  }
+
+  @if (vue(); as v) {
+    <div class="mb-4 grid gap-3 sm:grid-cols-3">
+      <gs-tuile libelle="Vous devez" icone="receipt_long" [valeur]="v.du" unite="F" detail="Factures notées, pas encore payées" />
+      <gs-tuile libelle="En retard" icone="schedule" [valeur]="v.enRetard" unite="F" [ton]="v.enRetard ? 'danger' : 'normal'" detail="La date limite est passée" />
+      <gs-tuile libelle="Reçu sans facture" icone="local_shipping" [valeur]="v.nonFacture" unite="F" [ton]="v.nonFacture ? 'attention' : 'normal'" [detail]="v.aFacturer.length + ' commande(s) à compléter'" />
+    </div>
+
+    @if (v.retenues.length) {
+      <gs-section class="mb-4" titre="À verser aux impôts" description="Ce que vous avez gardé sur les loyers et les honoraires. Cet argent n’est pas à vous : il est attendu avant le 15 du mois suivant.">
+        @for (r of v.retenues; track r.mois + r.retenue) {
+          <div class="flex flex-wrap items-center gap-3 border-t py-3" style="border-color: var(--gs-trait)">
+            <span class="min-w-0 flex-1"><span class="font-medium">{{ nomRetenue(r.retenue) }}, paiements de {{ nomMois(r.mois) }}</span>
+              <span class="block text-xs" [style.color]="r.enRetard ? 'var(--gs-danger)' : 'var(--gs-encre-3)'">{{ r.enRetard ? 'En retard : c’était' : 'À verser' }} avant le {{ jour(r.echeance) }}</span></span>
+            <span class="nombre font-medium">{{ r.reste | number }} F</span>
+            <button mat-stroked-button [disabled]="!comptes().length" (click)="reverser(r)">J’ai versé</button>
+          </div>
+          @if (reversement(); as x) {
+            @if (x.r === r) {
+              <div class="grid items-start gap-3 pb-3 sm:grid-cols-3">
+                <mat-form-field appearance="outline" subscriptSizing="dynamic"><mat-label>Depuis quel compte ?</mat-label>
+                  <mat-select [(ngModel)]="x.idCompte">@for (c of comptes(); track c.id) { <mat-option [value]="c.id">{{ c.nom }} · {{ c.solde | number }} F</mat-option> }</mat-select></mat-form-field>
+                <mat-form-field appearance="outline" subscriptSizing="dynamic"><mat-label>Versé le</mat-label><input matInput type="date" [max]="aujourdhui" [(ngModel)]="x.jour" /></mat-form-field>
+                <mat-form-field appearance="outline" subscriptSizing="dynamic"><mat-label>N° de quittance</mat-label><input matInput maxlength="100" [(ngModel)]="x.reference" /></mat-form-field>
+                <div class="flex gap-2 sm:col-span-3"><button mat-flat-button [disabled]="envoi() || !x.idCompte || !x.jour" (click)="validerReversement(x)">Enregistrer le versement</button><button mat-button (click)="reversement.set(null)">Annuler</button></div>
+              </div>
+            }
+          }
+        }
+        <p class="mb-0 mt-2 text-sm" style="color: var(--gs-encre-3)">Donnez aussi au fournisseur son attestation de retenue. Elle se fait sur le site des impôts.</p>
+      </gs-section>
+    }
+
+    @if (v.aFacturer.length) {
+      <gs-section class="mb-4" titre="Marchandise reçue, facture à compléter" description="Vous avez reçu ces commandes. Notez leur facture. Pour les anciennes, dites seulement si elles sont déjà payées.">
+        <div class="mb-2 flex flex-wrap items-center gap-2">
+          <mat-checkbox [ngModel]="choisies().size === v.aFacturer.length" [indeterminate]="choisies().size > 0 && choisies().size < v.aFacturer.length" (ngModelChange)="toutChoisir($event)">Tout choisir</mat-checkbox>
+          @if (choisies().size) {
+            <button mat-stroked-button [disabled]="envoi()" (click)="reprendre(true)">Déjà payées ({{ choisies().size }})</button>
+            <button mat-stroked-button [disabled]="envoi()" (click)="reprendre(false)">Encore dues ({{ choisies().size }})</button>
+            <span class="text-xs" style="color: var(--gs-encre-3)">« Déjà payées » ne change le solde d’aucun compte.</span>
+          }
+        </div>
+        <ul class="m-0 max-h-96 list-none overflow-y-auto p-0">
+          @for (a of v.aFacturer; track a.idCommande) {
+            <li class="flex items-center gap-2 border-t py-2" style="border-color: var(--gs-trait)">
+              <mat-checkbox [ngModel]="choisies().has(a.idCommande)" (ngModelChange)="choisir(a.idCommande, $event)" [aria-label]="'Choisir la commande ' + a.code" />
+              <span class="min-w-0 flex-1"><span class="block truncate font-medium">{{ a.fournisseur }}</span>
+                <span class="block truncate text-xs" style="color: var(--gs-encre-3)">{{ a.code }} · {{ jour(a.jour) }}</span></span>
+              <span class="nombre whitespace-nowrap">{{ a.montant | number }} F</span>
+              <button mat-button (click)="facturer(a)">Noter la facture</button>
+            </li>
+          }
+        </ul>
+      </gs-section>
+    }
+
+    <div class="mb-3 flex flex-wrap items-center gap-3">
+      <mat-form-field class="min-w-0 grow" appearance="outline" subscriptSizing="dynamic">
+        <mat-icon matPrefix>search</mat-icon><mat-label>Fournisseur, n° de facture ou commande</mat-label>
+        <input matInput [ngModel]="recherche()" (ngModelChange)="recherche.set($event)" />
+      </mat-form-field>
+      <mat-checkbox [ngModel]="payees()" (ngModelChange)="basculerPayees($event)">Montrer aussi les factures payées</mat-checkbox>
+    </div>
+
+    @if (factures().length) {
+      <ul class="m-0 flex list-none flex-col gap-2 p-0">
+        @for (f of factures(); track f.id) {
+          @let e = etat(f);
+          <li class="carte">
+            <button type="button" class="gs-focus flex w-full cursor-pointer flex-wrap items-center gap-x-3 gap-y-1 border-0 bg-transparent px-4 py-3 text-left" style="color: inherit; font: inherit"
+                    [attr.aria-expanded]="ouverte() === f.id" (click)="ouvrir(f)">
+              <span class="min-w-0 basis-full sm:flex-1 sm:basis-0"><span class="block truncate font-medium">{{ f.fournisseur }}</span>
+                <span class="block truncate text-xs" style="color: var(--gs-encre-3)">{{ f.numero ? 'N° ' + f.numero + ' · ' : '' }}{{ f.libelle }} · {{ jour(f.jour) }}{{ f.echeance && f.etat !== 'PAYEE' ? ' · à payer avant le ' + jour(f.echeance) : '' }}</span></span>
+              <span class="mr-auto sm:mr-0 sm:text-right"><span class="nombre block whitespace-nowrap font-medium">{{ (f.reste || f.montantTtc) | number }} F</span>
+                @if (f.reste && f.reste !== f.montantTtc) { <span class="nombre block whitespace-nowrap text-xs" style="color: var(--gs-encre-3)">sur {{ f.montantTtc | number }} F</span> }</span>
+              <gs-statut [ton]="e.ton" [icone]="e.icone">{{ e.texte }}</gs-statut>
+              <mat-icon aria-hidden="true">{{ ouverte() === f.id ? 'expand_less' : 'expand_more' }}</mat-icon>
+            </button>
+
+            @if (ouverte() === f.id) {
+              <div class="border-t px-4 py-3" style="border-color: var(--gs-trait)">
+                @for (a of f.alertes; track a) {
+                  <p class="mb-2 mt-0 flex gap-2 text-sm" style="color: var(--gs-alerte)"><mat-icon aria-hidden="true" class="shrink-0">info</mat-icon><span>{{ a }}.</span></p>
+                }
+                <dl class="m-0 grid grid-cols-2 gap-x-4 gap-y-1 text-sm sm:max-w-md">
+                  <dt style="color: var(--gs-encre-3)">Pour</dt><dd class="m-0 text-right">{{ categorie(f.categorie) }}</dd>
+                  <dt style="color: var(--gs-encre-3)">Total de la facture</dt><dd class="nombre m-0 text-right">{{ f.montantTtc | number }} F</dd>
+                  @if (f.montantTva) { <dt style="color: var(--gs-encre-3)">Dont TVA</dt><dd class="nombre m-0 text-right">{{ f.montantTva | number }} F</dd> }
+                  @if (f.precompte) { <dt style="color: var(--gs-encre-3)">Dont précompte</dt><dd class="nombre m-0 text-right">{{ f.precompte | number }} F</dd> }
+                  @if (f.montantRetenue) {
+                    <dt style="color: var(--gs-encre-3)">Gardé pour les impôts</dt><dd class="nombre m-0 text-right">− {{ f.montantRetenue | number }} F</dd>
+                    <dt style="color: var(--gs-encre-3)">À donner au fournisseur</dt><dd class="nombre m-0 text-right">{{ f.netAPayer | number }} F</dd>
+                  }
+                  <dt class="font-medium">Reste à payer</dt><dd class="nombre m-0 text-right font-medium">{{ f.reste | number }} F</dd>
+                </dl>
+
+                @if (f.reglements.length) {
+                  <h3 class="mb-1 mt-4 text-sm font-medium">Paiements</h3>
+                  @for (p of f.reglements; track p.id) {
+                    <div class="flex flex-wrap items-center gap-2 border-t py-1 text-sm" style="border-color: var(--gs-trait)">
+                      <span class="min-w-0 flex-1">{{ jour(p.jour) }} · {{ p.compte }} · {{ moyen(p.moyen ?? undefined) }}{{ p.reference ? ' · ' + p.reference : '' }}{{ p.duTiroir ? ' · pris dans le tiroir' : '' }}</span>
+                      <span class="nombre font-medium">{{ p.montant | number }} F</span>
+                      @if (aSupprimer() === 'p' + p.id) {
+                        <button mat-flat-button [disabled]="envoi()" (click)="retirerPaiement(f, p)">Retirer</button><button mat-button (click)="aSupprimer.set(null)">Garder</button>
+                      } @else {
+                        <button mat-icon-button (click)="aSupprimer.set('p' + p.id)" aria-label="Retirer ce paiement"><mat-icon>delete</mat-icon></button>
+                      }
+                    </div>
+                  }
+                }
+
+                @if (paiement(); as p) {
+                  <div class="mt-4 rounded-lg border p-4" style="border-color: var(--gs-trait)">
+                    <h3 class="mb-3 mt-0 font-medium">Payer cette facture</h3>
+                    <div class="grid items-start gap-3 sm:grid-cols-2">
+                      <mat-form-field appearance="outline" subscriptSizing="dynamic">
+                        <mat-label>L’argent part de quel compte ?</mat-label>
+                        <mat-select [(ngModel)]="p.idCompte" (selectionChange)="changerCompte(p)">
+                          @for (c of comptes(); track c.id) { <mat-option [value]="c.id">{{ c.nom }} · {{ c.solde | number }} F</mat-option> }
+                        </mat-select>
+                      </mat-form-field>
+                      <mat-form-field appearance="outline" subscriptSizing="dynamic">
+                        <mat-label>Montant payé (F)</mat-label>
+                        <input matInput type="number" min="1" [max]="f.reste" inputmode="numeric" [(ngModel)]="p.montant" />
+                        <mat-hint>Mettez moins si vous payez en plusieurs fois</mat-hint>
+                      </mat-form-field>
+                      @if (moyensDe(p).length > 1) {
+                        <mat-form-field appearance="outline" subscriptSizing="dynamic">
+                          <mat-label>Payé par</mat-label>
+                          <mat-select [(ngModel)]="p.moyen">@for (m of moyensDe(p); track m) { <mat-option [value]="m">{{ moyen(m) }}</mat-option> }</mat-select>
+                        </mat-form-field>
+                      }
+                      <mat-form-field appearance="outline" subscriptSizing="dynamic">
+                        <mat-label>Payé le</mat-label>
+                        <input matInput type="date" [max]="aujourdhui" [(ngModel)]="p.jour" />
+                      </mat-form-field>
+                      <mat-form-field appearance="outline" subscriptSizing="dynamic">
+                        <mat-label>N° du virement, du chèque ou du reçu</mat-label>
+                        <input matInput maxlength="100" [(ngModel)]="p.reference" />
+                      </mat-form-field>
+                      @if (p.moyen === 'ESPECES' && p.jour === aujourdhui && tiroirs().length) {
+                        <mat-form-field appearance="outline" subscriptSizing="dynamic">
+                          <mat-label>Où avez-vous pris l’argent ?</mat-label>
+                          <mat-select [(ngModel)]="p.idSession">
+                            <mat-option [value]="null">Au coffre, pas dans un tiroir ouvert</mat-option>
+                            @for (t of tiroirs(); track t.idSession) { <mat-option [value]="t.idSession">Tiroir de {{ t.caissier }} ({{ t.site }})</mat-option> }
+                          </mat-select>
+                          <mat-hint>Si c’est dans un tiroir, dites-le : le caissier n’aura pas de manque ce soir.</mat-hint>
+                        </mat-form-field>
+                      }
+                    </div>
+                    @if (compteDe(p); as c) {
+                      @if (p.jour < c.depuis) {
+                        <p class="mb-0 mt-3 text-sm" style="color: var(--gs-alerte)">« {{ c.nom }} » est suivi depuis le {{ jour(c.depuis) }}. Un paiement plus ancien ne change pas son solde.</p>
+                      } @else if ((p.montant ?? 0) > (c.solde ?? 0)) {
+                        <p class="mb-0 mt-3 text-sm" style="color: var(--gs-alerte)">Il n’y a que {{ c.solde | number }} F sur « {{ c.nom }} » : son solde passera sous zéro.</p>
+                      }
+                    }
+                    @if (aConfirmer(f, p)) {
+                      <div class="mt-3 rounded-lg px-4 py-3 text-sm" style="background: var(--gs-alerte-fond); color: var(--gs-alerte)">
+                        <p class="m-0"><strong>À partir de 100 000 F, évitez les espèces.</strong> La loi ne vous laisse plus déduire cette facture de votre impôt, et sa TVA est perdue. Payer en plusieurs fois n’y change rien. Préférez la banque ou Mobile Money.</p>
+                        <mat-checkbox class="mt-1" [(ngModel)]="p.confirme">J’ai compris, je paie en espèces</mat-checkbox>
+                      </div>
+                    }
+                    <div class="mt-4 flex gap-2">
+                      <button mat-flat-button [disabled]="envoi() || !p.montant || !p.idCompte || !p.jour || (aConfirmer(f, p) && !p.confirme)" (click)="validerPaiement(f, p)">Enregistrer le paiement</button>
+                      <button mat-button (click)="paiement.set(null)">Annuler</button>
+                    </div>
+                  </div>
+                } @else {
+                  <div class="mt-4 flex flex-wrap gap-2">
+                    @if (f.reste) {
+                      @if (comptes().length) {
+                        <button mat-flat-button (click)="payer(f)"><mat-icon>payments</mat-icon> Payer</button>
+                      } @else {
+                        <a mat-flat-button routerLink="/tresorerie">Ajoutez d’abord un compte</a>
+                      }
+                    }
+                    @if (!f.dejaPayee) { <button mat-stroked-button (click)="corriger(f)">Corriger</button> }
+                    @if (!f.reglements.length) {
+                      @if (aSupprimer() === 'f' + f.id) {
+                        <button mat-flat-button [disabled]="envoi()" (click)="supprimer(f)">Oui, supprimer</button><button mat-button (click)="aSupprimer.set(null)">Garder</button>
+                      } @else { <button mat-button (click)="aSupprimer.set('f' + f.id)">Supprimer</button> }
+                    }
+                  </div>
+                }
+              </div>
+            }
+          </li>
+        }
+      </ul>
+    } @else if (!saisie()) {
+      <gs-etat-vide icone="receipt_long" [titre]="recherche() ? 'Aucune facture trouvée' : 'Aucune facture à payer'"
+                    texte="Quand vous recevez une commande, sa facture se prépare ici. Vous pouvez aussi noter une facture sans commande, comme le loyer." />
+    }
+    @if (v.precompteAnnee) {
+      <p class="mt-4 text-sm" style="color: var(--gs-encre-2)">Précompte sur achats payé cette année : <strong class="nombre">{{ v.precompteAnnee | number }} F</strong>. C’est une avance : donnez ce chiffre et les factures à votre comptable, il le déduira de votre impôt.</p>
+    }
+  } @else if (!erreur()) {
+    <div class="squelette h-48"></div>
+  }
+</div>

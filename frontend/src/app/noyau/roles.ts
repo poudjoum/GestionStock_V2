@@ -30,13 +30,14 @@ export const LIBELLE_DES_ROLES: Record<Role, string> = {
  * les pense : ce qu'on vend, ce qu'on a en rayon, ce qu'on commande, ses clients, et les reglages
  * du commerce. `null` : l'entree se place au-dessus des groupes (l'accueil).
  */
-export type GroupeDeMenu = 'plateforme' | 'ventes' | 'stock' | 'achats' | 'rapports' | 'clients' | 'personnel' | 'impots' | 'reglages';
+export type GroupeDeMenu = 'plateforme' | 'ventes' | 'stock' | 'achats' | 'argent' | 'rapports' | 'clients' | 'personnel' | 'impots' | 'reglages';
 
 export const GROUPES: { id: GroupeDeMenu; libelle: string }[] = [
   { id: 'plateforme', libelle: 'Plateforme' },
   { id: 'ventes', libelle: 'Ventes' },
   { id: 'stock', libelle: 'Stock' },
   { id: 'achats', libelle: 'Achats' },
+  { id: 'argent', libelle: 'Argent' },
   { id: 'rapports', libelle: 'Rapports' },
   { id: 'clients', libelle: 'Clients et promos' },
   { id: 'personnel', libelle: 'Personnel' },
@@ -246,6 +247,22 @@ export const MENU: EntreeDeMenu[] = [
     // Ce qui est entre, par moyen de paiement. Plus pour le caissier : il y lisait ce que son
     // tiroir devait contenir avant de le compter.
     roles: ['ROLE_ADMIN', 'ROLE_MANAGER', 'ROLE_COMPTABLE'],
+  },
+  {
+    // Apres la recette : le comptable doit continuer d'arriver sur les siennes.
+    chemin: '/factures-fournisseurs',
+    groupe: 'argent',
+    libelle: 'Factures fournisseurs',
+    icone: 'request_quote',
+    // Ni le magasinier, qui recoit la marchandise, ni le gerant : memes personnes que la paie.
+    roles: ['ROLE_ADMIN', 'ROLE_COMPTABLE'],
+  },
+  {
+    chemin: '/tresorerie',
+    groupe: 'argent',
+    libelle: 'Comptes et soldes',
+    icone: 'account_balance',
+    roles: ['ROLE_ADMIN', 'ROLE_COMPTABLE'],
   },
   {
     chemin: '/campagnes',

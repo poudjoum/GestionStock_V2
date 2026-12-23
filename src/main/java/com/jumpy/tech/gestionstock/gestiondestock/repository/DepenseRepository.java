@@ -13,4 +13,6 @@ public interface DepenseRepository extends JpaRepository<Depense, Long> {
     List<Depense> findAllByIdEntrepriseAndJourBetweenOrderByJourDescIdDesc(Long idEntreprise, LocalDate debut, LocalDate fin);
 
     List<Depense> findAllByIdEntreprise(Long idEntreprise);
+
+    Optional<Depense> findByIdFactureFournisseur(Long idFactureFournisseur);
 }

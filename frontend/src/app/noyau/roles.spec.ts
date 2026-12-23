@@ -70,6 +70,20 @@ describe('l’option Impôts et bilans', () => {
   });
 });
 
+describe('l’argent du commerce', () => {
+  const argent = (roles: Parameters<typeof groupesPour>[0]) =>
+    groupesPour(roles)
+      .find((g) => g.id === 'argent')
+      ?.entrees.map((e) => e.chemin);
+
+  it('se montre à l’administrateur et au comptable seulement', () => {
+    expect(argent(['ROLE_ADMIN'])).toEqual(['/factures-fournisseurs', '/tresorerie']);
+    expect(argent(['ROLE_COMPTABLE'])).toEqual(['/factures-fournisseurs', '/tresorerie']);
+    expect(argent(['ROLE_MANAGER'])).toBeUndefined();
+    expect(argent(['ROLE_MAGASINIER'])).toBeUndefined();
+  });
+});
+
 describe('accueilPour', () => {
   it('garde à chaque rôle son écran d’arrivée', () => {
     expect(accueilPour(['ROLE_SUPER_ADMIN'])).toBe('/commerces');

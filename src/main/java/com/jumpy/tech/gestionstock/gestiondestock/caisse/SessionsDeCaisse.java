@@ -1,5 +1,7 @@
 package com.jumpy.tech.gestionstock.gestiondestock.caisse;
 
+import com.jumpy.tech.gestionstock.gestiondestock.repository.ReglementFournisseurRepository;
+import com.jumpy.tech.gestionstock.gestiondestock.tresorerie.TresorerieDtos.TiroirOuvertDto;
 import com.jumpy.tech.gestionstock.gestiondestock.caisse.SessionCaisseDtos.ClotureDto;
 import com.jumpy.tech.gestionstock.gestiondestock.caisse.SessionCaisseDtos.EncaissementDto;
 import com.jumpy.tech.gestionstock.gestiondestock.caisse.SessionCaisseDtos.LigneBilletageDto;
@@ -82,6 +84,7 @@ public class SessionsDeCaisse {
     private final Cloisonnement cloisonnement;
     private final SiteCourant siteCourant;
     private final NotificationService notifications;
+    private final ReglementFournisseurRepository paiementsFournisseurs;
 
     public SessionsDeCaisse(SessionCaisseRepository sessionRepository,
                             LigneBilletageRepository billetageRepository,
@@ -91,7 +94,8 @@ public class SessionsDeCaisse {
                             UtilisateurRepository utilisateurRepository,
                             Cloisonnement cloisonnement,
                             SiteCourant siteCourant,
-                            NotificationService notifications) {
+                            NotificationService notifications,
+                            ReglementFournisseurRepository paiementsFournisseurs) {
         this.sessionRepository = sessionRepository;
         this.billetageRepository = billetageRepository;
         this.mouvementRepository = mouvementRepository;
@@ -101,6 +105,7 @@ public class SessionsDeCaisse {
         this.cloisonnement = cloisonnement;
         this.siteCourant = siteCourant;
         this.notifications = notifications;
+        this.paiementsFournisseurs = paiementsFournisseurs;
     }
 
     // --- L'ouverture -------------------------------------------------------------------------
@@ -257,8 +262,66 @@ public class SessionsDeCaisse {
                 .orElseThrow(() -> new EntityNotFoundException(
                         "Aucun mouvement " + idMouvement + " dans votre caisse ouverte",
                         ErrorCodes.SESSION_CAISSE_NOT_FOUND));
+        if (paiementsFournisseurs.existsByIdMouvementCaisse(idMouvement)) {
+            throw new InvalidEntityException("Cette sortie paie une facture fournisseur",
+                    ErrorCodes.SESSION_CAISSE_NOT_VALID,
+                    List.of("L'administrateur ou le comptable retire ce paiement depuis la facture"));
+        }
         mouvementRepository.delete(mouvement);
         log.info("Caisse {} : mouvement {} repris", session.getId(), idMouvement);
+    }
+
+    // --- Un fournisseur paye au tiroir ---------------------------------------------------------
+
+    /** Les tiroirs ouverts du commerce : ceux ou l'on peut prendre de quoi payer un fournisseur. */
+    @Transactional(readOnly = true)
+    public List<TiroirOuvertDto> tiroirsOuverts() {
+        return sessionRepository.rechercher(cloisonnement.entrepriseCourante(), StatutSessionCaisse.OUVERTE, null, null,
+                        Pageable.unpaged()).stream()
+                .map(s -> new TiroirOuvertDto(s.getId(), nomDe(s.getIdCaissier()), s.getSite().getNom(), s.getOuverteLe())).toList();
+    }
+
+    /**
+     * L'argent d'une facture fournisseur, pris dans un tiroir ouvert : sans cette sortie, le caissier
+     * porterait le manque le soir. La categorie commence par « Achat » pour que le bilan ne compte pas
+     * deux fois ce que la facture lui dit deja.
+     */
+    @Transactional
+    public Long sortirPourFournisseur(Long idSession, BigDecimal montant, String motif, String beneficiaire, String reference) {
+        SessionCaisse session = sessionRepository.findById(idSession)
+                .filter(s -> Objects.equals(s.getIdEntreprise(), cloisonnement.entrepriseCourante()))
+                .orElseThrow(() -> new EntityNotFoundException("Aucune caisse avec l'identifiant " + idSession,
+                        ErrorCodes.SESSION_CAISSE_NOT_FOUND));
+        if (session.getStatut() != StatutSessionCaisse.OUVERTE) {
+            throw new InvalidEntityException("Cette caisse n'est plus ouverte", ErrorCodes.SESSION_CAISSE_NOT_VALID);
+        }
+        if (montant.compareTo(contenu(session).especesAttendues()) > 0) {
+            throw new InvalidEntityException("Ce tiroir ne contient pas autant", ErrorCodes.SESSION_CAISSE_NOT_VALID);
+        }
+        MouvementCaisse m = new MouvementCaisse();
+        m.setSession(session);
+        m.setIdEntreprise(session.getIdEntreprise());
+        m.setType(TypeMouvementCaisse.SORTIE);
+        m.setMode(ModeReglement.ESPECES);
+        m.setMontant(montant);
+        m.setDateMouvement(Instant.now());
+        m.setMotif(motif);
+        m.setCategorie("Achat : facture fournisseur");
+        m.setBeneficiaire(beneficiaire);
+        m.setReference(reference);
+        m.setIdAuteur(cloisonnement.utilisateurCourant());
+        return mouvementRepository.save(m).getId();
+    }
+
+    /** Le paiement est retire : l'argent revient au tiroir, s'il est encore ouvert. */
+    @Transactional
+    public void rendreDuFournisseur(Long idMouvement) {
+        MouvementCaisse m = mouvementRepository.findById(idMouvement).orElseThrow();
+        if (m.getSession().getStatut() != StatutSessionCaisse.OUVERTE) {
+            throw new InvalidEntityException("L'argent a été pris dans une caisse déjà clôturée : ce paiement ne se retire plus",
+                    ErrorCodes.SESSION_CAISSE_NOT_VALID);
+        }
+        mouvementRepository.delete(m);
     }
 
     // --- La cloture ---------------------------------------------------------------------------

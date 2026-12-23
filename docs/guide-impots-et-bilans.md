@@ -31,6 +31,8 @@ Trois habitudes rendent les chiffres justes :
 - **Enregistrez toutes vos ventes**, et émettez leur facture si vous facturez la TVA.
 - **Enregistrez vos achats** dans « Commandes », pour que le prix d'achat des articles soit connu.
 - **Notez vos dépenses** au fur et à mesure. Sans elles, le bénéfice paraît plus gros qu'il ne l'est.
+  Les factures notées dans « Factures fournisseurs » y vont toutes seules : voir le
+  [guide des comptes et des fournisseurs](guide-comptes-et-fournisseurs.md).
 
 ## Choisir son régime d'impôt
 

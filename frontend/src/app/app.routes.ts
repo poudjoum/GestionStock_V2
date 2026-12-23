@@ -317,6 +317,22 @@ export const routes: Routes = [
         canActivate: [gardeRoles('ROLE_ADMIN', 'ROLE_COMPTABLE')],
         loadComponent: () => import('./paie/periode').then((m) => m.PeriodePaie),
       },
+      // L'argent du commerce, compte par compte, et ce qu'il doit a ses fournisseurs.
+      {
+        path: 'factures-fournisseurs',
+        canActivate: [gardeRoles('ROLE_ADMIN', 'ROLE_COMPTABLE')],
+        loadComponent: () => import('./tresorerie/factures-fournisseurs').then((m) => m.FacturesFournisseurs),
+      },
+      {
+        path: 'tresorerie',
+        canActivate: [gardeRoles('ROLE_ADMIN', 'ROLE_COMPTABLE')],
+        loadComponent: () => import('./tresorerie/comptes-soldes').then((m) => m.ComptesSoldes),
+      },
+      {
+        path: 'tresorerie/:id',
+        canActivate: [gardeRoles('ROLE_ADMIN', 'ROLE_COMPTABLE')],
+        loadComponent: () => import('./tresorerie/releve-compte').then((m) => m.ReleveCompte),
+      },
       // Les impots et le bilan : l'autre option, ouverte de la meme facon.
       {
         path: 'bilan',

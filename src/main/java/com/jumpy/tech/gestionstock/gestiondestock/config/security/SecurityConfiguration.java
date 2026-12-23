@@ -368,6 +368,9 @@ public class SecurityConfiguration {
                         .requestMatchers(HttpMethod.GET, API + "/fiscal/etat").access(personnel)
                         .requestMatchers(HttpMethod.DELETE, API + "/fiscal/declarations/*").hasRole(ADMIN)
                         .requestMatchers(API + "/fiscal/**").hasAnyRole(ADMIN, COMPTABLE)
+                        // L'argent du commerce, compte par compte, et ce qu'il doit a ses fournisseurs. Le
+                        // magasinier recoit la marchandise ; il ne voit ni les soldes ni les paiements.
+                        .requestMatchers(API + "/tresorerie/**").hasAnyRole(ADMIN, COMPTABLE)
 
                         // Ses propres notifications : chacun lit et marque les siennes. Sans
                         // cette ligne, la regle PATCH generique reserverait la lecture d'une

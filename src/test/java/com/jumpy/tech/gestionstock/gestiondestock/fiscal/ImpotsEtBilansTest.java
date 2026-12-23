@@ -399,7 +399,7 @@ class ImpotsEtBilansTest extends AbstractIntegrationTest {
 
     private static DepenseDto depense(LocalDate jour, CategorieDepense categorie, String ttc, String tva, ModeReglement moyen) {
         return new DepenseDto(null, jour, categorie, null, "Bailleur", "M012345678901A", new BigDecimal(ttc), new BigDecimal(tva), moyen,
-                null, true, null, null, null);
+                null, true, null, null, null, null, null);
     }
 
     /** Une vente a 1 000 F l'unite, replacee au jour voulu. */

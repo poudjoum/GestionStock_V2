@@ -20,7 +20,7 @@ import java.time.Month;
 public final class CalculFiscal {
 
     static final BigDecimal TAUX_NORMAL = new BigDecimal("19.25");
-    static final BigDecimal ESPECES_MAX = new BigDecimal("100000");
+    public static final BigDecimal ESPECES_MAX = new BigDecimal("100000");
     /** A partir de ces ventes, un commerce a l'IGS depose aussi une declaration annuelle detaillee (article C 44). */
     static final BigDecimal IGS_DSF = new BigDecimal("10000000");
 
@@ -38,7 +38,7 @@ public final class CalculFiscal {
     public record Tva(BigDecimal aPayer, BigDecimal creditReporte) {
     }
 
-    static BigDecimal franc(BigDecimal montant) {
+    public static BigDecimal franc(BigDecimal montant) {
         return montant.setScale(0, RoundingMode.HALF_UP);
     }
 

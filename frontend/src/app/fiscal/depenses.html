@@ -9,7 +9,7 @@
 
   @if (saisie(); as d) {
     <gs-section class="mb-4" [titre]="d.id ? 'Corriger la dépense' : 'Nouvelle dépense'"
-                description="Ne notez pas ici ce qui est déjà sorti de la caisse (écran « Ma caisse »), ni les impôts et la TVA que vous versez, ni la paie faite ici : ils sont déjà comptés.">
+                description="Ne notez pas ici ce qui est déjà sorti de la caisse (écran « Ma caisse »), ni une facture notée dans « Factures fournisseurs », ni les impôts et la TVA que vous versez, ni la paie faite ici : ils sont déjà comptés.">
       <div class="grid items-start gap-3 sm:grid-cols-2">
         <mat-form-field appearance="outline" subscriptSizing="dynamic">
           <mat-label>Pour quoi ?</mat-label>
@@ -33,6 +33,15 @@
             @for (m of moyens; track m.valeur) { <mat-option [value]="m.valeur">{{ m.libelle }}</mat-option> }
           </mat-select>
         </mat-form-field>
+        @if (comptes().length) {
+          <mat-form-field appearance="outline" subscriptSizing="dynamic">
+            <mat-label>L’argent part de quel compte ?</mat-label>
+            <mat-select [(ngModel)]="d.idCompte">
+              <mat-option [value]="null">Celui qui reçoit ce moyen de paiement</mat-option>
+              @for (c of comptes(); track c.id) { <mat-option [value]="c.id">{{ c.nom }}</mat-option> }
+            </mat-select>
+          </mat-form-field>
+        }
         <mat-form-field appearance="outline" subscriptSizing="dynamic">
           <mat-label>À qui ?</mat-label>
           <input matInput maxlength="150" [(ngModel)]="d.fournisseur" />
@@ -78,7 +87,7 @@
   @if (depenses(); as liste) {
     @if (liste.length) {
       <div class="mb-4 grid gap-3 sm:grid-cols-2">
-        <gs-tuile libelle="Payé ce mois" icone="receipt_long" [valeur]="total()" unite="F" [detail]="liste.length + ' dépense(s)'" />
+        <gs-tuile libelle="Dépensé ce mois" icone="receipt_long" [valeur]="total()" unite="F" [detail]="liste.length + ' dépense(s)'" />
         @if (reel()) {
           <gs-tuile libelle="TVA récupérable" icone="savings" [valeur]="tva()" unite="F" detail="Elle vient en moins de la TVA à payer" />
         }
@@ -100,7 +109,7 @@
                 <td class="whitespace-nowrap px-4 py-3">{{ jour(d.jour) }}</td>
                 <td class="px-3 py-3">
                   <span class="font-medium">{{ libelle(d.categorie) }}</span>
-                  <span class="block text-xs" style="color: var(--gs-encre-3)">{{ d.libelle !== libelle(d.categorie) ? d.libelle + ' · ' : '' }}{{ d.fournisseur ? d.fournisseur + ' · ' : '' }}{{ moyen(d.moyen) }}</span>
+                  <span class="block text-xs" style="color: var(--gs-encre-3)">{{ d.libelle !== libelle(d.categorie) ? d.libelle + ' · ' : '' }}{{ d.fournisseur ? d.fournisseur + ' · ' : '' }}{{ d.moyen ? moyen(d.moyen) : 'pas encore payée' }}</span>
                 </td>
                 <td class="nombre whitespace-nowrap px-3 py-3 text-right font-medium">{{ d.montantTtc | number }} F</td>
                 @if (reel()) {
@@ -113,7 +122,9 @@
                   </td>
                 }
                 <td class="whitespace-nowrap px-4 py-3 text-right">
-                  @if (aSupprimer() === d.id) {
+                  @if (d.idFactureFournisseur) {
+                    <a mat-button routerLink="/factures-fournisseurs">Facture fournisseur</a>
+                  } @else if (aSupprimer() === d.id) {
                     <button mat-flat-button [disabled]="envoi()" (click)="supprimer(d.id!)">Supprimer</button>
                     <button mat-button (click)="aSupprimer.set(null)">Garder</button>
                   } @else {

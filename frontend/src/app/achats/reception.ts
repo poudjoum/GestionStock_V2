@@ -2,7 +2,8 @@ import { Component, ElementRef, OnInit, computed, inject, signal, viewChild } fr
 import { DecimalPipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { HttpErrorResponse } from '@angular/common/http';
-import { ActivatedRoute, Router } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { Session } from '../noyau/session';
 import { MatButtonModule } from '@angular/material/button';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
@@ -55,6 +56,7 @@ function lotVide(): LotSaisi {
 @Component({
   selector: 'app-reception',
   imports: [
+    RouterLink,
     DecimalPipe,
     FormsModule,
     MatButtonModule,
@@ -71,6 +73,10 @@ export class Reception implements OnInit {
   private readonly route = inject(ActivatedRoute);
   private readonly snack = inject(MatSnackBar);
   private readonly catalogue = inject(Catalogue);
+  private readonly session = inject(Session);
+
+  /** Le magasinier recoit la marchandise ; la facture et son paiement ne sont pas a lui. */
+  protected readonly peutPayer = computed(() => this.session.roles().some((r) => r === 'ROLE_ADMIN' || r === 'ROLE_COMPTABLE'));
 
   protected readonly commande = signal<CommandeFourDto | null>(null);
   protected readonly saisies = signal<LigneSaisie[]>([]);

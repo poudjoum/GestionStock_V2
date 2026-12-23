@@ -158,6 +158,9 @@ public class ClasseurBilan {
     }
 
     private static String moyen(DepenseDto d) {
+        if (d.moyen() == null) {
+            return "À payer";
+        }
         return switch (d.moyen()) {
             case ESPECES -> "Espèces";
             case MOBILE_MONEY -> "Mobile money";

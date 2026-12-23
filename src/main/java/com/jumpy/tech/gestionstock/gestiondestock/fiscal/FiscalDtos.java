@@ -28,7 +28,7 @@ public final class FiscalDtos {
     public record DepenseDto(Long id, LocalDate jour, CategorieDepense categorie, String libelle, String fournisseur,
                              String niuFournisseur, BigDecimal montantTtc, BigDecimal montantTva, ModeReglement moyen,
                              String reference, boolean factureElectronique, BigDecimal tvaDeductible, LocalDate moisTva,
-                             String tvaRefusee) {
+                             String tvaRefusee, Long idCompte, Long idFactureFournisseur) {
     }
 
     public record CategorieDto(CategorieDepense code, String libelle, boolean charge) {
