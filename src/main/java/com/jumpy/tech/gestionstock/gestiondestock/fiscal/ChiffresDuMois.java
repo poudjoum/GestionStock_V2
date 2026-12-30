@@ -18,6 +18,10 @@ class ChiffresDuMois {
     BigDecimal pertes = BigDecimal.ZERO;
     BigDecimal tvaCollectee = BigDecimal.ZERO;
     BigDecimal tvaDeductible = BigDecimal.ZERO;
+    /** Ce que la base arrondie au millier retire de la TVA a declarer ; zero avant 2027. */
+    BigDecimal arrondiTva = BigDecimal.ZERO;
+    /** Recu des clients en especes, pour l'Etat : ni vente ni charge. */
+    BigDecimal timbre = BigDecimal.ZERO;
     long ventesSansFacture;
     BigDecimal montantSansFacture = BigDecimal.ZERO;
     BigDecimal salaires = BigDecimal.ZERO;

@@ -21,6 +21,8 @@ public class ReglementDto {
     private String numeroFacture;
     private Instant dateReglement;
     private BigDecimal montant;
+    /** Le timbre remis en plus, en especes. Lu seulement : le serveur le calcule. */
+    private BigDecimal timbre;
     private ModeReglement mode;
     private String reference;
     /** Le tiroir ou l'argent est entre ; nul hors session. Lu seulement, jamais pris d'une demande. */
@@ -37,6 +39,7 @@ public class ReglementDto {
                 .numeroFacture(reglement.getFacture() == null ? null : reglement.getFacture().getNumero())
                 .dateReglement(reglement.getDateReglement())
                 .montant(reglement.getMontant())
+                .timbre(reglement.getTimbre())
                 .mode(reglement.getMode())
                 .reference(reglement.getReference())
                 .idSessionCaisse(reglement.getSession() == null ? null : reglement.getSession().getId())

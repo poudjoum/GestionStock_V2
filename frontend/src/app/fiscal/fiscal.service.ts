@@ -7,7 +7,7 @@ import { ModeReglement } from '../noyau/reglements';
 const API = `${environnement.api}/gestiondestock/v1/fiscal`;
 
 export type RegimeFiscal = 'IGS' | 'REEL';
-export type TypeDeclaration = 'TVA' | 'ACOMPTE' | 'SALAIRES' | 'CNPS' | 'IGS' | 'ANNUELLE';
+export type TypeDeclaration = 'TVA' | 'ACOMPTE' | 'TIMBRE' | 'SALAIRES' | 'CNPS' | 'IGS' | 'ANNUELLE';
 export type EtatDeclaration = 'EN_COURS' | 'A_FAIRE' | 'EN_RETARD' | 'FAITE';
 export type PeriodeBilan = 'MOIS' | 'TRIMESTRE' | 'ANNEE';
 

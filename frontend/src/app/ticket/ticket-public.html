@@ -75,6 +75,12 @@
           <span class="text-sm font-medium">Total</span>
           <span class="nombre text-xl font-medium">{{ t.totalTtc | number: '1.0-0' }} F</span>
         </div>
+        @if (t.timbre) {
+          <div class="flex items-baseline justify-between pt-1 text-sm">
+            <span>Timbre fiscal, 1 % des espèces</span>
+            <span class="nombre">{{ t.timbre | number: '1.0-0' }} F</span>
+          </div>
+        }
       }
     </section>
 

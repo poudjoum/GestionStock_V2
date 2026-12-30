@@ -74,6 +74,7 @@ public class TicketsPublics {
         Facture facture = factures.findByVenteId(vente.getId()).orElse(null);
         List<TicketPublicDto.Ligne> articles;
         BigDecimal total = null;
+        BigDecimal timbre = null;
         int points = 0;
         if (facture != null) {
             // Les lignes de la facture, et non celles de la vente : elles ont fige la designation,
@@ -87,6 +88,7 @@ public class TicketsPublics {
                             .build())
                     .toList();
             total = facture.getTotalTtc();
+            timbre = reglements.timbrePour(facture.getId());
             boolean compte = !vente.isAnnulee() && !facture.isAnnulee();
             points = compte ? PointsFidelite.pour(total, reglements.totalRegleParBonsPour(facture.getId()),
                     fideliteActive, montantParPoint) : 0;
@@ -108,6 +110,7 @@ public class TicketsPublics {
                 .date(vente.getDatevente())
                 .articles(articles)
                 .totalTtc(total)
+                .timbre(timbre)
                 .points(points)
                 .fideliteActive(fideliteActive)
                 .montantParPoint(montantParPoint)

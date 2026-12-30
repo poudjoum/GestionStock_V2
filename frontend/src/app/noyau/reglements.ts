@@ -1,11 +1,13 @@
 import type { components } from '../api/schema';
 
 /**
- * `BON_ACHAT` et `XEN` sont ajoutes a la main, en attendant la regeneration des types contre l'API deployee.
+ * `BON_ACHAT`, `XEN` et `timbre` sont ajoutes a la main, en attendant la regeneration des types contre l'API deployee.
  */
 export type ModeReglement = NonNullable<components['schemas']['ReglementDto']['mode']> | 'BON_ACHAT' | 'XEN';
 export type ReglementDto = Omit<components['schemas']['ReglementDto'], 'mode'> & {
   mode?: ModeReglement;
+  /** Remis en plus du montant, en especes, pour l'Etat. Calcule par le serveur. */
+  timbre?: number;
 };
 
 /**

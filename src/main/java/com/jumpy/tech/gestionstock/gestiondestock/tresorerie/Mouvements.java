@@ -28,7 +28,7 @@ public class Mouvements {
      */
     private static final String TOUT = """
             select cast(r.date_reglement at time zone :zone as date) as jour, r.mode as moyen, cast(null as bigint) as compte,
-                   r.montant as montant, 'ENCAISSEMENT' as nature, 'Facture ' || f.numero as libelle, r.id as source
+                   r.montant + r.timbre as montant, 'ENCAISSEMENT' as nature, 'Facture ' || f.numero as libelle, r.id as source
             from reglement r join facture f on f.id = r.id_facture
             where r.id_entreprise = :entreprise and r.mode <> 'BON_ACHAT'
             union all

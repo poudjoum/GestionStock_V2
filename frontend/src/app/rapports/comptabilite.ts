@@ -14,7 +14,11 @@ import { messageDErreur } from '../noyau/erreurs';
 import { Preset, PRESETS, bornes, iso, jourLisible } from './periodes';
 import { Barre, Barres, EnTetePage, EtatVide, OptionSelecteur, Section, Selecteur } from '../design';
 
-type RapportComptableDto = components['schemas']['RapportComptableDto'];
+/** Le timbre est ajoute a la main, en attendant la regeneration des types. */
+type RapportComptableDto = Omit<components['schemas']['RapportComptableDto'], 'journalEncaissements'> & {
+  totalTimbre?: number;
+  journalEncaissements?: (components['schemas']['LigneJournalEncaissements'] & { timbre?: number })[];
+};
 type Journal = 'ventes' | 'encaissements';
 
 const RACINE = `${environnement.api}/gestiondestock/v1/rapports/comptabilite`;

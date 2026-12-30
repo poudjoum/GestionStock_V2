@@ -9,8 +9,8 @@ import java.time.Month;
 
 /**
  * Les regles du Code general des impots, edition 2026, sans base ni date du jour. Ce que change la loi de
- * finances 2027 depend de l'annee ; ses chiffres viennent du projet de loi depose au Parlement (novembre
- * 2026), a relire sur le texte promulgue.
+ * finances 2027 depend de l'annee ; ses chiffres sont lus sur le texte promulgue, la loi 2026/006 du
+ * 24 decembre 2026.
  *
  * - Acompte mensuel au reel : 2 % des ventes hors taxe, plus 10 % de centimes additionnels
  *   communaux (articles 21 et 91).
@@ -18,6 +18,8 @@ import java.time.Month;
  *   identifie, et pas d'especes a partir de 100 000 F. Des 2027, l'avis de debit d'une banque vaut facture.
  * - IGS : un tarif par tranche de ventes annuelles, reduit de moitie pour l'adherent d'un centre de
  *   gestion agree (articles C 38 a C 41). L'annee est celle des ventes, pas celle du paiement.
+ * - Arrondis des 2027 (article L 7 quater) : la base au millier inferieur, l'impot au franc inferieur.
+ * - Timbre des 2027 (article 470 ter) : 1 % de ce que le client paie en especes, a partir de 100 000 F.
  */
 public final class CalculFiscal {
 
@@ -28,7 +30,9 @@ public final class CalculFiscal {
 
     private static final BigDecimal ACOMPTE = new BigDecimal("0.02");
     private static final BigDecimal CENTIMES = new BigDecimal("0.10");
-    private static final int LOI_2027 = 2027;
+    private static final BigDecimal TIMBRE = new BigDecimal("0.01");
+    private static final BigDecimal MILLE = BigDecimal.valueOf(1000);
+    public static final int LOI_2027 = 2027;
     /** Borne haute exclue de chaque classe, et son tarif. */
     private static final long[][] IGS_2026 = {
             {500_000, 20_000}, {1_000_000, 30_000}, {1_500_000, 40_000}, {2_000_000, 50_000}, {2_500_000, 60_000},
@@ -49,12 +53,27 @@ public final class CalculFiscal {
         return montant.setScale(0, RoundingMode.HALF_UP);
     }
 
-    public static BigDecimal acompte(BigDecimal ventes) {
-        return franc(ventes.max(BigDecimal.ZERO).multiply(ACOMPTE));
+    /** La base sur laquelle un impot se calcule. */
+    public static BigDecimal base(BigDecimal montant, int annee) {
+        return annee >= LOI_2027 ? montant.divideToIntegralValue(MILLE).multiply(MILLE) : montant;
     }
 
-    public static BigDecimal centimes(BigDecimal acompte) {
-        return franc(acompte.multiply(CENTIMES));
+    /** Un impot du, en francs entiers. */
+    public static BigDecimal impot(BigDecimal montant, int annee) {
+        return montant.setScale(0, annee >= LOI_2027 ? RoundingMode.DOWN : RoundingMode.HALF_UP);
+    }
+
+    public static BigDecimal acompte(BigDecimal ventes, int annee) {
+        return impot(base(ventes.max(BigDecimal.ZERO), annee).multiply(ACOMPTE), annee);
+    }
+
+    public static BigDecimal centimes(BigDecimal acompte, int annee) {
+        return impot(acompte.multiply(CENTIMES), annee);
+    }
+
+    /** Le timbre du sur tout ce qu'une facture a recu en especes depuis 2027 : les versements s'additionnent. */
+    public static BigDecimal timbre(BigDecimal especes) {
+        return especes.compareTo(ESPECES_MAX) < 0 ? BigDecimal.ZERO : impot(base(especes, LOI_2027).multiply(TIMBRE), LOI_2027);
     }
 
     /** Ce qui depasse en deductible n'est pas rendu : il se reporte sur le mois suivant. */

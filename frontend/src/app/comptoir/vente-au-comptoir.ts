@@ -40,6 +40,7 @@ import { nouveauCodeDeTicket } from '../noyau/code-ticket';
 import { imprimerLeTicket } from '../noyau/impression';
 import { PaiementDuTicket, Ticket } from '../ticket/ticket';
 import { MODES_DE_REGLEMENT, XEN } from '../noyau/reglements';
+import { partager, timbreSur } from '../noyau/timbre';
 import { PaiementQr } from '../xen/paiement-qr';
 import { PaiementXen, StatutPaiementXen, Xen } from '../xen/xen.service';
 import { EtatVide } from '../design/etat-vide';
@@ -517,17 +518,29 @@ export class VenteAuComptoir {
   /** Ce qui reste a payer une fois le bon deduit : c'est ce chiffre qu'on annonce. */
   protected readonly aPayer = computed(() => arrondi(this.totalTtc() - this.deductionDuBon()));
 
+  /** Ce que le client remet : le reste a payer, et le timbre de 1 % s'il paie en especes. */
+  protected readonly timbre = computed(() => (this.mode() === 'ESPECES' ? timbreSur(this.aPayer()) : 0));
+  protected readonly aDonner = computed(() => arrondi(this.aPayer() + this.timbre()));
+  private readonly partage = computed(() => this.partager(this.recu(), this.aPayer(), this.mode()));
+
   /** Ce qu'on rend. Zero tant que le client n'a pas tendu plus que ce qu'il doit. */
-  protected readonly aRendre = computed(() =>
-    Math.max(0, arrondi((this.recu() ?? this.aPayer()) - this.aPayer())),
-  );
+  protected readonly aRendre = computed(() => this.partage().monnaie);
   /** Ce qui manquerait si l'on validait maintenant : un acompte, et le reste reste du. */
-  protected readonly manquant = computed(() =>
-    Math.max(0, arrondi(this.aPayer() - (this.recu() ?? this.aPayer()))),
-  );
+  protected readonly manquant = computed(() => Math.max(0, arrondi(this.aPayer() - this.partage().montant)));
 
   /** Ce qu'un client est susceptible de tendre : trois montants ronds au-dessus du total. */
-  protected readonly coupuresUtiles = computed(() => montantsTendus(this.aPayer()));
+  protected readonly coupuresUtiles = computed(() => montantsTendus(this.aDonner()));
+
+  /** Ce que le client a tendu (nul : le compte exact), reparti entre la facture, le timbre et la monnaie. */
+  private partager(tendu: number | null, du: number, mode: ModeReglement) {
+    if (mode !== 'ESPECES') {
+      const montant = Math.min(tendu ?? du, du);
+      return { recu: tendu ?? du, montant, timbre: 0, monnaie: Math.max(0, arrondi((tendu ?? du) - du)) };
+    }
+    const recu = tendu ?? arrondi(du + timbreSur(du));
+    const { montant, timbre } = partager(recu, du);
+    return { recu, montant, timbre, monnaie: Math.max(0, arrondi(recu - montant - timbre)) };
+  }
 
   private taux(article: ArticleDto): number {
     const magasin = this.magasin();
@@ -1097,7 +1110,7 @@ export class VenteAuComptoir {
     const bon = this.bon();
     // Avec un bon, le client ne tend que ce qui reste : c'est ce qui part si la vente bascule hors
     // ligne, le bon n'ayant pas pu etre encaisse.
-    const tendu = this.recu() ?? (bon ? this.aPayer() : null);
+    const tendu = this.recu() ?? (bon ? this.aDonner() : null);
     const mode = this.mode();
     const deduction = this.deductionDuBon();
     const horsLigne = () => {
@@ -1189,7 +1202,8 @@ export class VenteAuComptoir {
    * garder, le caissier doit le savoir avant de rendre la monnaie, pas apres.
    *
    * Ce qui est encaisse part tel que le client l'a tendu : le serveur le plafonne au total de la
-   * facture qu'il emettra, le surplus etant la monnaie rendue.
+   * facture qu'il emettra, le surplus etant la monnaie rendue. Un acompte part sans son timbre, que le
+   * serveur recalcule.
    */
   private garderHorsLigne(
     vente: VenteDto,
@@ -1198,24 +1212,20 @@ export class VenteAuComptoir {
     mode: ModeReglement,
   ): void {
     const du = instantane.totalTtc;
+    const part = this.partager(tendu, du, mode);
     const aEnvoyer: VenteSynchronisee = {
       ...vente,
       // L'heure de la vente, celle du tiroir. Si la vente etait deja passee avant la coupure, le
       // serveur garde la sienne.
       datevente: new Date().toISOString(),
-      encaissement: { montant: tendu ?? du, mode },
+      encaissement: { montant: part.montant < du ? part.montant : part.recu, mode },
     };
 
     this.file.garder(aEnvoyer, du).then(
       () => {
-        const encaisse = Math.min(tendu ?? du, du);
-        const paiement: PaiementDuTicket = {
-          mode,
-          recu: tendu ?? du,
-          monnaie: Math.max(0, arrondi((tendu ?? du) - du)),
-        };
+        const paiement: PaiementDuTicket = { mode, recu: part.recu, monnaie: part.monnaie, timbre: part.timbre };
         this.presenterLeTicket(
-          { ...this.factureProvisoire(instantane, encaisse), codeTicket: vente.codeTicket },
+          { ...this.factureProvisoire(instantane, part.montant), codeTicket: vente.codeTicket },
           paiement,
           paiement.monnaie > 0
             ? `Hors ligne — vente gardée sur l’appareil. Rendre ${paiement.monnaie.toLocaleString('fr-FR')} F`
@@ -1314,11 +1324,13 @@ export class VenteAuComptoir {
     const du = arrondi((facture.totalTtc ?? 0) - parBon);
     // Ce qui entre en caisse est plafonne a ce qui est du : le surplus n'est pas une recette,
     // c'est la monnaie qu'on rend. Le serveur refuserait d'ailleurs un montant qui depasse.
-    const encaisse = Math.min(tendu ?? du, du);
+    const part = this.partager(tendu, du, mode);
+    const encaisse = part.montant;
     const paiement: PaiementDuTicket = {
       mode,
-      recu: du > 0 ? (tendu ?? du) : 0,
-      monnaie: Math.max(0, arrondi((tendu ?? du) - du)),
+      recu: du > 0 ? part.recu : 0,
+      monnaie: part.monnaie,
+      timbre: part.timbre,
       bon,
     };
 
@@ -1337,7 +1349,9 @@ export class VenteAuComptoir {
     }
 
     this.service.regler(facture.id!, { montant: encaisse, mode }).subscribe({
-      next: () => {
+      next: (reglement) => {
+        // Le timbre enregistre fait foi : l'horloge de l'appareil peut se tromper d'annee.
+        paiement.timbre = reglement.timbre ?? 0;
         // Ce qui reste du se deduit sans rien redemander au serveur : il vient d'accepter ce
         // montant, donc de constater qu'il ne depassait pas. Un aller-retour de plus ferait
         // attendre un client qui a deja paye.
@@ -1346,7 +1360,9 @@ export class VenteAuComptoir {
           paiement,
           paiement.monnaie > 0
             ? `Encaissé — rendre ${paiement.monnaie.toLocaleString('fr-FR')} F`
-            : 'Encaissé.',
+            : paiement.timbre
+              ? `Encaissé : ${paiement.recu.toLocaleString('fr-FR')} F, timbre compris.`
+              : 'Encaissé.',
         );
       },
       error: (echec: unknown) => {
@@ -1357,7 +1373,7 @@ export class VenteAuComptoir {
           const aEnvoyer: VenteSynchronisee = {
             ...vente,
             datevente: new Date().toISOString(),
-            encaissement: { montant: tendu ?? du, mode },
+            encaissement: { montant: encaisse, mode },
           };
           this.file.garder(aEnvoyer, du).then(
             () =>
@@ -1441,6 +1457,11 @@ export class VenteAuComptoir {
     this.attenteXen.set(null);
     this.envoiEnCours.set(true);
     this.encaisserLaFacture(attente.facture, null, mode, attente.vente, attente.bon);
+  }
+
+  /** Le timbre que ce client paierait s'il reglait finalement en especes. */
+  protected timbreEnEspeces(attente: { facture: FactureDto; bon?: { montant: number } }): number {
+    return timbreSur((attente.facture.totalTtc ?? 0) - (attente.bon?.montant ?? 0));
   }
 
   /** Le client ne paie pas maintenant : le ticket dit ce qu'il doit, la facture attend. */

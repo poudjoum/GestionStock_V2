@@ -37,6 +37,8 @@ public class RapportComptableDto {
     private long facturesAnnulees;
 
     private BigDecimal totalEncaisse;
+    /** Recu en plus, en especes, et du a l'Etat : hors du total encaisse. */
+    private BigDecimal totalTimbre;
     private List<EncaissementParMode> encaissementsParMode;
 
     private List<LigneJournalVentes> journalVentes;
@@ -93,6 +95,7 @@ public class RapportComptableDto {
         private String client;
         private String mode;
         private BigDecimal montant;
+        private BigDecimal timbre;
         private String reference;
     }
 }

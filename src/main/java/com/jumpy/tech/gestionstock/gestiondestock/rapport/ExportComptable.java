@@ -97,6 +97,7 @@ public class ExportComptable {
         ligne = cle(feuille, s, ligne, "TVA collectée", r.getTotalTva());
         ligne = cle(feuille, s, ligne, "Chiffre d’affaires TTC", r.getTotalTtc());
         ligne = cle(feuille, s, ligne, "Encaissé sur la période", r.getTotalEncaisse());
+        ligne = cle(feuille, s, ligne, "Timbre reçu en plus (1 % des espèces)", r.getTotalTimbre());
         ligne = cleNombre(feuille, s, ligne, "Factures émises", r.getFactures());
         ligne = cleNombre(feuille, s, ligne, "Factures annulées", r.getFacturesAnnulees());
         ligne++;
@@ -174,8 +175,8 @@ public class ExportComptable {
 
     private void encaissements(XSSFWorkbook classeur, Styles s, Entete entete, RapportComptableDto r, ZoneId fuseau) {
         XSSFSheet feuille = classeur.createSheet("Encaissements");
-        int ligne = entete.ecrire(feuille, s, "Journal des encaissements — une ligne par règlement reçu", 6);
-        String[] colonnes = {"Date", "N° de facture", "Client", "Mode", "Montant (FCFA)", "Référence"};
+        int ligne = entete.ecrire(feuille, s, "Journal des encaissements — une ligne par règlement reçu", 7);
+        String[] colonnes = {"Date", "N° de facture", "Client", "Mode", "Montant (FCFA)", "Timbre (FCFA)", "Référence"};
         int premiere = titres(feuille, s, ligne, colonnes);
         int l = premiere;
         for (RapportComptableDto.LigneJournalEncaissements e : r.getJournalEncaissements()) {
@@ -185,16 +186,17 @@ public class ExportComptable {
             texte(row, 2, e.getClient(), s.texte);
             texte(row, 3, RapportComptableService.MODES.getOrDefault(e.getMode(), e.getMode()), s.texte);
             montant(row, 4, e.getMontant(), s.montant);
-            texte(row, 5, e.getReference(), s.texte);
+            montant(row, 5, e.getTimbre(), s.montant);
+            texte(row, 6, e.getReference(), s.texte);
         }
         if (r.getJournalEncaissements().isEmpty()) {
             vide(feuille, s, l, "Aucun règlement reçu sur la période.", colonnes.length);
         } else {
             filtre(feuille, premiere - 1, l - 1, colonnes.length);
-            totaux(feuille, s, l, premiere, new int[]{4}, colonnes.length);
+            totaux(feuille, s, l, premiere, new int[]{4, 5}, colonnes.length);
         }
         feuille.createFreezePane(0, premiere);
-        largeurs(feuille, 18, 18, 30, 16, 17, 26);
+        largeurs(feuille, 18, 18, 30, 16, 17, 15, 26);
         impression(feuille, entete, true);
         feuille.setRepeatingRows(new CellRangeAddress(premiere - 1, premiere - 1, 0, colonnes.length - 1));
     }

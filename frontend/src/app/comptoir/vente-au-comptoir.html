@@ -539,7 +539,7 @@
       style="background: var(--mat-sys-surface); padding-bottom: var(--marge-bas)"
     >
       <div class="flex items-center gap-2 p-4 pb-0">
-        <span class="flex-1 text-xs uppercase tracking-wide opacity-60">A encaisser</span>
+        <span class="flex-1 text-xs uppercase tracking-wide opacity-60">À encaisser</span>
         <button mat-icon-button (click)="fermerEncaissement()" aria-label="Fermer">
           <mat-icon>close</mat-icon>
         </button>
@@ -550,8 +550,13 @@
         ce qui reste a payer — le total et la deduction passent dessous, en petit.
       -->
       <div class="px-4 pb-2 text-center">
-        <span class="nombre text-5xl font-medium">{{ aPayer() | number: '1.0-0' }}</span>
+        <span class="nombre text-5xl font-medium">{{ aDonner() | number: '1.0-0' }}</span>
         <span class="ml-1 text-2xl opacity-60">F</span>
+        @if (timbre() > 0) {
+          <div class="nombre mt-1 text-sm opacity-70">
+            {{ aPayer() | number: '1.0-0' }} F + timbre {{ timbre() | number: '1.0-0' }} F
+          </div>
+        }
         @if (bon()) {
           <div class="nombre mt-1 text-sm opacity-70">
             {{ totalTtc() | number: '1.0-0' }} F − bon {{ deductionDuBon() | number: '1.0-0' }} F
@@ -671,7 +676,18 @@
           centime, et demander combien le client a donne n'aurait aucun sens.
         -->
         @if (mode() === 'ESPECES') {
-          <div class="mb-1 text-xs uppercase tracking-wide opacity-60">Recu</div>
+          @if (timbre() > 0) {
+            <!-- Le caissier doit pouvoir l'expliquer, et proposer mieux au client. -->
+            <p class="mb-3 flex items-start gap-2 rounded px-3 py-2 text-sm"
+               style="background: var(--mat-sys-tertiary-container); color: var(--mat-sys-on-tertiary-container)">
+              <mat-icon class="!h-5 !w-5 shrink-0 !text-xl">info</mat-icon>
+              <span>
+                À partir de 100 000 F en espèces, la loi ajoute un timbre de 1 %, reversé à l’État. Le client
+                l’évite en payant par Mobile Money, virement ou chèque.
+              </span>
+            </p>
+          }
+          <div class="mb-1 text-xs uppercase tracking-wide opacity-60">Reçu</div>
           <div class="mb-3 flex flex-wrap gap-2">
             <button
               type="button"
@@ -698,7 +714,7 @@
           </div>
 
           <mat-form-field class="w-full">
-            <mat-label>Montant recu</mat-label>
+            <mat-label>Montant reçu</mat-label>
             <input
               matInput
               type="number"
@@ -713,7 +729,7 @@
 
           @if (aRendre() > 0) {
             <div class="mb-3 flex items-baseline justify-between">
-              <span class="text-sm">Monnaie a rendre</span>
+              <span class="text-sm">Monnaie à rendre</span>
               <span class="nombre text-3xl font-medium" style="color: var(--mat-sys-primary)">
                 {{ aRendre() | number: '1.0-0' }} F
               </span>
@@ -725,7 +741,7 @@
               class="mb-3 flex items-baseline justify-between rounded px-3 py-2"
               style="background: var(--mat-sys-error-container); color: var(--mat-sys-on-error-container)"
             >
-              <span class="text-sm">Restera du</span>
+              <span class="text-sm">Restera dû</span>
               <span class="nombre text-xl font-medium">{{ manquant() | number: '1.0-0' }} F</span>
             </div>
           }
@@ -786,6 +802,9 @@
         <p class="nombre my-3 text-3xl font-bold">
           {{ (attente.facture.totalTtc ?? 0) - (attente.bon?.montant ?? 0) | number: '1.0-0' }} F
         </p>
+        @if (timbreEnEspeces(attente); as timbre) {
+          <p class="nombre mb-3 text-sm">En espèces : {{ timbre | number: '1.0-0' }} F de timbre en plus.</p>
+        }
         <div class="grid grid-cols-2 gap-2">
           @for (m of modesSansXen; track m.valeur) {
             <button mat-stroked-button type="button" class="!h-12" [disabled]="envoiEnCours()" (click)="payerAutrement(m.valeur)">

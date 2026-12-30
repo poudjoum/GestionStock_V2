@@ -1,5 +1,7 @@
 package com.jumpy.tech.gestionstock.gestiondestock.paie;
 
+import com.jumpy.tech.gestionstock.gestiondestock.fiscal.CalculFiscal;
+
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.util.ArrayList;
@@ -10,6 +12,7 @@ import java.util.List;
  * le verifier sur des exemples publies.
  *
  * Tout s'arrondit au franc, ligne par ligne : le net imprime est exactement la somme de ce qu'on lit.
+ * Des 2027, les impots s'arrondissent au franc inferieur (article L 7 quater) ; la CNPS n'en est pas un.
  */
 public final class CalculPaie {
 
@@ -70,7 +73,8 @@ public final class CalculPaie {
                            BigDecimal netAPayer) {
     }
 
-    public static Resultat calculer(Entree e, Bareme b) {
+    /** `annee` : celle du mois paye. */
+    public static Resultat calculer(Entree e, Bareme b, int annee) {
         List<Ligne> lignes = new ArrayList<>();
 
         // --- Les gains : un mois incomplet se paie au prorata des jours ouvrables.
@@ -146,20 +150,21 @@ public final class CalculPaie {
 
         boolean handicap = e.dispense() == Dispense.HANDICAP;
         boolean imposableCeMois = !handicap && taxable.compareTo(b.seuilImposition()) >= 0;
-        BigDecimal irpp = handicap ? ZERO : b.irppMensuel(taxable, pension);
+        BigDecimal irpp = handicap ? ZERO : b.irppMensuel(taxable, pension, annee);
         cotisation(lignes, "IRPP", "IRPP", taxable, null, irpp, null, null);
-        cotisation(lignes, "CAC", "Centimes additionnels communaux", irpp, b.cac(), pourcent(irpp, b.cac()), null, null);
+        cotisation(lignes, "CAC", "Centimes additionnels communaux", irpp, b.cac(), impot(irpp, b.cac(), annee), null, null);
         // Loi 90/050 : la base s'arrete au millier inferieur, et l'enseignement prive ne doit pas la part patronale.
         BigDecimal milliers = taxable.divideToIntegralValue(MILLE).multiply(MILLE);
         boolean patronale = e.dispense() == Dispense.AUCUNE && e.regime() != RegimeCnps.ENSEIGNEMENT;
         cotisation(lignes, "CFC", "Crédit foncier", milliers, imposableCeMois ? b.cfcSalarie() : null,
-                imposableCeMois ? pourcent(milliers, b.cfcSalarie()) : null,
-                patronale ? b.cfcEmployeur() : null, patronale ? pourcent(milliers, b.cfcEmployeur()) : null);
+                imposableCeMois ? impot(milliers, b.cfcSalarie(), annee) : null,
+                patronale ? b.cfcEmployeur() : null, patronale ? impot(milliers, b.cfcEmployeur(), annee) : null);
         cotisation(lignes, "FNE", "Fonds national de l'emploi", milliers, null, null,
-                patronale ? b.fne() : null, patronale ? pourcent(milliers, b.fne()) : null);
+                patronale ? b.fne() : null, patronale ? impot(milliers, b.fne(), annee) : null);
         cotisation(lignes, "RAV", "Redevance audiovisuelle", taxable, null, Bareme.montant(b.redevance(), taxable), null, null);
         BigDecimal local = handicap || base.signum() == 0 ? ZERO
-                : Bareme.montant(b.developpementLocal(), e.salaireBase()).divide(BigDecimal.valueOf(12), 0, RoundingMode.HALF_UP);
+                : CalculFiscal.impot(Bareme.montant(b.developpementLocal(), e.salaireBase())
+                        .divide(BigDecimal.valueOf(12), 6, RoundingMode.HALF_UP), annee);
         cotisation(lignes, "TDL", "Taxe de développement local", e.salaireBase(), null, local, null, null);
         if (e.dispense() != Dispense.AUCUNE) {
             lignes.add(new Ligne("DISPENSE", e.dispense().libelle, null, null, null, null, null, null));
@@ -235,6 +240,10 @@ public final class CalculPaie {
 
     private static BigDecimal pourcent(BigDecimal montant, BigDecimal taux) {
         return montant.multiply(taux).divide(CENT, 0, RoundingMode.HALF_UP);
+    }
+
+    private static BigDecimal impot(BigDecimal base, BigDecimal taux, int annee) {
+        return CalculFiscal.impot(base.multiply(taux).divide(CENT, 6, RoundingMode.HALF_UP), annee);
     }
 
     private static BigDecimal franc(BigDecimal montant) {

@@ -62,7 +62,7 @@ class CalculPaieTest {
     @Test
     void l_enseignement_prive_ne_doit_ni_credit_foncier_patronal_ni_fne() {
         Resultat r = CalculPaie.calculer(new Entree(n("400000"), n("40"), 0, true, List.of(), List.of(), ZERO, Avantages.AUCUN,
-                n("26"), n("26"), HeuresSup.AUCUNE, RegimeCnps.ENSEIGNEMENT, GroupeRisque.A, List.of(), Dispense.AUCUNE), BAREME);
+                n("26"), n("26"), HeuresSup.AUCUNE, RegimeCnps.ENSEIGNEMENT, GroupeRisque.A, List.of(), Dispense.AUCUNE), BAREME, 2026);
         assertThat(charge(r, "CFC")).isZero();
         assertThat(charge(r, "FNE")).isZero();
         assertThat(retenue(r, "CFC")).isEqualByComparingTo("4000");
@@ -88,9 +88,32 @@ class CalculPaieTest {
         assertThat(r.chargesPatronales()).isEqualByComparingTo("51800");
     }
 
+    /** Loi de finances 2027, article L 7 quater : l'impot au franc inferieur, la CNPS comme avant. */
+    @Test
+    void des_2027_les_impots_s_arrondissent_au_franc_inferieur() {
+        for (String salaire : List.of("100000", "137777", "215350", "333333", "400000", "850000")) {
+            Resultat avant = annee(salaire, 2026);
+            Resultat apres = annee(salaire, 2027);
+            assertThat(retenue(apres, "PENSION")).isEqualByComparingTo(retenue(avant, "PENSION"));
+            assertThat(charge(apres, "FAMILLE")).isEqualByComparingTo(charge(avant, "FAMILLE"));
+            for (String impot : List.of("IRPP", "CAC", "CFC", "RAV", "TDL")) {
+                assertThat(retenue(avant, impot).subtract(retenue(apres, impot))).isBetween(ZERO, BigDecimal.ONE);
+            }
+        }
+        // 850 000 F : 107 641,67 F d'IRPP par mois, puis 10 764,1 F pour la commune.
+        assertThat(retenue(annee("850000", 2026), "IRPP")).isEqualByComparingTo("107642");
+        assertThat(retenue(annee("850000", 2027), "IRPP")).isEqualByComparingTo("107641");
+        assertThat(retenue(annee("850000", 2027), "CAC")).isEqualByComparingTo("10764");
+    }
+
+    private static Resultat annee(String salaire, int annee) {
+        return CalculPaie.calculer(new Entree(n(salaire), n("40"), 0, true, List.of(), List.of(), ZERO, Avantages.AUCUN,
+                n("26"), n("26"), HeuresSup.AUCUNE, RegimeCnps.GENERAL, GroupeRisque.A, List.of(), Dispense.AUCUNE), BAREME, annee);
+    }
+
     private static Resultat dispense(Dispense dispense) {
         return CalculPaie.calculer(new Entree(n("400000"), n("40"), 0, true, List.of(), List.of(), ZERO, Avantages.AUCUN,
-                n("26"), n("26"), HeuresSup.AUCUNE, RegimeCnps.GENERAL, GroupeRisque.A, List.of(), dispense), BAREME);
+                n("26"), n("26"), HeuresSup.AUCUNE, RegimeCnps.GENERAL, GroupeRisque.A, List.of(), dispense), BAREME, 2026);
     }
 
     @Test
@@ -182,7 +205,7 @@ class CalculPaieTest {
     private static Resultat calculer(String salaire, int anciennete, String transport, Avantages avantages, String jours,
                                      HeuresSup heures, List<Prime> primes, List<ARendre> avances) {
         return CalculPaie.calculer(new Entree(n(salaire), n("40"), anciennete, true, primes, List.of(), n(transport), avantages,
-                n("26"), n(jours), heures, RegimeCnps.GENERAL, GroupeRisque.A, avances, Dispense.AUCUNE), BAREME);
+                n("26"), n(jours), heures, RegimeCnps.GENERAL, GroupeRisque.A, avances, Dispense.AUCUNE), BAREME, 2026);
     }
 
     private static BigDecimal retenue(Resultat r, String code) {

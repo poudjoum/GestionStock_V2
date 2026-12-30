@@ -2,6 +2,7 @@ package com.jumpy.tech.gestionstock.gestiondestock.paie;
 
 import com.jumpy.tech.gestionstock.gestiondestock.exception.ErrorCodes;
 import com.jumpy.tech.gestionstock.gestiondestock.exception.InvalidEntityException;
+import com.jumpy.tech.gestionstock.gestiondestock.fiscal.CalculFiscal;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
@@ -115,7 +116,7 @@ public record Bareme(
     }
 
     /** L'impot du mois : le revenu annuel qu'il laisse supposer, impose, puis divise par douze. */
-    public BigDecimal irppMensuel(BigDecimal brutTaxable, BigDecimal pension) {
+    public BigDecimal irppMensuel(BigDecimal brutTaxable, BigDecimal pension, int annee) {
         if (brutTaxable.compareTo(seuilImposition) < 0) {
             return BigDecimal.ZERO;
         }
@@ -129,7 +130,7 @@ public record Bareme(
         }
         // Le revenu imposable s'arrondit au millier inferieur.
         revenu = revenu.divideToIntegralValue(BigDecimal.valueOf(1000)).multiply(BigDecimal.valueOf(1000));
-        return progressif(irpp, revenu).divide(douze, 0, RoundingMode.HALF_UP);
+        return CalculFiscal.impot(progressif(irpp, revenu).divide(douze, 6, RoundingMode.HALF_UP), annee);
     }
 
     public BigDecimal tauxAnciennete(int annees) {

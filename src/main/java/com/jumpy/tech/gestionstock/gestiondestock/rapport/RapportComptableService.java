@@ -82,6 +82,7 @@ public class RapportComptableService {
                 .factures(ventes.stream().filter(v -> !v.isAnnulee()).count())
                 .facturesAnnulees(ventes.stream().filter(RapportComptableDto.LigneJournalVentes::isAnnulee).count())
                 .totalEncaisse(somme(encaissements.stream().map(RapportComptableDto.LigneJournalEncaissements::getMontant).toList()))
+                .totalTimbre(somme(encaissements.stream().map(RapportComptableDto.LigneJournalEncaissements::getTimbre).toList()))
                 .encaissementsParMode(parMode)
                 .journalVentes(ventes)
                 .journalEncaissements(encaissements)
@@ -151,7 +152,7 @@ public class RapportComptableService {
 
     /** Une ligne par reglement recu dans la periode, quelle que soit la date de sa facture. */
     private List<RapportComptableDto.LigneJournalEncaissements> journalEncaissements(Filtre filtre) {
-        String sql = "select r.date_reglement, f.numero, " + CLIENT + ", r.mode, r.montant, r.reference "
+        String sql = "select r.date_reglement, f.numero, " + CLIENT + ", r.mode, r.montant, r.reference, r.timbre "
                 + "from reglement r join facture f on f.id = r.id_facture join vente v on v.id = f.id_vente "
                 + "left join client cl on cl.id = f.id_client "
                 + "where r.date_reglement >= :debut and r.date_reglement < :fin"
@@ -167,6 +168,7 @@ public class RapportComptableService {
                     .mode((String) l[3])
                     .montant(nombre(l[4]))
                     .reference((String) l[5])
+                    .timbre(nombre(l[6]))
                     .build());
         }
         return lignes;

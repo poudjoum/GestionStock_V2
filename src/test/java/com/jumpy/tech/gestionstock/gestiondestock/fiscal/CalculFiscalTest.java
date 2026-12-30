@@ -10,14 +10,33 @@ import java.time.LocalDate;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-/** Les regles du Code general des impots 2026, et du projet de loi de finances 2027, nombre par nombre. */
+/** Les regles du Code general des impots 2026, et de la loi de finances 2027 (loi 2026/006), nombre par nombre. */
 class CalculFiscalTest {
 
     @Test
     void l_acompte_fait_2_2_pour_cent_des_ventes() {
-        BigDecimal acompte = CalculFiscal.acompte(new BigDecimal("4500000"));
+        BigDecimal acompte = CalculFiscal.acompte(new BigDecimal("4500000"), 2026);
         assertThat(acompte).isEqualByComparingTo("90000");
-        assertThat(CalculFiscal.centimes(acompte)).isEqualByComparingTo("9000");
+        assertThat(CalculFiscal.centimes(acompte, 2026)).isEqualByComparingTo("9000");
+    }
+
+    /** Article L 7 quater : la base au millier inferieur, l'impot au franc inferieur. */
+    @Test
+    void des_2027_tout_s_arrondit_vers_le_bas() {
+        BigDecimal ventes = new BigDecimal("4567890");
+        BigDecimal avant = CalculFiscal.acompte(ventes, 2026);
+        assertThat(avant).isEqualByComparingTo("91358");
+        assertThat(CalculFiscal.centimes(avant, 2026)).isEqualByComparingTo("9136");
+        BigDecimal apres = CalculFiscal.acompte(ventes, 2027);
+        assertThat(apres).isEqualByComparingTo("91340");
+        assertThat(CalculFiscal.centimes(new BigDecimal("91358"), 2027)).isEqualByComparingTo("9135");
+    }
+
+    /** Article 470 ter : 1 % a partir de 100 000 F, sur le millier inferieur. */
+    @ParameterizedTest
+    @CsvSource({"0,0", "99999.99,0", "100000,1000", "100999,1000", "101000,1010", "250000,2500", "1234567.80,12340"})
+    void le_timbre_fait_1_pour_cent_des_especes(String especes, String timbre) {
+        assertThat(CalculFiscal.timbre(new BigDecimal(especes))).isEqualByComparingTo(timbre);
     }
 
     /** Article C 40 : chaque classe exclut sa borne haute. */

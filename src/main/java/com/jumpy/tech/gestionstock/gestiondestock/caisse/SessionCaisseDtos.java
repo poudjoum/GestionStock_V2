@@ -69,6 +69,8 @@ public final class SessionCaisseDtos {
         private String client;
         private ModeReglement mode;
         private BigDecimal montant;
+        /** Remis en plus, en especes : il est aussi dans le tiroir. */
+        private BigDecimal timbre;
 
         public static EncaissementDto fromEntity(Reglement r) {
             return EncaissementDto.builder()
@@ -79,6 +81,7 @@ public final class SessionCaisseDtos {
                             : r.getFacture().getClient().getNom())
                     .mode(r.getMode())
                     .montant(r.getMontant())
+                    .timbre(r.getTimbre())
                     .build();
         }
     }

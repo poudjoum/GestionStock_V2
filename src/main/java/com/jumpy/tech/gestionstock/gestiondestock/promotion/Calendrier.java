@@ -36,6 +36,10 @@ public class Calendrier {
         return fuseau;
     }
 
+    public Instant maintenant() {
+        return horloge.instant();
+    }
+
     public LocalDate aujourdhui() {
         return LocalDate.now(horloge.withZone(fuseau));
     }

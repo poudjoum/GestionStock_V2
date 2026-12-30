@@ -14,6 +14,7 @@ interface TicketPublic {
   date?: string;
   articles: { designation?: string; quantite?: number; montant?: number }[];
   totalTtc?: number;
+  timbre?: number;
   points: number;
   fideliteActive: boolean;
   montantParPoint?: number;

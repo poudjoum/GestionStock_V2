@@ -76,6 +76,13 @@
     <!-- La mention est obligatoire : un total de TVA absent ne se distingue pas d'un oubli. -->
     <div class="ticket__mention">TVA non applicable</div>
   }
+  @if (timbre() > 0) {
+    <!-- La loi veut le timbre a part du total : il va a l'Etat (article 470 ter du CGI). -->
+    <div class="ticket__ligne">
+      <span>Timbre fiscal (1 % espèces)</span>
+      <span>{{ timbre() | number: '1.0-0' }} F</span>
+    </div>
+  }
 
   @if (paiement()) {
     <div class="ticket__filet"></div>

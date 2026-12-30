@@ -59,6 +59,9 @@
           <h2 class="gs-etiquette m-0">Encaissé</h2>
           <p class="chiffre nombre">{{ r.totalEncaisse | number: '1.0-0' }}<span class="unite"> F</span></p>
           <p class="detail">Règlements reçus sur la période, toutes factures confondues</p>
+          @if (r.totalTimbre) {
+            <p class="detail">+ {{ r.totalTimbre | number: '1.0-0' }} F de timbre sur les espèces, à reverser à l’État</p>
+          }
         </section>
       </div>
 
@@ -169,7 +172,12 @@
                       <td><span class="gs-code">{{ e.numeroFacture }}</span></td>
                       <td>{{ e.client }}</td>
                       <td>{{ mode(e.mode) }}</td>
-                      <td class="gs-num nombre valeur">{{ e.montant | number: '1.2-2' }}</td>
+                      <td class="gs-num nombre valeur">
+                        {{ e.montant | number: '1.2-2' }}
+                        @if (e.timbre) {
+                          <span class="gs-encre-3 block text-xs">+ timbre {{ e.timbre | number: '1.0-0' }}</span>
+                        }
+                      </td>
                       <td class="gs-encre-3">{{ e.reference }}</td>
                     </tr>
                   }

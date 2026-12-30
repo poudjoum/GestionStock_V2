@@ -70,6 +70,24 @@ public class LecteurChiffres {
                 entreprise, debut, fin)) {
             mois.get(YearMonth.parse((String) l[0])).tvaCollectee = franc(l[1]);
         }
+        // Des 2027, la TVA se declare sur une base arrondie au millier, taux par taux.
+        for (Object[] l : instants("select to_char(f.date_emission" + AU_MOIS + ", coalesce(x.taux_tva, 0), sum(x.montant_ht), sum(x.montant_tva) "
+                + "from ligne_facture x join facture f on f.id = x.id_facture where f.annulee = false and f.tva_applicable "
+                + "and f.id_entreprise = :entreprise and f.date_emission >= :debut and f.date_emission < :fin group by 1, 2",
+                entreprise, debut, fin)) {
+            YearMonth m = YearMonth.parse((String) l[0]);
+            if (m.getYear() >= CalculFiscal.LOI_2027) {
+                BigDecimal due = CalculFiscal.impot(CalculFiscal.base((BigDecimal) l[2], m.getYear())
+                        .multiply((BigDecimal) l[1]).movePointLeft(2), m.getYear());
+                mois.get(m).arrondiTva = mois.get(m).arrondiTva.add(((BigDecimal) l[3]).subtract(due));
+            }
+        }
+        mois.values().forEach(m -> m.arrondiTva = CalculFiscal.franc(m.arrondiTva));
+        for (Object[] l : instants("select to_char(r.date_reglement" + AU_MOIS + ", sum(r.timbre) from reglement r where r.timbre > 0 "
+                + "and r.id_entreprise = :entreprise and r.date_reglement >= :debut and r.date_reglement < :fin group by 1",
+                entreprise, debut, fin)) {
+            mois.get(YearMonth.parse((String) l[0])).timbre = franc(l[1]);
+        }
         // Un surplus d'inventaire vient en moins des pertes.
         for (Object[] l : instants("select to_char(l.date_mvt" + AU_MOIS + ", coalesce(sum((case when l.type_mvt = " + SORTIE
                 + " then 1 else -1 end) * l.quantite * coalesce(l.cout_unitaire, c.cout)), 0) from mvt_stk l " + COUTS

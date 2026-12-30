@@ -13,6 +13,8 @@ export interface PaiementDuTicket {
   recu: number;
   /** Ce qu'on lui rend. Zero ailleurs que pour les especes. */
   monnaie: number;
+  /** Le timbre de 1 % pris sur des especes, en plus du total. */
+  timbre?: number;
   /** Le bon d'achat donne en paiement, s'il y en a un : il vient en deduction avant le reste. */
   bon?: { code: string; montant: number };
 }
@@ -87,6 +89,9 @@ export class Ticket {
     const mode = this.paiement()?.mode;
     return mode ? libelleDuMode(mode) : '';
   });
+
+  /** Sur l'original, celui du paiement ; sur un duplicata, tout celui de la facture. */
+  protected readonly timbre = computed(() => this.paiement()?.timbre ?? this.facture().timbre ?? 0);
 
   /** Vrai quand le client repart sans rien devoir — ce que le ticket doit dire clairement. */
   protected readonly solde = computed(() => (this.facture().resteAPayer ?? 0) <= 0);

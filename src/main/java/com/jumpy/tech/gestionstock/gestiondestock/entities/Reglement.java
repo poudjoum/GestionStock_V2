@@ -39,6 +39,13 @@ public class Reglement extends AbstractEntity {
     @Column(name = "montant", nullable = false)
     private BigDecimal montant;
 
+    /**
+     * Le timbre de 1 % que le client a remis en plus du montant, en especes, pour l'Etat. Il est dans le
+     * tiroir, mais il ne regle rien de la facture.
+     */
+    @Column(name = "timbre", nullable = false)
+    private BigDecimal timbre = BigDecimal.ZERO;
+
     @Enumerated(EnumType.STRING)
     @Column(name = "mode", nullable = false, length = 20)
     private ModeReglement mode;

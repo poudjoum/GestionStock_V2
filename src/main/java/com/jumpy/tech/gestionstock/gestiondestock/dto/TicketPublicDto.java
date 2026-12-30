@@ -29,6 +29,8 @@ public class TicketPublicDto {
     private List<Ligne> articles;
     /** Nul tant que la facture n'est pas emise : le total qui fait foi est le sien. */
     private BigDecimal totalTtc;
+    /** Le timbre paye en plus, en especes ; zero le plus souvent. */
+    private BigDecimal timbre;
     /** Les points que ce ticket rapporte ; zero si le commerce n'a pas de programme. */
     private int points;
     private boolean fideliteActive;

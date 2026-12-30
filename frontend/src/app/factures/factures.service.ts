@@ -6,7 +6,7 @@ import type { components } from '../api/schema';
 import type { ReglementDto } from '../noyau/reglements';
 import type { Page } from '../noyau/api';
 
-export type FactureDto = components['schemas']['FactureDto'];
+export type FactureDto = components['schemas']['FactureDto'] & { timbre?: number };
 
 // Les moyens de paiement et leurs libelles vivent dans le noyau : le comptoir les lit aussi, et
 // le ticket les imprime.

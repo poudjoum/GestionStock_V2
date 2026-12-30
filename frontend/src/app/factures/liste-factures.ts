@@ -38,6 +38,7 @@ import { messageDErreur } from '../noyau/erreurs';
 import type { Page } from '../noyau/api';
 import { statutDeFacture } from '../noyau/statuts';
 import { XEN } from '../noyau/reglements';
+import { timbreSur } from '../noyau/timbre';
 import { PaiementQr } from '../xen/paiement-qr';
 import { PaiementXen, Xen } from '../xen/xen.service';
 import { EnTetePage, EtatVide, OptionSelecteur, Section, Selecteur, Statut } from '../design';
@@ -121,6 +122,17 @@ export class ListeFactures implements OnInit {
   protected readonly reference = signal('');
   protected readonly envoiEnCours = signal(false);
   protected readonly erreurDetail = signal<string | null>(null);
+
+  /** Le timbre de 1 % a prendre avec ce paiement : les especes d'une meme facture s'additionnent. */
+  protected readonly timbre = computed(() => {
+    if (this.mode() !== 'ESPECES' || !this.montant()) {
+      return 0;
+    }
+    const especes = this.reglements().filter((r) => r.mode === 'ESPECES' && new Date(r.dateReglement ?? 0).getFullYear() >= 2027);
+    const deja = especes.reduce((somme, r) => somme + (r.montant ?? 0), 0);
+    const pris = especes.reduce((somme, r) => somme + (r.timbre ?? 0), 0);
+    return Math.max(0, timbreSur(deja + this.montant()!) - pris);
+  });
 
   private readonly xen = inject(Xen);
   protected readonly modes = computed(() =>

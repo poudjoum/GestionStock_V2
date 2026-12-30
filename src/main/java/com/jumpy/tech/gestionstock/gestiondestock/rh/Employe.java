@@ -113,7 +113,7 @@ public class Employe extends AbstractEntity {
     }
 
     /**
-     * Projet de loi de finances 2027. Le texte ne dit rien des contrats signes avant : ils gardent
+     * Loi 2026/006 du 24 decembre 2026, article 105. Le texte ne dit rien des contrats signes avant : ils gardent
      * l'ancienne regle, pour ne pas dispenser un commerce de charges qu'il devrait.
      */
     private static boolean femmeDes2027(Sexe sexe, LocalDate signature) {

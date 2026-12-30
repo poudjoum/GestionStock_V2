@@ -35,6 +35,8 @@ public class FactureDto {
     // Deduits de la somme des reglements a chaque lecture, jamais stockes : une facture marquee
     // reglee dont les encaissements ne suivent pas serait pire que pas d'information du tout.
     private BigDecimal montantRegle;
+    /** Le timbre que le client a remis en plus du total, sur ses paiements en especes. Nul dans une liste. */
+    private BigDecimal timbre;
     private BigDecimal resteAPayer;
     private StatutReglement statutReglement;
     private Long idClient;

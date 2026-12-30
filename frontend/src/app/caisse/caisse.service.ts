@@ -65,6 +65,8 @@ export interface Encaissement {
   client?: string;
   mode: ModeReglement;
   montant: number;
+  /** Remis en plus, en especes : il est aussi dans le tiroir. */
+  timbre?: number;
 }
 
 /** Ce qu'un tiroir doit contenir d'un moyen de paiement, et ce qu'on y a trouve. */

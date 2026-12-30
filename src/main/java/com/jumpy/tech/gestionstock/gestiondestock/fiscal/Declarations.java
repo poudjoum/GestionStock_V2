@@ -152,23 +152,32 @@ public class Declarations {
             ChiffresDuMois c = mois.get(m);
             LocalDate echeance = m.plusMonths(1).atDay(15);
             if (reel && e.isAssujettieTva()) {
-                Tva t = CalculFiscal.tva(c.tvaCollectee, c.tvaDeductible, credit);
+                Tva t = CalculFiscal.tva(c.tvaCollectee.subtract(c.arrondiTva), c.tvaDeductible, credit);
                 List<LigneDeclaration> lignes = new ArrayList<>(List.of(
                         new LigneDeclaration("TVA facturée à vos clients", c.tvaCollectee),
                         new LigneDeclaration("TVA payée à vos fournisseurs, récupérable", c.tvaDeductible.negate()),
                         new LigneDeclaration("Crédit de TVA du mois précédent", credit.negate())));
+                if (c.arrondiTva.signum() != 0) {
+                    lignes.add(1, new LigneDeclaration("Ventes arrondies au millier de francs (loi 2027)", c.arrondiTva.negate()));
+                }
                 DeclarationDto d = ligne(faites, TypeDeclaration.TVA, "TVA", m.atDay(1), m.atEndOfMonth(), echeance, aujourdhui,
                         t.aPayer(), t.creditReporte(), lignes, null);
                 credit = d.creditReporte();
                 liste.add(d);
             }
             if (reel) {
-                BigDecimal acompte = CalculFiscal.acompte(c.ventes);
-                BigDecimal centimes = CalculFiscal.centimes(acompte);
+                BigDecimal acompte = CalculFiscal.acompte(c.ventes, m.getYear());
+                BigDecimal centimes = CalculFiscal.centimes(acompte, m.getYear());
                 liste.add(ligne(faites, TypeDeclaration.ACOMPTE, "Acompte d'impôt", m.atDay(1), m.atEndOfMonth(), echeance, aujourdhui,
                         acompte.add(centimes), ZERO, List.of(new LigneDeclaration("Ventes du mois, hors taxe", c.ventes),
                                 new LigneDeclaration("Acompte : 2 % des ventes", acompte),
                                 new LigneDeclaration("Part de la commune : 10 % de l'acompte", centimes)), null));
+            }
+            // Au reel comme a l'IGS, il se reverse chaque mois (article 470 ter, alinea 5).
+            if (c.timbre.signum() > 0 || faites.containsKey(cle(TypeDeclaration.TIMBRE, m.atDay(1)))) {
+                liste.add(ligne(faites, TypeDeclaration.TIMBRE, "Timbre sur les paiements en espèces", m.atDay(1), m.atEndOfMonth(), echeance,
+                        aujourdhui, c.timbre, ZERO, List.of(new LigneDeclaration("Timbre reçu de vos clients : 1 %", c.timbre)),
+                        "Vos clients vous l'ont remis en plus de leurs achats : ce n'est ni une vente, ni une dépense."));
             }
             salaires(liste, faites, TypeDeclaration.CNPS, "CNPS", List.of(m), mois, echeance, aujourdhui, ChiffresDuMois.CNPS);
             if (reel || r.isSalairesMensuels()) {
@@ -261,8 +270,8 @@ public class Declarations {
             // tarif au rythme de l'annee, et le quatrieme trimestre solde sur les ventes reelles.
             BigDecimal cumul = cumul(r, mois, dernier);
             BigDecimal rythme = cumul.multiply(BigDecimal.valueOf(4)).divide(BigDecimal.valueOf(rang), 0, RoundingMode.HALF_UP);
-            BigDecimal du = CalculFiscal.franc(CalculFiscal.igs(rythme, r.isAdherentCga(), annee).multiply(BigDecimal.valueOf(suivis))
-                    .divide(BigDecimal.valueOf(4), 2, RoundingMode.HALF_UP)).subtract(deja).max(ZERO);
+            BigDecimal du = CalculFiscal.impot(CalculFiscal.igs(rythme, r.isAdherentCga(), annee).multiply(BigDecimal.valueOf(suivis))
+                    .divide(BigDecimal.valueOf(4), 2, RoundingMode.HALF_UP), annee).subtract(deja).max(ZERO);
             DeclarationDto d = ligne(faites, TypeDeclaration.IGS, "Impôt unique (IGS)", t.atDay(1), dernier.atEndOfMonth(), echeance,
                     aujourdhui, du, ZERO, List.of(new LigneDeclaration("Ventes depuis janvier, hors taxe", cumul),
                             new LigneDeclaration("Ventes de l'année à ce rythme", rythme),
@@ -306,6 +315,7 @@ public class Declarations {
         return switch (f.getType()) {
             case TVA -> "TVA";
             case ACOMPTE -> "Acompte d'impôt";
+            case TIMBRE -> "Timbre sur les paiements en espèces";
             case SALAIRES -> "Impôts sur les salaires";
             case CNPS -> "CNPS";
             case IGS -> "Impôt unique (IGS)";

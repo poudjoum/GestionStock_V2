@@ -13,7 +13,7 @@ import type { DisponibleDto } from './disponibilite';
  * qui ne le connait pas encore. Il descendra de lui-meme a la prochaine regeneration.
  */
 export type VenteDto = components['schemas']['VenteDto'] & { codeTicket?: string };
-export type FactureDto = components['schemas']['FactureDto'] & { codeTicket?: string };
+export type FactureDto = components['schemas']['FactureDto'] & { codeTicket?: string; timbre?: number };
 export type { ModeReglement, ReglementDto } from '../noyau/reglements';
 
 const API = `${environnement.api}/gestiondestock/v1`;

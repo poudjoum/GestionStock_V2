@@ -133,8 +133,8 @@ public class Bilans {
 
     private static BigDecimal impot(ReglagesFiscaux r, TreeMap<YearMonth, ChiffresDuMois> mois, YearMonth m, YearMonth courant) {
         if (r.getRegime() == RegimeFiscal.REEL) {
-            BigDecimal acompte = CalculFiscal.acompte(mois.get(m).ventes);
-            return acompte.add(CalculFiscal.centimes(acompte));
+            BigDecimal acompte = CalculFiscal.acompte(mois.get(m).ventes, m.getYear());
+            return acompte.add(CalculFiscal.centimes(acompte, m.getYear()));
         }
         BigDecimal ventes = Fiscalite.ventesAnnee(r, mois, m.getYear());
         if (ventes == null) {

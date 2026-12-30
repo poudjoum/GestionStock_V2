@@ -13,6 +13,8 @@ import com.jumpy.tech.gestionstock.gestiondestock.entities.LigneVente;
 import com.jumpy.tech.gestionstock.gestiondestock.entities.Reglement;
 import com.jumpy.tech.gestionstock.gestiondestock.entities.SessionCaisse;
 import com.jumpy.tech.gestionstock.gestiondestock.entities.Vente;
+import com.jumpy.tech.gestionstock.gestiondestock.fiscal.CalculFiscal;
+import com.jumpy.tech.gestionstock.gestiondestock.promotion.Calendrier;
 import com.jumpy.tech.gestionstock.gestiondestock.exception.EntityNotFoundException;
 import com.jumpy.tech.gestionstock.gestiondestock.exception.ErrorCodes;
 import com.jumpy.tech.gestionstock.gestiondestock.exception.InvalidEntityException;
@@ -39,10 +41,12 @@ import org.springframework.util.StringUtils;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.function.Function;
 import java.util.stream.Collectors;
 
 @Service
@@ -70,6 +74,7 @@ public class FactureServiceImpl implements FactureService {
     private final SessionsDeCaisse sessionsDeCaisse;
     private final PaiementsXen paiementsXen;
     private final PaiementXenRepository paiementXenRepository;
+    private final Calendrier calendrier;
 
     public FactureServiceImpl(FactureRepository factureRepository,
                               LigneFactureRepository ligneFactureRepository,
@@ -82,7 +87,9 @@ public class FactureServiceImpl implements FactureService {
                               PaiementParBon paiementParBon,
                               SessionsDeCaisse sessionsDeCaisse,
                               PaiementsXen paiementsXen,
-                              PaiementXenRepository paiementXenRepository) {
+                              PaiementXenRepository paiementXenRepository,
+                              Calendrier calendrier) {
+        this.calendrier = calendrier;
         this.paiementsXen = paiementsXen;
         this.paiementXenRepository = paiementXenRepository;
         this.sessionsDeCaisse = sessionsDeCaisse;
@@ -329,8 +336,14 @@ public class FactureServiceImpl implements FactureService {
     @Override
     public FactureDto findById(Long id) {
         Facture facture = facture(id);
-        return FactureDto.avecLignes(facture, ligneFactureRepository.findAllByFactureId(id))
-                .avecReglement(reglementRepository.totalReglePour(id));
+        return detail(facture);
+    }
+
+    private FactureDto detail(Facture facture) {
+        FactureDto dto = FactureDto.avecLignes(facture, ligneFactureRepository.findAllByFactureId(facture.getId()))
+                .avecReglement(reglementRepository.totalReglePour(facture.getId()));
+        dto.setTimbre(reglementRepository.timbrePour(facture.getId()));
+        return dto;
     }
 
     @Override
@@ -345,8 +358,7 @@ public class FactureServiceImpl implements FactureService {
                 .orElseThrow(() -> new EntityNotFoundException(
                         "Aucune facture portant le numéro " + numero + " n'a été trouvée",
                         ErrorCodes.VENTE_NOT_FOUND));
-        return FactureDto.avecLignes(facture, ligneFactureRepository.findAllByFactureId(facture.getId()))
-                .avecReglement(reglementRepository.totalReglePour(facture.getId()));
+        return detail(facture);
     }
 
     @Override
@@ -358,8 +370,7 @@ public class FactureServiceImpl implements FactureService {
                 .orElseThrow(() -> new EntityNotFoundException(
                         "La vente " + idVente + " n'a pas été facturée",
                         ErrorCodes.VENTE_NOT_FOUND));
-        return FactureDto.avecLignes(facture, ligneFactureRepository.findAllByFactureId(facture.getId()))
-                .avecReglement(reglementRepository.totalReglePour(facture.getId()));
+        return detail(facture);
     }
 
     @Override
@@ -487,7 +498,9 @@ public class FactureServiceImpl implements FactureService {
         reglement.setMode(demande.getMode());
         // La date est celle de l'encaissement, pas celle que l'appelant declare : antidater un
         // reglement deplacerait une recette d'un exercice a l'autre.
-        reglement.setDateReglement(Instant.now());
+        Instant maintenant = calendrier.maintenant();
+        reglement.setDateReglement(maintenant);
+        reglement.setTimbre(timbreDe(facture, demande.getMode(), reglement.getMontant(), maintenant));
         reglement.setIdEntreprise(facture.getIdEntreprise());
         reglement.setIdCaissier(caissier);
         reglement.setSession(tiroir);
@@ -539,6 +552,7 @@ public class FactureServiceImpl implements FactureService {
             // l'argent est entre dans le tiroir ce jour-la, et c'est le tiroir de ce jour-la qu'on
             // a compte le soir.
             reglement.setDateReglement(quand);
+            reglement.setTimbre(timbreDe(facture, encaissement.getMode(), reglement.getMontant(), quand));
             reglement.setIdEntreprise(facture.getIdEntreprise());
             // Le vendeur a recu l'argent au comptoir : c'est son tiroir de ce moment-la, meme
             // ferme depuis, qui l'a contenu.
@@ -593,6 +607,42 @@ public class FactureServiceImpl implements FactureService {
             paiementsXen.rembourser(reglement);
         }
         reglementRepository.delete(reglement);
+        if (reglement.getMode() == ModeReglement.ESPECES) {
+            reglementRepository.flush();
+            retirerLeTimbreEnTrop(idFacture);
+        }
+    }
+
+    /**
+     * Le timbre a prendre avec ce paiement (article 470 ter du CGI). Les versements en especes d'une meme
+     * facture s'additionnent : celui qui fait passer 100 000 F porte aussi le timbre des precedents.
+     */
+    private BigDecimal timbreDe(Facture facture, ModeReglement mode, BigDecimal montant, Instant quand) {
+        if (mode != ModeReglement.ESPECES || quand.isBefore(debutDuTimbre())) {
+            return BigDecimal.ZERO;
+        }
+        List<Reglement> especes = reglementRepository.especesDepuis(facture.getId(), debutDuTimbre());
+        return CalculFiscal.timbre(somme(especes, Reglement::getMontant).add(montant))
+                .subtract(somme(especes, Reglement::getTimbre)).max(BigDecimal.ZERO);
+    }
+
+    /** Un paiement repris est rendu au client ; s'il ne reste plus 100 000 F en especes, le timbre aussi. */
+    private void retirerLeTimbreEnTrop(Long idFacture) {
+        List<Reglement> especes = reglementRepository.especesDepuis(idFacture, debutDuTimbre());
+        BigDecimal enTrop = somme(especes, Reglement::getTimbre).subtract(CalculFiscal.timbre(somme(especes, Reglement::getMontant)));
+        for (Reglement r : especes) {
+            BigDecimal retire = r.getTimbre().min(enTrop.max(BigDecimal.ZERO));
+            r.setTimbre(r.getTimbre().subtract(retire));
+            enTrop = enTrop.subtract(retire);
+        }
+    }
+
+    private Instant debutDuTimbre() {
+        return LocalDate.of(CalculFiscal.LOI_2027, 1, 1).atStartOfDay(calendrier.fuseau()).toInstant();
+    }
+
+    private static BigDecimal somme(List<Reglement> reglements, Function<Reglement, BigDecimal> quoi) {
+        return reglements.stream().map(quoi).reduce(BigDecimal.ZERO, BigDecimal::add);
     }
 
     private Facture facture(Long id) {

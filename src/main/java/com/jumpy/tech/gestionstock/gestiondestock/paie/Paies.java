@@ -379,7 +379,7 @@ public class Paies {
                         r.isGardiennage(), r.isInternet()),
                 ouvrables, payes,
                 new CalculPaie.HeuresSup(b.getHsJour1(), b.getHsJour2(), b.getHsJour3(), b.getHsDimanche(), b.getHsNuit()),
-                reglages.getRegimeCnps(), reglages.getGroupeRisque(), aRendre, dispense(e, fin)), bareme);
+                reglages.getRegimeCnps(), reglages.getGroupeRisque(), aRendre, dispense(e, fin)), bareme, fin.getYear());
 
         b.setMatricule(e.getMatricule());
         b.setNom(e.nomComplet());

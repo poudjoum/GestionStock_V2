@@ -11,12 +11,13 @@ Les commerces et les montants visibles sur les images sont inventés.
 2. [Choisir son régime d'impôt](#choisir-son-régime-dimpôt)
 3. [Noter ses dépenses](#noter-ses-dépenses)
 4. [Savoir quoi déclarer, et quand](#savoir-quoi-déclarer-et-quand)
-5. [Si vous payez l'impôt unique (IGS)](#si-vous-payez-limpôt-unique-igs)
-6. [Lire son bilan](#lire-son-bilan)
-7. [Préparer le dossier du comptable](#préparer-le-dossier-du-comptable)
-8. [Ce que GestionStock ne fait pas](#ce-que-gestionstock-ne-fait-pas)
-9. [Les mots difficiles](#les-mots-difficiles)
-10. [Pour l'éditeur de GestionStock](#pour-léditeur-de-gestionstock)
+5. [Encaisser 100 000 F ou plus en espèces : le timbre](#encaisser-100-000-f-ou-plus-en-espèces--le-timbre)
+6. [Si vous payez l'impôt unique (IGS)](#si-vous-payez-limpôt-unique-igs)
+7. [Lire son bilan](#lire-son-bilan)
+8. [Préparer le dossier du comptable](#préparer-le-dossier-du-comptable)
+9. [Ce que GestionStock ne fait pas](#ce-que-gestionstock-ne-fait-pas)
+10. [Les mots difficiles](#les-mots-difficiles)
+11. [Pour l'éditeur de GestionStock](#pour-léditeur-de-gestionstock)
 
 ## Avant de commencer
 
@@ -26,9 +27,8 @@ demandez à l'éditeur de GestionStock de l'ouvrir pour votre commerce.
 L'administrateur et le comptable voient ces écrans. Le gérant et le caissier ne les voient pas, car on
 y lit le total des salaires.
 
-> **Loi de finances 2027.** Les règles « à partir de 2027 » de ce guide viennent du projet de loi déposé au
-> Parlement en novembre 2026. Au 23 décembre 2026, nous n'avons pas trouvé le texte promulgué : à
-> confirmer avec votre comptable ou votre centre des impôts.
+> **Loi de finances 2027.** Les règles « à partir de 2027 » de ce guide viennent du texte signé : la
+> loi n° 2026/006 du 24 décembre 2026. En cas de doute, demandez à votre comptable ou à votre centre des impôts.
 
 Trois habitudes rendent les chiffres justes :
 
@@ -121,9 +121,55 @@ Trois cas à connaître :
 - **« Le calcul donnerait maintenant… »** Une vente ou une dépense a changé après votre déclaration.
   Parlez-en à votre comptable.
 
+**À partir de 2027, les calculs s'arrondissent vers le bas.** Les ventes et la TVA se comptent sur le millier de
+francs inférieur, et l'impôt s'arrête au franc inférieur. Exemple : pour 7 296 500 F de ventes, l'acompte se
+calcule sur 7 296 000 F, soit 160 512 F. Les mois de 2026 gardent l'ancien calcul. Un écart de quelques francs
+avec vos factures est donc normal.
+
+## Encaisser 100 000 F ou plus en espèces : le timbre
+
+Depuis le 1er janvier 2027, un client qui paie **100 000 F ou plus en espèces** paie **1 % de plus**. C'est le
+timbre. Il concerne tous les commerces, à l'impôt unique comme au réel. Cet argent n'est pas à vous : vous le
+gardez pour l'État.
+
+GestionStock le calcule tout seul. À la caisse, le montant à demander le comprend déjà.
+
+![La caisse demande 277 015 F : 274 275 F d'achats et 2 740 F de timbre](images/impots-et-bilans/12-timbre-a-la-caisse.png)
+
+*Demandez le grand chiffre du haut. La monnaie à rendre tient compte du timbre.*
+
+**Le client veut l'éviter ?** Il paie par Mobile Money, virement ou chèque : le timbre disparaît. La loi vous
+oblige d'ailleurs à accepter au moins un moyen de paiement autre que les espèces.
+
+![Le ticket, avec le timbre sur sa propre ligne](images/impots-et-bilans/13-timbre-sur-le-ticket.png)
+
+*Le timbre est écrit à part, sous le total, comme la loi le demande.*
+
+**Le client paie en plusieurs fois ?** Les versements en espèces d'une même facture s'additionnent. Dès qu'ils
+atteignent 100 000 F, le timbre est dû sur l'ensemble.
+
+![Une facture de 248 040 F payée en deux fois](images/impots-et-bilans/14-timbre-en-deux-fois.png)
+
+*Ce client a déjà versé 60 000 F, sans timbre. Il apporte les 188 040 F restants : le timbre porte sur les
+248 040 F, soit 2 480 F. L'écran indique la somme exacte à recevoir.*
+
+**Reversez-le avant le 15 du mois suivant.** Le total du mois vous attend dans **Déclarations**.
+
+![Le timbre du mois, parmi les déclarations à faire](images/impots-et-bilans/15-timbre-a-declarer.png)
+
+*S'il n'y a eu aucun paiement en espèces de 100 000 F ou plus, cette ligne n'apparaît pas.*
+
+À savoir :
+
+- **Le timbre n'est ni une vente, ni une dépense.** Il ne change pas votre bénéfice. Il est bien compté dans le
+  tiroir de la caisse, puisque vous l'avez reçu.
+- **Si vous oubliez de le demander**, vous le devez vous-même, avec une amende de 10 % de la somme encaissée.
+- **Vous annulez un paiement ?** GestionStock retire le timbre qui n'est plus dû.
+- **La facture date de 2026, mais le client paie en 2027 ?** C'est la date du paiement qui compte.
+
 ## Si vous payez l'impôt unique (IGS)
 
-Vous n'avez ni TVA ni acompte à déclarer. L'écran montre l'impôt de l'année et la limite à ne pas
+Vous n'avez ni TVA ni acompte à déclarer, seulement le timbre s'il y en a un. L'écran montre l'impôt de l'année et la limite à ne pas
 dépasser.
 
 ![Une épicerie à l'impôt unique, proche de la limite de 50 millions](images/impots-et-bilans/07-impot-unique.png)
@@ -216,15 +262,13 @@ Votre comptable s'en sert pour préparer la déclaration annuelle, appelée DSF.
   ni la valeur de votre stock au début et à la fin de l'année.
 - Il ne calcule pas l'impôt final sur le bénéfice. Il montre seulement les acomptes de 2,2 % ; votre
   comptable calcule le solde.
-- Il ne calcule pas le timbre de 1 % prévu à partir de 2027 sur les paiements en espèces de 100 000 F ou
-  plus. Le client le paie ; vous l'encaissez, vous l'écrivez à part sur le reçu et vous le versez avant le
-  15 du mois suivant. Vous devrez aussi accepter un autre moyen de paiement que les espèces.
+- Il additionne les espèces facture par facture. Si vous coupez une même vente en deux factures, il ne le voit
+  pas : le timbre reste pourtant dû.
 - Il ne connaît pas les cas particuliers : ventes à l'État, retenues faites par vos clients, produits à
   marge fixée par l'État, exportations, loyers, taxes de la commune.
 
-Les règles viennent du Code général des impôts, édition 2026, et du projet de loi de finances 2027 pour ce
-qui commence en 2027. Faites relire votre première déclaration
-par un comptable.
+Les règles viennent du Code général des impôts, édition 2026, et de la loi de finances 2027 (loi n° 2026/006 du 24 décembre 2026)
+pour ce qui commence en 2027. Faites relire votre première déclaration par un comptable.
 
 ## Les mots difficiles
 
@@ -238,6 +282,7 @@ par un comptable.
 | **IGS** | Impôt général synthétique : l'impôt unique des petits commerces |
 | **NIU** | Numéro d'identifiant unique : le numéro d'impôt d'une personne ou d'une entreprise |
 | **Quittance** | Le reçu qui prouve que vous avez payé |
+| **Timbre** | La taxe de 1 % sur un paiement en espèces de 100 000 F ou plus, à partir de 2027 |
 | **TVA** | Taxe sur la valeur ajoutée : 19,25 % du prix, que vous encaissez pour l'État |
 
 ## Pour l'éditeur de GestionStock

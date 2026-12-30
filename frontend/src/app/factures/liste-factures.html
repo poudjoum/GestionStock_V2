@@ -227,7 +227,12 @@
                         }
                       </span>
                     </span>
-                    <span class="nombre font-medium">{{ r.montant | number: '1.0-0' }} F</span>
+                    <span class="text-right">
+                      <span class="nombre block font-medium">{{ r.montant | number: '1.0-0' }} F</span>
+                      @if (r.timbre) {
+                        <span class="nombre block text-xs opacity-60">+ timbre {{ r.timbre | number: '1.0-0' }} F</span>
+                      }
+                    </span>
                     @if (peutReprendre() && !f.annulee) {
                       <button mat-icon-button (click)="reprendre(r)" aria-label="Reprendre">
                         <mat-icon class="!h-5 !w-5 !text-xl">undo</mat-icon>
@@ -292,6 +297,13 @@
                   </mat-form-field>
                   <button mat-button (click)="soldeEntier()">Solder</button>
                 </div>
+                @if (timbre() > 0) {
+                  <p class="mt-2 rounded px-3 py-2 text-sm" role="status"
+                     style="background: var(--mat-sys-tertiary-container); color: var(--mat-sys-on-tertiary-container)">
+                    Recevez <strong class="nombre">{{ montant()! + timbre() | number: '1.0-0' }} F</strong>, dont
+                    {{ timbre() | number: '1.0-0' }} F de timbre : la loi ajoute 1 % à partir de 100 000 F en espèces.
+                  </p>
+                }
                 <mat-form-field appearance="outline" class="mt-2 w-full" subscriptSizing="dynamic">
                   <mat-label>Référence (facultatif)</mat-label>
                   <input

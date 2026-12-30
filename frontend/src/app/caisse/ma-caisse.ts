@@ -212,7 +212,12 @@ type Etape = 'chargement' | 'ouverture' | 'ouverte' | 'cloture' | 'cloturee';
                       <td class="code">{{ e.numeroFacture ?? '—' }}</td>
                       <td>{{ e.client ?? 'Client comptoir' }}</td>
                       <td>{{ libelleDuMode(e.mode) }}</td>
-                      <td class="gs-num valeur">{{ e.montant | number: '1.0-0' }} F</td>
+                      <td class="gs-num valeur">
+                        {{ e.montant | number: '1.0-0' }} F
+                        @if (e.timbre) {
+                          <span class="code">+ timbre {{ e.timbre | number: '1.0-0' }} F</span>
+                        }
+                      </td>
                     </tr>
                   }
                 </tbody>

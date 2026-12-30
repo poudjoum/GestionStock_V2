@@ -41,7 +41,7 @@
   } @else {
     <!-- Le chiffre qu'on vient chercher, puis ce qui l'explique. -->
     <div class="tuiles">
-      <gs-tuile libelle="Encaissé" icone="point_of_sale" [valeur]="e?.total ?? 0" unite="F" detail="la recette de la période" />
+      <gs-tuile libelle="Encaissé" icone="point_of_sale" [valeur]="e?.total ?? 0" unite="F" detail="tout ce qui est entré, timbre compris" />
       <gs-tuile
         libelle="Règlements"
         icone="receipt_long"
@@ -101,7 +101,12 @@
                         <span class="code gs-code">{{ r.reference }}</span>
                       }
                     </td>
-                    <td class="gs-num valeur">{{ r.montant | number: '1.0-0' }} F</td>
+                    <td class="gs-num valeur">
+                      {{ r.montant | number: '1.0-0' }} F
+                      @if (r.timbre) {
+                        <span class="code">+ timbre {{ r.timbre | number: '1.0-0' }} F</span>
+                      }
+                    </td>
                   </tr>
                 }
               </tbody>
