@@ -1,7 +1,7 @@
 # Loi de finances 2027 : ce qui est prêt, ce qui reste à faire
 
-**État au 30 décembre 2026 : la loi est signée, le code est conforme, la mise en ligne attend l'accord du
-propriétaire.** Une fusion dans `master` se déploie seule entre 22 h et 6 h.
+**État au 30 décembre 2026 : la loi est signée, le code est conforme, mise en ligne
+acceptée par le propriétaire.** Une fusion dans `master` se déploie seule entre 22 h et 6 h.
 
 Le texte est la **loi n° 2026/006 du 24 décembre 2026** :
 [texte signé, en français, sur le site de la Présidence](https://www.prc.cm/fr/multimedia/documents/10896-loi-n-2026-006-du-24-dec-2026-loi-de-finances-2027).
@@ -89,9 +89,9 @@ main. Faut-il un écran pour noter ces retenues ?
 1. ☑ Récupérer le texte signé.
 2. ☑ Comparer la partie 1, ajouter les arrondis et le timbre, avec leurs tests.
 3. ☑ Retirer les mentions « projet de loi » des guides et du code.
-4. ☐ Validation par le propriétaire.
-5. ☐ Remettre la branche à jour avec `master`, puis relancer tous les tests, serveur et interface.
-6. ☐ Fusionner, avec l'accord du propriétaire, puis vérifier le déploiement.
+4. ☑ Validation par le propriétaire (30 décembre 2026).
+5. ☑ Remettre la branche à jour avec `master`, puis relancer tous les tests, serveur et interface.
+6. ☐ Fusionner (accord donné le 30 décembre 2026), puis vérifier le déploiement.
 7. ☐ Mettre à jour jumpy-tech.uk (hors de ce dépôt) : « Code général des impôts, édition 2026 » devient
    « Code général des impôts, à jour de la loi de finances 2027 ».
 8. ☐ Dans un second temps : la retenue de 2 % (point d).
