@@ -128,7 +128,7 @@ avec vos factures est donc normal.
 
 ## Encaisser 100 000 F ou plus en espèces : le timbre
 
-Depuis le 1er janvier 2027, un client qui paie **100 000 F ou plus en espèces** paie **1 % de plus**. C'est le
+À partir du 1er janvier 2027, un client qui paie **100 000 F ou plus en espèces** paie **1 % de plus**. C'est le
 timbre. Il concerne tous les commerces, à l'impôt unique comme au réel. Cet argent n'est pas à vous : vous le
 gardez pour l'État.
 
