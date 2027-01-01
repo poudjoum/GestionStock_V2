@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://gestionstock.jumpy-tech.uk/sitemap.xml
